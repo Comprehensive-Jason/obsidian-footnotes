@@ -108,25 +108,25 @@ export default class FootnotePlugin extends Plugin {
     }> = [
       {
         id: "insert-autonumbered-footnote",
-        name: "Insert / navigate numbered footnote",
+        name: "Numbered footnote (insert / navigate)",
         icon: "footnote-numbered",
         run: insertAutonumFootnote,
       },
       {
         id: "insert-named-footnote",
-        name: "Insert / navigate named footnote",
+        name: "Named footnote (insert / navigate)",
         icon: "footnote-named",
         run: insertNamedFootnote,
       },
       {
         id: "insert-inline-footnote",
-        name: "Insert inline footnote",
+        name: "Inline footnote",
         icon: "footnote-inline-cursor",
         run: insertInlineFootnote,
       },
       {
         id: "paste-inline-footnote",
-        name: "Insert inline footnote from clipboard",
+        name: "Paste inline footnote",
         icon: "footnote-inline-paste",
         run: pasteInlineFootnote,
       },

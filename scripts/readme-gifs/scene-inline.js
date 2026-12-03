@@ -9,7 +9,7 @@
         await G.sleep(600);
         G.startRecording("inline", 8, "editor", 380);
         await G.sleep(900);
-        await G.press(S.INLINE, ["Alt", "="], "Insert inline footnote");
+        await G.press(S.INLINE, ["Alt", "="], "Inline footnote");
         if (!(await G.waitFor(() => G.caretLine().includes("^[]")))) throw new Error("inline skeleton did not appear");
         await G.sleep(600);
         await G.typeMain("below 12 m, where visibility dropped", S.T);
@@ -20,7 +20,7 @@
         v.editor.setCursor({ line: 2, ch: v.editor.getLine(2).length });
         await G.typeMain(", matching the temperature record", S.T);
         await G.sleep(800);
-        await G.press(S.PASTE, ["Alt", "Shift", "="], "Insert inline footnote from clipboard");
+        await G.press(S.PASTE, ["Alt", "Shift", "="], "Paste inline footnote");
         await G.sleep(1200);
         await G.typeMain(".", S.T);
         await G.sleep(4000);

@@ -8,7 +8,7 @@
         await G.sleep(600);
         G.startRecording("named", 8, "editor", 400);
         await G.sleep(900);
-        await G.press(S.NAMED, ["Alt", "-"], "Insert / navigate named footnote");
+        await G.press(S.NAMED, ["Alt", "-"], "Named footnote (insert / navigate)");
         if (!(await G.waitFor(() => G.caretLine().includes("[^]")))) throw new Error("named skeleton did not appear");
         await G.sleep(700);
         await G.typeMain("smith2024", 75);

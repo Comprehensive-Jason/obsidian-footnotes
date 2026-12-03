@@ -40,7 +40,7 @@
         // 1. a first sentence, then a numbered footnote at its end
         await G.typeMain("The reef survey counted 412 colonies along the northern transect", T);
         await G.sleep(300);
-        await G.press(NUM, ["Alt", "0"], "Insert / navigate numbered footnote");
+        await G.press(NUM, ["Alt", "0"], "Numbered footnote (insert / navigate)");
         if (!(await G.waitFor(G.popupOpen))) throw new Error("popup 1 did not open");
         await G.sleep(500);
         await G.typePopup("Transect B, surveyed 14 March.", P);
@@ -65,7 +65,7 @@
         ]);
         G.key(["Alt", "click"], "A second cursor where Smith is cited again");
         await G.sleep(1900);
-        await G.press(NAMED, ["Alt", "-"], "Insert / navigate named footnote: brackets at both cursors");
+        await G.press(NAMED, ["Alt", "-"], "Named footnote (insert / navigate): brackets at both cursors");
         // the command inserts its "[^]" after its own awaits - type the
         // name only once the brackets are there
         if (!(await G.waitFor(() => count(G.caretLine(), "[^]") === 2))) throw new Error("named skeletons did not appear");
@@ -90,7 +90,7 @@
         // 3. keep writing, then an inline footnote typed in place
         await G.typeMain(". The deeper zone", T);
         await G.sleep(300);
-        await G.press(INLINE, ["Alt", "="], "Insert inline footnote");
+        await G.press(INLINE, ["Alt", "="], "Inline footnote");
         if (!(await G.waitFor(() => G.caretLine().includes("^[]")))) throw new Error("inline skeleton did not appear");
         await G.sleep(500);
         await G.typeMain("below 12 m, where visibility dropped", T);

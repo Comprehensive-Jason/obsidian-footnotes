@@ -34,10 +34,10 @@ Of the plugin's 10 commands, the ones you'll press constantly should have hotkey
 
 | Command                               | Recommended hotkey                           |
 | ------------------------------------- | -------------------------------------------- |
-| Insert / navigate numbered footnote   | <kbd>Alt</kbd>+<kbd>0</kbd>                  |
-| Insert / navigate named footnote      | <kbd>Alt</kbd>+<kbd>-</kbd>                  |
-| Insert inline footnote                | <kbd>Alt</kbd>+<kbd>=</kbd>                  |
-| Insert inline footnote from clipboard | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd> |
+| Numbered footnote (insert / navigate) | <kbd>Alt</kbd>+<kbd>0</kbd>                  |
+| Named footnote (insert / navigate)    | <kbd>Alt</kbd>+<kbd>-</kbd>                  |
+| Inline footnote                       | <kbd>Alt</kbd>+<kbd>=</kbd>                  |
+| Paste inline footnote                 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>=</kbd> |
 
 <img src="README/hotkeys.png" width="800" alt="The Hotkeys settings tab filtered to Footnote Shortcut, with the four recommended bindings set">
 
@@ -76,8 +76,8 @@ Names can hold almost anything (`[^smith2024]`, `[^arXiv:1234.5678]`, `[^注]`).
 
 2 commands cover Obsidian's inline `^[...]` style:
 
-- **Insert inline footnote** places `^[]` with your cursor inside, ready to type. Press the hotkey again when you're done and the cursor hops out past the closing bracket, so you never need the arrow keys.
-- **Insert inline footnote from clipboard** wraps whatever you've copied into `^[...]` in one press. Multi-line clipboard text is flattened to one line, and anything that would break the footnote (e.g. stray brackets) is escaped automatically.
+- **Inline footnote** places `^[]` with your cursor inside, ready to type. Press the hotkey again when you're done and the cursor hops out past the closing bracket, so you never need the arrow keys.
+- **Paste inline footnote** wraps whatever you've copied into `^[...]` in one press. Multi-line clipboard text is flattened to one line, and anything that would break the footnote (e.g. stray brackets) is escaped automatically.
 
 ![Inline footnotes: one typed in place and hopped out of, then the clipboard wrapped in one press](README/inline.gif)
 

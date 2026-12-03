@@ -105,7 +105,7 @@ export async function withEditableEditor(
     return action(doc);
 }
 
-/** The numbered command ("Insert / navigate numbered footnote"). It runs the decision cascade, and when there is nothing to navigate to it creates "[^N]" plus its definition. */
+/** The numbered command ("Numbered footnote (insert / navigate)"). It runs the decision cascade, and when there is nothing to navigate to it creates "[^N]" plus its definition. */
 export async function insertAutonumFootnote(plugin: FootnotePlugin) {
     await withEditableEditor(plugin, (doc) => {
         // a table cell the user is actively editing owns the real caret.
@@ -153,7 +153,7 @@ export async function insertAutonumFootnote(plugin: FootnotePlugin) {
     });
 }
 
-/** The named command ("Insert / navigate named footnote"). Same cascade, but creation takes two steps: the first press inserts "[^]" so you can type a name, and the next press, with the caret on that named reference, creates its definition. */
+/** The named command ("Named footnote (insert / navigate)"). Same cascade, but creation takes two steps: the first press inserts "[^]" so you can type a name, and the next press, with the caret on that named reference, creates its definition. */
 export async function insertNamedFootnote(plugin: FootnotePlugin) {
     await withEditableEditor(plugin, (doc) => {
         // a table cell the user is actively editing owns the real caret.

@@ -6,7 +6,7 @@ import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
 import { readNote } from "../../src/parsing/note-reading";
 
-// spec question (UI text): when Insert inline footnote from clipboard is
+// spec question (UI text): when Paste inline footnote is
 // refused because of what is on the clipboard, should the toast say so?
 //
 // What it did: the clipboard holds "a ` b", and the line already has a lone
