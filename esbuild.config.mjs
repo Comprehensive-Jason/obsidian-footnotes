@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
 
 // `npm run dev` (watch mode) keeps a readable build with inline sourcemaps;
-// `npm run build` type-checks first (tsc -noEmit), then minifies for release
+// `npm run build` type-checks first (tsc -noEmit), then shrinks the bundle for
+// release while keeping function and variable names (see the note below)
 const prod = process.argv[2] === "production";
 
 const banner = `/*
@@ -56,7 +57,18 @@ const context = await esbuild.context({
     sourcemap: prod ? false : "inline",
     treeShaking: true,
     outfile: "main.js",
-    minify: prod,
+    // The release build drops spaces and shortens code, but keeps the names of
+    // functions and variables. Microsoft Defender takes several times longer to
+    // scan a plugin file whose names were shortened. Obsidian opens each plugin
+    // file twice when it starts, so Defender scans it twice. Shortened names cost
+    // more start-up time on Windows than the smaller file saved (cold-boot tests
+    // on a Windows 11 VM, 2026-12-04).
+    minifyWhitespace: prod,
+    minifySyntax: prod,
+    // Full minification used to tell bundled libraries this is a production
+    // build. Nothing bundled today asks, but saying it keeps a future library
+    // from shipping its slower development code.
+    define: { "process.env.NODE_ENV": prod ? '"production"' : '"development"' },
 });
 
 if (prod) {

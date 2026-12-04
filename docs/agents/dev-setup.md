@@ -7,7 +7,7 @@ What the config files cannot tell you. `TESTING.md` covers the test layers and t
 - The plugin is checked out inside the **Obsidian-Plugin-Sandbox** vault at `.obsidian/plugins/obsidian-footnotes`, on branch master. The vault root is two levels above this folder. Jason keeps his personal "Second Brain" vault open in the same app at the same time.
 - Commits are authored as `Comprehensive-Jason <jasonindestructible@gmail.com>` from the global gitconfig. If another author appears, look for a stale override in `.git/config`.
 - Pushing needs the `gh auth setup-git` credentials; a bare `git push` can hang on an interactive prompt.
-- `main.js` is gitignored but must exist on disk for the vault to load the plugin. `npm run build` runs `tsc -noEmit`, then the minified esbuild bundle; `npm run dev` is the esbuild watch with a readable bundle and inline sourcemap.
+- `main.js` is gitignored but must exist on disk for the vault to load the plugin. `npm run build` runs `tsc -noEmit`, then the release esbuild bundle (spaces and syntax shortened, names kept); `npm run dev` is the esbuild watch with a readable bundle and inline sourcemap.
 - The vault runs the **hot-reload** community plugin: a new `main.js` in this folder reloads the plugin by itself. The installed CLI has no `plugin:reload` command.
 - `npm run test:smoke` copies the current `main.js` into place and tests it. It does not build, so a stale bundle passes or fails the wrong code (2026-09-04). Build first.
 - Obsidian 1.13's `Plugin` class has its own `settings` property, so the subclass declares it with `declare settings: ...`; a plain class field errors under ES2022 class-field semantics and would shadow the base property.
