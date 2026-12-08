@@ -96,6 +96,33 @@ describe("a numbered press on the note's trailing empty line", () => {
         expect(acceptable(lines, doc.lines)).toBe(true);
     });
 
+    // Issue #75 (2026-12-08), reported on 0.2.0: the same bug in a note
+    // with no text at all, only empty lines, on the reporter's settings
+    // (a "---" section heading, lint on creation with move-to-bottom and
+    // reindex). 0.2.0 wrote "\n---\n\n[^1]: [^1]"; the reporter expected,
+    // and the fix gives, the reference on the caret's line above the
+    // heading. These cases were added after the fix, so they guard
+    // against its return rather than having been red first.
+    const reporterSettings = {
+        ...DEFAULT_SETTINGS,
+        enablePopupEditor: false,
+        enableFootnoteSectionHeading: true,
+        footnoteSectionHeading: "---",
+        lintOnFootnoteCreation: true,
+        lintMoveToBottom: true,
+        lintReindex: true,
+    };
+    for (const [lines, line, expected] of [
+        [["", ""], 1, ["", "[^1]", "", "---", "", "[^1]: "]],
+        [["", "", ""], 2, ["", "", "[^1]", "", "---", "", "[^1]: "]],
+    ] as [string[], number, string[]][]) {
+        it(`in a note of ${lines.length} empty lines, on line ${line}, keeps the reference above the heading (issue #75)`, async () => {
+            const doc = ed([...lines], line, 0);
+            await insertAutonumFootnote(fakePlugin(reporterSettings, doc));
+            expect(doc.lines).toEqual(expected);
+        });
+    }
+
     it("two carets, one of them on the trailing empty line: no reference ends up inside the definition", async () => {
         const lines = ["Alpha bravo", ""];
         const doc = fakeEditor(lines, {
