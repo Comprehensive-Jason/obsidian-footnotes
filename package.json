@@ -36,7 +36,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-obsidianmd": "^0.6.0",
     "fast-check": "^4.11.0",
-    "knip": "^6.48.0",
+    "knip": "^6.52.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm-footnote": "^2.1.0",
     "mdast-util-math": "^3.0.0",
