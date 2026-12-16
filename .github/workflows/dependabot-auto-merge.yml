@@ -10,12 +10,16 @@
 # the "Require CI before merging PRs" ruleset is satisfied, so a pull request
 # whose CI fails stays open.
 #
-# pull_request_target runs this file as it stands on master, with a token
-# that can merge. It never checks out the pull request's code, which is what
-# keeps that token away from anything a dependency could run.
+# It runs on the ordinary pull_request trigger. The first version used
+# pull_request_target, which GitHub now blocks on public repos by default, so
+# every run failed from 2026-12-04 until Jason chose this trigger
+# (2026-12-15). Dependabot's runs get a read-only token unless the workflow
+# asks for more, which is what "permissions" below does; a pull request from
+# someone's fork stays read-only either way. It never checks out the pull
+# request's code, so nothing a dependency could run ever sees the token.
 name: Dependabot auto-merge
 
-on: pull_request_target
+on: pull_request
 
 permissions:
   contents: write
