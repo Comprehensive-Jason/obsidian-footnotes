@@ -29,6 +29,13 @@
 # TypeScript stays on 6 until typescript-eslint supports 7: it accepts only
 # TypeScript below 6.1, so npm refuses to install 7 beside it (pull request
 # #71; Jason, 2026-11-27).
+#
+# package.json's "overrides" force two dev tools past the versions their
+# parents ask for, because minimatch is fixed only from 11.0.8 (Dependabot
+# alert #52, 2026-12-15). Stryker asks for minimatch ~10.2.4, and Microsoft's
+# lint plugin asks for eslint-plugin-n 17.10.3, which uses minimatch 9; its
+# 17.24.0 no longer uses minimatch. Drop each override once its parent asks
+# for a fixed version by itself.
 version: 2
 updates:
   - package-ecosystem: "npm"
