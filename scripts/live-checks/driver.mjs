@@ -295,6 +295,7 @@ export class Driver {
             title: item.querySelector(".menu-item-title")?.textContent,
             icon: item.querySelector("svg")?.getAttribute("class") ?? null,
             section: item.dataset.section,
+            red: item.classList.contains("is-warning"),
         })));
     }
 

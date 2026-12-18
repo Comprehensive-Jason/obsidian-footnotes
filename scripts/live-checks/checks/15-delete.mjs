@@ -55,7 +55,7 @@ export const checks = [
         },
     },
     {
-        name: "right-click offers it with a bin icon beside Rename footnote, and it works like the command",
+        name: "right-click offers it in red with a bin icon, under Rename footnote and apart from Obsidian's own item, and it works like the command",
         settings: {},
         async run(t) {
             await t.note(text);
@@ -63,8 +63,13 @@ export const checks = [
             const own = items.find((item) => item.title === "Delete footnote everywhere");
             assert.ok(own, JSON.stringify(items));
             assert.match(own.icon, /trash|delete/);
-            assert.equal(own.section, items.find((item) => item.title === "Rename footnote").section);
-            assert.ok(items.some((item) => item.title === "Delete footnote and reference"), "Obsidian's own item is gone");
+            const rename = items.findIndex((item) => item.title === "Rename footnote");
+            assert.equal(items.indexOf(own), rename + 1, "the item is not right under Rename footnote");
+            assert.equal(own.section, items[rename].section);
+            assert.equal(own.red, true, "the item is not red");
+            const obsidians = items.find((item) => item.title === "Delete footnote and reference");
+            assert.ok(obsidians, "Obsidian's own item is gone");
+            assert.notEqual(own.section, obsidians.section);
             await t.shot("The whole right-click menu, with both delete items.", { selector: ".menu" });
             await t.chooseMenu("Delete footnote everywhere");
             await t.expectText(text.replace("[^menu]: the right-click fixture\n", "").replace("[^menu]", ""));

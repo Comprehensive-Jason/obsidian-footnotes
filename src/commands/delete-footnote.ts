@@ -290,12 +290,15 @@ export async function deleteFootnote(plugin: FootnotePlugin) {
 }
 
 /**
- * "Delete footnote everywhere" in the editor's
- * right-click menu, beside the rename item and Obsidian's own "Delete
- * footnote and reference", when the click landed on a reference or a
- * definition label. Desktop only in practice, as the rename item is: on a
- * phone Obsidian owns the long-press menu and never fires this event for a
- * reference, so the phone's route is the toolbar icon.
+ * "Delete footnote everywhere" in the editor's right-click menu, under the
+ * rename item, when the click landed on a reference or a definition label. It
+ * stays apart from Obsidian's own "Delete footnote and reference" at the
+ * bottom of the menu, and it is red, as Obsidian's is from 1.16 on (Jason's
+ * ruling, 2026-12-18).
+ *
+ * Desktop only in practice, as the rename item is: on a phone Obsidian owns
+ * the long-press menu and never fires this event for a reference, so the
+ * phone's route is the toolbar icon.
  */
 export function registerDeleteFootnoteMenu(plugin: FootnotePlugin) {
     plugin.registerEvent(
@@ -309,6 +312,7 @@ export function registerDeleteFootnoteMenu(plugin: FootnotePlugin) {
                     .setTitle("Delete footnote everywhere")
                     .setIcon("footnote-delete")
                     .setSection("selection")
+                    .setWarning(true)
                     .onClick(() => {
                         void deleteFootnote(plugin);
                     }),
