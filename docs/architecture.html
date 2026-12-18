@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<!-- Claude: drafted 2026-09-09 as a plain-language map of the plugin structure. Regenerate or edit by hand when the layers change; the counts are as of 2026-09-25 (0.3.0-beta.2, commit cf51b23, and the page's own commit). -->
+<!-- Claude: drafted 2026-09-09 as a plain-language map of the plugin structure. Regenerate or edit by hand when the layers change; the date of the counts is on the page. -->
 <title>Footnote Shortcut Anatomy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -436,7 +436,7 @@
   <p class="eyebrow">Footnote Shortcut · plugin structure</p>
   <h1>What the plugin is made of, one layer at a time</h1>
   <p class="lede">Four layers of source code stacked so that each one only leans on the layer below it, wrapped in a testing scaffold that is bigger than the plugin itself. This page walks the stack from the bottom up.</p>
-  <p class="stamp">Claude: drafted 2026-09-09 from a read of the code and kept current through 2026-11-06 (the parser swap that moved the plugin onto the shared remark-obsidian package; the counts are from the tree on that day). Terms follow GLOSSARY.md: a <em>reference</em> is the <code>[^1]</code> in your text, a <em>definition</em> is the <code>[^1]: …</code> line that holds the note.</p>
+  <p class="stamp">Claude: drafted 2026-09-09 from a read of the code and kept current through 2026-12-18 (the live checks that took over the manual sheets; the counts are from the tree on that day). Terms follow GLOSSARY.md: a <em>reference</em> is the <code>[^1]</code> in your text, a <em>definition</em> is the <code>[^1]: …</code> line that holds the note.</p>
   <div class="legend">
     <span>Colour key, used on every figure and heading:</span>
     <span class="chip l-parsing">parsing</span>
@@ -791,7 +791,7 @@
 <h3>Things that look like duplicates but are not</h3>
 <ul>
   <li><strong>One README.</strong> The 0.2.0 rewrite replaced the 0.1.3 <code>README.md</code> on 2026-09-11; every GIF and still in <code>README/</code> is recorded by <code>scripts/readme-gifs/record.mjs</code>.</li>
-  <li><strong>Three manifests.</strong> <code>manifest.json</code> is the shipped 0.2.0, <code>manifest-beta.json</code> is the in-flight beta (0.3.0-beta.2 as of 2026-09-25), and <code>versions.json</code> maps each release to the minimum Obsidian version, which Obsidian's installer requires.</li>
+  <li><strong>Three manifests.</strong> <code>manifest.json</code> is the shipped 0.2.0, <code>manifest-beta.json</code> is the in-flight beta (0.3.0-beta.9 as of 2026-12-18), and <code>versions.json</code> maps each release to the minimum Obsidian version, which Obsidian's installer requires.</li>
   <li><strong>Two vitest configs.</strong> The fast one shares workers; the Stryker one isolates per file because mutation coverage tracking needs it.</li>
 </ul>
 </div>
