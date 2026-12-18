@@ -255,9 +255,16 @@ export class Phone extends Driver {
     }
 
     async tapOn(selector, text = null) {
-        await this.place(selector, text);
-        await sleep(150);
-        await this.tap(await this.place(selector, text));
+        // a dialog slides up with the keyboard, and a tap sent to where its
+        // button was a moment ago misses, so wait until it holds still
+        let at = await this.place(selector, text);
+        for (let tries = 0; tries < 20; tries++) {
+            await sleep(150);
+            const was = at;
+            at = await this.place(selector, text);
+            if (Math.abs(at.x - was.x) < 1 && Math.abs(at.y - was.y) < 1) break;
+        }
+        await this.tap(at);
     }
 
     /** Where the on-screen keyboard's top edge is, or null while it is down. */

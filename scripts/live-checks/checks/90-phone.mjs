@@ -137,6 +137,7 @@ export const checks = [
             await t.page.eval(() => window.__live.view().editor.focus());
             await t.toolbar("Rename footnote");
             assert.equal((await t.dialog()).value, "menu");
+            await t.keyboardUp();
             await t.tapOn(".modal button", "Cancel");
             await t.dialogGone();
         },
@@ -157,6 +158,7 @@ export const checks = [
             await t.caret("[^me|nu]: the");
             await t.toolbar("Rename footnote");
             assert.equal((await t.dialog()).value, "menu");
+            await t.keyboardUp();
             await t.tapOn(".modal button", "Cancel");
             await t.dialogGone();
         },
