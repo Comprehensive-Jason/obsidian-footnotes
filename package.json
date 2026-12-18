@@ -13,6 +13,7 @@
     "test": "vitest",
     "coverage": "vitest run --coverage",
     "test:smoke": "node scripts/smoke-test.mjs",
+    "test:live": "node scripts/live-checks/run.mjs",
     "tests:stop": "node scripts/stop-test-runs.mjs",
     "tests:resume": "node scripts/stop-test-runs.mjs --resume",
     "oracle": "node scripts/oracle/run-oracle.mjs",
@@ -58,6 +59,7 @@
       "scripts/generate-corpora.ts",
       "scripts/oracle/plugin-facts.ts",
       "scripts/oracle/inapp-*.js",
+      "scripts/live-checks/checks/*.mjs",
       "scripts/strip-inkscape-icons.mjs",
       "scripts/readme-gifs/record.mjs",
       "scripts/readme-gifs/*.js"

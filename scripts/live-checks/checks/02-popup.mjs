@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { sleep } from "../driver.mjs";
+
+export const theme = "Popup editor";
+const settings = { enablePopupEditor: true };
+const sentence = "Insert a footnote into this sentence, with more words after it.\n\nAnother paragraph to click in.\n";
+
+/** Opens the note's tab in a window of its own and works there from now on. */
+async function popOut(t) {
+    await t.rememberWindows();
+    await t.page.eval(() => {
+        app.workspace.moveLeafToPopout(window.__live.leaf);
+        window.__live.watch(window.__live.leaf.view.containerEl.ownerDocument);
+    });
+    t.page = await t.followNewWindow();
+    // the new window shares the app, so the same helpers work from it
+    await t.page.eval(() => { window.__live ??= window.opener.__live; window.app ??= window.opener.app; });
+    await t.page.until("the note in the new window", () => !!document.querySelector(".cm-content"));
+    await sleep(300);
+}
+
+export const checks = [
+    {
+        name: "the popup opens at the caret",
+        settings,
+        async run(t) {
+            await t.note(sentence);
+            await t.caret("into this| sentence");
+            await t.press("numbered");
+            assert.equal(await t.popup(), "");
+            await t.expectText("Insert a footnote into this[^1] sentence, with more words after it.\n\nAnother paragraph to click in.\n\n[^1]: ");
+            const at = await t.page.eval(() => {
+                const caret = window.__live.cm().coordsAtPos(window.__live.cm().state.selection.main.head);
+                const box = window.__live.popup().getBoundingClientRect();
+                return { across: box.left - caret.left, below: box.top - caret.bottom };
+            });
+            assert.ok(Math.abs(at.across) < 30 && at.below >= -2 && at.below < 30, `the popup is ${JSON.stringify(at)} pixels from the caret`);
+            await t.shot("The popup sits right under the caret, after \"this[^1]\".");
+        },
+    },
+    {
+        name: "a click elsewhere in the note closes the popup",
+        settings,
+        async run(t) {
+            await t.note(sentence);
+            await t.caret("into this| sentence");
+            await t.press("numbered");
+            await t.popup();
+            await t.click("Another par|agraph");
+            await t.popupGone();
+        },
+    },
+    {
+        name: "in a second window, a click closes the popup and so does Esc",
+        settings,
+        async run(t) {
+            await t.note(sentence);
+            await popOut(t);
+            await t.caret("into this| sentence");
+            await t.press("numbered");
+            await t.popup();
+            await t.click("Another par|agraph");
+            await t.popupGone();
+            await t.caret("more words| after");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("Escape");
+            await t.popupGone();
+        },
+    },
+    {
+        name: "closing a second window mid-popup leaves the main window's hotkey working",
+        settings,
+        async run(t) {
+            const main = await t.note("The main window's note.\n");
+            await t.note(sentence, { newPane: true });
+            await popOut(t);
+            await t.caret("into this| sentence");
+            await t.press("numbered");
+            await t.popup();
+            await t.type("few words");
+            await t.main.eval(() => window.__live.leaf.view.containerEl.ownerDocument.defaultView.close());
+            t.page = t.main;
+            await t.switchTo(main);
+            await t.forgetNotices();
+            await t.caret("main window's| note");
+            await t.press("numbered");
+            await t.popup();
+            await t.expectHas("The main window's[^1] note.", "[^1]: ");
+            await sleep(2500);
+            const lingering = await t.page.eval(() => [...document.querySelectorAll(".notice")].map((n) => n.textContent));
+            assert.deepEqual(lingering, [], "no toast should stay up");
+        },
+    },
+    {
+        name: "undoing inside the popup is settled by at most two undos in the note (accepted quirk)",
+        settings,
+        async run(t) {
+            await t.note(sentence);
+            await t.caret("into this| sentence");
+            await t.press("numbered");
+            await t.popup();
+            await t.type("abc");
+            await sleep(700);
+            await t.undo();
+            assert.equal(await t.page.eval(() => window.__live.popupText()), "");
+            await t.key("Escape");
+            await t.popupGone();
+            await t.undo();
+            await t.undo();
+            await t.expectLacks("abc");
+        },
+    },
+    {
+        name: "Vim: the Esc that leaves insert mode keeps the popup, the next one closes it",
+        settings,
+        async run(t) {
+            if (t.mobile) return;
+            await t.page.eval(() => app.vault.setConfig("vimMode", true));
+            await t.note(sentence);
+            await sleep(300);
+            await t.caret("into this| sentence");
+            await t.press("numbered");
+            await t.popup();
+            await t.type("ihey");
+            assert.equal(await t.page.eval(() => window.__live.popupText()), "hey");
+            await t.key("Escape");
+            await sleep(400);
+            assert.ok(await t.page.eval(() => !!window.__live.popup()), "the first Esc closed the popup");
+            await t.key("Escape");
+            await t.popupGone();
+        },
+    },
+    {
+        name: "three fast rounds each keep their own text, without a long stall",
+        settings,
+        async run(t) {
+            await t.note("From the end of this sentence.\n");
+            await t.caret("this sentence|.");
+            const opens = [];
+            const closes = [];
+            for (const word of ["one", "two", "three"]) {
+                let began = Date.now();
+                await t.key("Alt+1");
+                await t.popup();
+                opens.push(Date.now() - began);
+                await t.type(word);
+                began = Date.now();
+                await t.key("Alt+1");
+                await t.page.until("the popup to close", () => !window.__live.popup());
+                closes.push(Date.now() - began);
+            }
+            t.measure("slowest popup to open", Math.max(...opens));
+            t.measure("slowest popup to close", Math.max(...closes));
+            await t.expectText("From the end of this sentence.[^1][^2][^3]\n\n[^1]: one\n[^2]: two\n[^3]: three");
+            assert.ok(Math.max(...closes) < 400, `closing took ${closes} ms`);
+            assert.ok(Math.max(...opens) < 1500, `opening took ${opens} ms`);
+        },
+    },
+];

@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { sleep } from "../driver.mjs";
+
+export const theme = "Delete footnote everywhere";
+const body = "A footnote cited twice[^twice] and again here[^twice], a right-click fixture[^menu], a chained one[^chain] whose definition cites another footnote, and one inside a list item below.\n\n- item with a footnote[^item]\n- [^item]: defined inside the list item\n\n";
+const definitions = "[^twice]: cited twice\n[^menu]: the right-click fixture\n[^chain]: this body cites[^inner] another footnote\n[^inner]: only the chained body cites this one\n";
+const text = body + definitions;
+
+const withCaret = (name, caret, run) => ({
+    name,
+    settings: {},
+    async run(t) {
+        await t.note(text);
+        await t.caret(caret);
+        await t.command("Delete footnote everywhere");
+        await run(t);
+    },
+});
+const twiceGone = text.replaceAll("[^twice]: cited twice\n", "").replaceAll("[^twice]", "");
+
+export const checks = [
+    withCaret("both references and the definition go, the toast counts them, and one undo brings all back", "cited twice[^tw|ice]", async (t) => {
+        await t.expectText(twiceGone);
+        await t.expectNotice(/2 references and 1 definition/);
+        t.measures.push((await t.notices())[0]);
+        await t.shot("The toasts after a delete: do the counts read clearly?", { selector: ".notice" });
+        const caretWas = "cited twice[^tw|ice]";
+        await t.undo();
+        await t.expectText(text);
+        assert.ok((await t.caretLine()).includes(caretWas), await t.caretLine());
+    }),
+    withCaret("the definition's label works the same as a reference", "[^tw|ice]: cited", async (t) => {
+        await t.expectText(twiceGone);
+    }),
+    withCaret("a chained footnote goes, and the alert names the one nothing references now", "chained one[^ch|ain]", async (t) => {
+        await t.expectLacks("[^chain]");
+        await t.expectHas("[^inner]: only the chained body cites this one");
+        await t.expectNotice(/\[\^inner\].*(nothing references|no references)|nothing references.*\[\^inner\]/);
+    }),
+    withCaret("inside a list item the text goes and the bullet stays, as Obsidian's own delete leaves it", "with a footnote[^it|em]", async (t) => {
+        await t.expectText(text.replace("footnote[^item]", "footnote").replace("- [^item]: defined inside the list item", "- "));
+    }),
+    {
+        name: "with the popup open, the first press settles the popup and deletes nothing",
+        settings: { enablePopupEditor: true },
+        async run(t) {
+            await t.note(text);
+            await t.caret("fixture[^me|nu],");
+            await t.press("numbered");
+            await t.popup();
+            await t.command("Delete footnote everywhere");
+            await t.popupGone();
+            await sleep(400);
+            assert.equal(await t.text(), text);
+        },
+    },
+    {
+        name: "right-click offers it with a bin icon beside Rename footnote, and it works like the command",
+        settings: {},
+        async run(t) {
+            await t.note(text);
+            const items = await t.rightClick("fixture[^me|nu],");
+            const own = items.find((item) => item.title === "Delete footnote everywhere");
+            assert.ok(own, JSON.stringify(items));
+            assert.match(own.icon, /trash|delete/);
+            assert.equal(own.section, items.find((item) => item.title === "Rename footnote").section);
+            assert.ok(items.some((item) => item.title === "Delete footnote and reference"), "Obsidian's own item is gone");
+            await t.shot("The whole right-click menu, with both delete items.", { selector: ".menu" });
+            await t.chooseMenu("Delete footnote everywhere");
+            await t.expectText(text.replace("[^menu]: the right-click fixture\n", "").replace("[^menu]", ""));
+            await t.expectNotice(/1 reference and 1 definition/);
+        },
+    },
+    {
+        name: "Obsidian's own item still deletes one reference and the definition only",
+        settings: {},
+        async run(t) {
+            await t.note(text);
+            await t.rightClick("cited twice[^tw|ice]");
+            await t.chooseMenu("Delete footnote and reference");
+            await t.page.until("Obsidian's delete", () => !window.__live.view().editor.getValue().includes("[^twice]: cited twice"));
+            assert.equal((await t.text()).split("[^twice]").length - 1, 1);
+        },
+    },
+];

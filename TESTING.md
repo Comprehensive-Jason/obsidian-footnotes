@@ -1,6 +1,6 @@
 # Testing
 
-Five layers, four commands and one by hand:
+Six layers, five commands and one by hand:
 
 | Layer | Command | What it covers | Needs Obsidian running? |
 | --- | --- | --- | --- |
@@ -8,7 +8,8 @@ Five layers, four commands and one by hand:
 | Static analysis | `npm run lint`, `npm run knip` | Type-aware lint rules; dead exports/files/dependencies | No |
 | Mutation (Stryker) | `npm run mutation` | Whether the suite actually notices logic changes | No |
 | Smoke (integration) | `npm run test:smoke` | The real plugin inside the real app | Yes |
-| Manual (by hand) | `manual-tests/0 - How to use.md` | The theme sheets in `manual-tests/`, run as live notes for what only a human can judge: rendering, popups, feel, the phone; `compat-tests/` for other plugins | Yes |
+| Live checks | `npm run test:live`, and with `-- --phone` | What a person would do by hand, done by a script with real keys, clicks, taps, and long presses, in throwaway copies of Obsidian on a Linux machine and on an Android emulator | No, it starts its own |
+| Manual (by hand) | `manual-tests/0 - How to use.md` | One short sheet: feel, and a real phone; `compat-tests/` for other plugins | Yes |
 
 ## Unit tests — `npm test`
 
@@ -191,6 +192,42 @@ Notes for writing new smoke tests:
 - Settings changes are in-memory only and restored at the end, so the
   vault's `data.json` is untouched.
 
+## Live checks: `npm run test:live`
+
+`scripts/live-checks/` does what the manual sheets used to ask of a person
+(2026-12-18). Each check opens a note in a real Obsidian, presses real keys
+or clicks real menus, and reads what the screen shows: the note's text, the
+toasts, the popup, Reading view, the clipboard another app would see, and
+how many undos bring the note back. `checks/` holds one file per theme.
+
+- **On a computer** (`npm run test:live`): about 120 checks in about 20
+  seconds. It needs Linux with Obsidian and Xvfb (a screen that exists only
+  in memory). Six throwaway copies run side by side, each with its own
+  vault, settings folder, screen, and clipboard, so nothing reaches a vault
+  someone works in. Each is deleted at the end.
+- **On a phone** (`npm run test:live -- --phone`): about 20 checks in
+  about five minutes on an Android emulator, started read-only so the emulator's own state never
+  changes. Taps, long presses, selection handles, Android's Copy menu, and
+  the clipboard history of Google's keyboard are the real ones. It needs
+  the Android SDK, an emulator named in `PHONE_AVD` (default `s24-ultra`),
+  and Obsidian's APK (`OBSIDIAN_APK`, a file or its folder). It talks only
+  to emulators it started, never to a phone that is plugged in.
+- The report is `reports/live-checks/report.html` (`live-checks-phone` for
+  the phone): what failed and why, then the pictures worth a look, with a
+  line on what each should show.
+- `--filter <text>` runs the checks whose name holds the text, `--jobs <n>`
+  sets how many copies run at once (six on a computer, one on a phone).
+- It tests the `main.js` that is there, so build first.
+
+Writing a check: use the functions in `driver.mjs` (and `phone.mjs`), which
+read like the sheet did. Assert what can be read from the screen, and take a
+picture only of what needs an eye. A check must fail when the plugin does
+nothing: run the suite once against an empty `main.js` after adding some.
+
+They differ from the smoke suite in how they act: the smoke suite calls the
+app's functions inside the sandbox vault, while the live checks press and
+tap from outside, so they also cover focus, menus, toasts, and the clipboard.
+
 ## The oracle, Obsidian as the referee: `npm run oracle`
 
 `scripts/oracle/` compares the plugin's reading of a note with Obsidian's
@@ -273,5 +310,6 @@ itself. A metadata-only `fuzz` (no `--render`) of 3000 notes takes about
   test:smoke`.
 - Bumping the version: `npm version 0.2.1-beta.1` writes manifest-beta.json alone (a BRAT beta); `npm version 0.2.1` writes manifest.json, versions.json, and manifest-beta.json together, because older BRAT builds install whatever version manifest-beta.json names on the default branch, so the beta manifest must never lag a stable release (the release workflow refuses a stable tag while it does).
 - Before a release: all of the above, a property soak (`FC_NUM_RUNS`),
-  `npm run mutation`, and the manual sheets (`manual-tests/0 - How to
-  use.md`, mirrored into the sandbox vault's "Footnote Tests" folder).
+  `npm run mutation`, both live-check runs with a look through their
+  pictures, and the manual sheet (`manual-tests/0 - How to use.md`, mirrored
+  into the sandbox vault's "Footnote Tests" folder).

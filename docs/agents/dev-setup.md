@@ -63,6 +63,8 @@ MemoryMax=4G
 
 **The CLI needs the display too.** Obsidian's CLI is the app itself, so without `DISPLAY` and `XAUTHORITY` every call fails with exit 1 and prints nothing (2026-10-06). Put a wrapper named `obsidian` earlier on the PATH than `/usr/bin` that sets both and execs `/usr/bin/obsidian "$@"`, so `npm run test:smoke` and `npm run oracle` work unchanged. A non-interactive ssh shell may not have that folder on its PATH, so call the wrapper by its full path there.
 
+**The live checks** (`npm run test:live`, see TESTING.md) need only the install step above: they start their own throwaway copies on their own screens, and use the newest app file in `~/.config/obsidian/`. They leave the service below and its vault alone. Pictures can be fetched from `reports/live-checks/pictures/`. An emulator keeps about four cores busy, so a second one on an eight-core machine only makes both slower (2026-12-18).
+
 **The smoke suite** runs from the clone inside that vault, since it finds its vault from its own path: `npm run build && npm run test:smoke`. The first run after Obsidian starts can time out a few tests that pass on a rerun (2026-10-06).
 
 **Keeping it current.** The app downloads its own updates into `~/.config/obsidian/` but loads one only on restart, so a long-running service silently stays behind: on 2026-11-05 it was still answering as 1.14.4 three days after downloading 1.15.0. `obsidian version` reports the app and the installer separately. Restarting the service is enough, and needs no root; the installer can stay older.
