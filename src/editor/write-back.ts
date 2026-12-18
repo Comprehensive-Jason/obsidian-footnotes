@@ -35,15 +35,21 @@ export function replaceMinimal(doc: Editor, before: string, after: string, mdVie
  * panes (hunt 2026-10-02, round 4, cluster U2, pin
  * bug-convert-paste-skip-shared-write-back).
  *
- * `selection`, when given, is where the caret goes once the edits are in,
- * as a position in the text after them, set in the same transaction. The
+ * `placement`, when it is a position, is where the caret goes once the
+ * edits are in, in the text after them, set in the same transaction. The
  * carried paste puts the caret right after the pasted text this way,
  * wherever the definitions it adds pushed that text (same pin). Without
  * it the editor carries the caret through the edits, as it does for the
  * lint, except for a caret in a definition the edits move
  * (keepCaretsWithDefinitions).
+ *
+ * "carried" leaves every caret where the editor carried it, with no such
+ * exception. It is for edits that move no lines, such as a rename: the editor
+ * is already right there, and the exception, which works the caret's column
+ * out again from the old and new line, would cut a selected name short when
+ * the new name is longer (pin bug-rename-skips-shared-write-back).
  */
-export function writeChanges(doc: Editor, before: string, changes: OffsetChange[], mdView?: MarkdownView, selection?: EditorRangeOrCaret) {
+export function writeChanges(doc: Editor, before: string, changes: OffsetChange[], mdView?: MarkdownView, placement?: EditorRangeOrCaret | "carried") {
     if (changes.length === 0) return;
     // the other panes showing this note, and where each one is, read
     // before anything moves (see restoreOtherPanes)
@@ -55,8 +61,10 @@ export function writeChanges(doc: Editor, before: string, changes: OffsetChange[
     // unfolded). The fold API is undocumented, so every step is guarded.
     const mode = (mdView as { currentMode?: FoldingMode } | undefined)?.currentMode;
     const foldInfo = mode?.getFoldInfo?.() ?? null;
-    // where the carets are, read before the edits carry them
-    const selections = selection ? [] : doc.listSelections();
+    const selection = placement === "carried" ? undefined : placement;
+    // where the carets are, read before the edits carry them; not needed when
+    // the caller has said where they go
+    const selections = placement ? [] : doc.listSelections();
     doc.transaction({
         changes: changes.map((change) => ({
             from: doc.offsetToPos(change.from),
@@ -66,9 +74,12 @@ export function writeChanges(doc: Editor, before: string, changes: OffsetChange[
         ...(selection ? { selection } : {}),
     });
     const after = applyOffsetChanges(before, changes);
-    keepCaretsWithDefinitions(doc, before, changes, after, selections);
-    // a caret the caller placed is already where it should be
-    if (!selection) keepCaretBelowLinesAbove(doc, changes, selections);
+    // a caret the caller placed, or left to the editor, is already where it
+    // should be
+    if (!placement) {
+        keepCaretsWithDefinitions(doc, before, changes, after, selections);
+        keepCaretBelowLinesAbove(doc, changes, selections);
+    }
     if (foldInfo && foldInfo.folds.length > 0 && mode?.applyFoldInfo) {
         mode.applyFoldInfo({
             folds: mapFoldLines(foldInfo.folds, changes, before),

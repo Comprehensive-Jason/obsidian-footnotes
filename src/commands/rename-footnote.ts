@@ -8,6 +8,7 @@ import { footnotePrefixFromEditor, footnotePrefixProblem } from "../parsing/foot
 import { simulateChanges } from "../editor/insertion-liveness";
 import { judgeEdit } from "../editor/result-gate";
 import { runOutsideTableCell } from "../editor/table-cursor";
+import { writeChanges } from "../editor/write-back";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
 
 import { nameAlreadyUsed, renamedButNumberedNext, showNotice } from "../editor/notice";
@@ -293,7 +294,7 @@ export function registerRenameFootnoteMenu(plugin: FootnotePlugin) {
 export async function renameFootnote(plugin: FootnotePlugin) {
     await withEditableEditor(
         plugin,
-        (doc) => {
+        (doc, mdView) => {
             runOutsideTableCell(doc, (cursorPosition) => {
                 // on a phone the command usually runs from the toolbar right
                 // after a long press, which left the pressed word selected;
@@ -307,7 +308,7 @@ export async function renameFootnote(plugin: FootnotePlugin) {
                     showNotice(RenameTargetNotice, 8000);
                     return;
                 }
-                new RenameFootnoteModal(plugin, doc, target).open();
+                new RenameFootnoteModal(plugin, doc, mdView, target).open();
             });
         },
         // When focus is in the Properties panel there is no footnote under a
@@ -359,9 +360,12 @@ export function showRenamedNotice(plugin: FootnotePlugin, oldName: string, plan:
 class RenameFootnoteModal extends ValidatedTextModal {
     private plugin: FootnotePlugin;
     private doc: Editor;
+    // the pane the rename started in. By the time the dialog is submitted
+    // another pane may be the active one (a click in a second window).
+    private mdView: MarkdownView;
     private oldName: string;
 
-    constructor(plugin: FootnotePlugin, doc: Editor, oldName: string) {
+    constructor(plugin: FootnotePlugin, doc: Editor, mdView: MarkdownView, oldName: string) {
         // when the apply-prefix rule is armed, only the part AFTER the
         // prefix is preselected. The prefix visibly stays put, so typing a
         // new name keeps it without the user having to think about it
@@ -381,6 +385,7 @@ class RenameFootnoteModal extends ValidatedTextModal {
         });
         this.plugin = plugin;
         this.doc = doc;
+        this.mdView = mdView;
         this.oldName = oldName;
     }
 
@@ -415,10 +420,22 @@ class RenameFootnoteModal extends ValidatedTextModal {
                 // things)
                 this.showProblem("This name would change how Obsidian reads the text around one of its references. Try a different name.");
                 return;
-            case "renamed":
-                this.doc.transaction({ changes: plan.changes });
+            case "renamed": {
+                // through the shared write-back, so a folded section stays
+                // folded and a second pane on the note stays where it was
+                // (live check, 2026-12-18, pin
+                // bug-rename-skips-shared-write-back). The plan lists the
+                // references before the definitions; the write-back wants the
+                // edits in document order. A rename moves no lines, so the
+                // caret is left where the editor carries it.
+                const { doc } = this;
+                const changes = plan.changes
+                    .map((change) => ({ from: doc.posToOffset(change.from), to: doc.posToOffset(change.to ?? change.from), text: change.text }))
+                    .sort((a, b) => a.from - b.from);
+                writeChanges(doc, doc.getValue(), changes, this.mdView, "carried");
                 this.close();
                 showRenamedNotice(this.plugin, this.oldName, plan, sweepPrefix);
+            }
         }
     }
 }

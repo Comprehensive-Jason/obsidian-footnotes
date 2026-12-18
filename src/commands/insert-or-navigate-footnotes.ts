@@ -72,13 +72,17 @@ import { Reason, refusal, showNotice } from "../editor/notice";
  * that returned a value, and the rapid-press smoke tests caught it
  * (2026-08-11).
  *
+ * `action` also gets the pane the editor belongs to. A command that writes
+ * later, such as Rename footnote once its dialog is submitted, needs the pane
+ * it started in, which may no longer be the active one by then.
+ *
  * Exported for the Rename-footnote command (2026-08-12), which needs the
  * same popup settling: renaming under an open popup would strand its save
  * against the old name.
  */
 export async function withEditableEditor(
     plugin: FootnotePlugin,
-    action: (doc: Editor) => void | Promise<void>,
+    action: (doc: Editor, mdView: MarkdownView) => void | Promise<void>,
     propertiesFocusNotice: string = refusal("footnote", Reason.protected),
 ): Promise<void> {
     // an open Name-the-footnote modal claims the press FIRST: any footnote
@@ -102,7 +106,7 @@ export async function withEditableEditor(
         showNotice(propertiesFocusNotice, 8000);
         return;
     }
-    return action(doc);
+    return action(doc, mdView);
 }
 
 /** The numbered command ("Numbered footnote (insert / navigate)"). It runs the decision cascade, and when there is nothing to navigate to it creates "[^N]" plus its definition. */

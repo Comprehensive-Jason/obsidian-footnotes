@@ -12,16 +12,6 @@ Settings: `Lint on save` ON. In a long note, write a definition mid-note with a 
 
 - [ ] Ctrl+S: the view jumps to the bottom with the definition, and the jump doesn't feel disorienting
 
-## Folds and split panes
-
-A footnote[^alpha] to rename.
-
-- [ ] Fold the `### Fold me` heading below, open this note in a second pane (split right), and in the first pane rename `[^alpha]` (caret in the reference above) to `delta`: the heading stays folded, and the second pane's caret and scroll stay where they were. Undo
-
-### Fold me
-
-A line inside the fold that cites [^alpha] again.
-
 ## On the phone, after a beta has synced
 
 Carry fixture: a phrase with its own footnote[^carry] and the rest of the line.
@@ -33,5 +23,4 @@ Carry fixture: a phrase with its own footnote[^carry] and the rest of the line.
 
 - [ ] If the Copy with Footnotes plugin is installed in a scratch vault: text it copied pastes into a note with its definitions landed and merged
 
-[^alpha]: the definition to rename
 [^carry]: only the carry fixture uses this one
