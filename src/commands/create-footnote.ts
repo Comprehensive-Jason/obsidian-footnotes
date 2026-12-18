@@ -35,6 +35,7 @@ import { warnTableEdgeCaretIfOutside, warnProtectedCaretIfInside } from "./press
 import { cellCaret, TableCellEditor } from "../editor/table-cursor";
 
 import { cursorAdvice, Opener, Reason, refusal, showNotice } from "../editor/notice";
+import { keepingOtherPanes, offsetChangesOf, paneOf, writeChanges } from "../editor/write-back";
 import { CreatedFootnote, GateReason, GateVerdict, judgeEdit } from "../editor/result-gate";
 
 /**
@@ -376,6 +377,13 @@ function openPopupForNewDefinition(
  * A plain insertion does not need it, because its definition is the only
  * empty one in the note.
  *
+ * A second pane on the same note stays where it was either way: Obsidian
+ * copies the two edits, the reference and the definition, into it as one
+ * replacement, and a caret between them dropped to the reference. A folded
+ * section the definition goes into stays folded with the popup, where nothing
+ * jumps there, and opens for the jump (live checks, 2026-12-18, pin
+ * bug-creation-moves-second-pane).
+ *
  * Creations inside a table cell do not come here (see
  * landCellDefinitionAppend).
  */
@@ -393,19 +401,13 @@ export function landDefinitionBackedInsertion(opts: {
     /** The definition body a conversion wrote, from the label line onward, continuation indent included. Left out by every press that creates an empty definition. */
     seededBody?: string;
 }): void {
+    const mdView = paneOf(opts.plugin, opts.doc);
     // Stryker disable next-line ConditionalExpression, BlockStatement: the unit tests all run with the popup off, so which route is taken is only ever checked by the smoke tests, and the full smoke suite drives both
     if (popupEditingAvailable(opts.plugin)) {
         // Stryker disable all: this is the popup route. The unit tests all
         // run with the popup off, so mutants here are no-coverage noise;
         // the smoke tests cover it (verified 2026-08-12).
-        opts.doc.transaction(
-            opts.afterReference
-                ? {
-                      changes: opts.changes,
-                      selection: { from: opts.afterReference },
-                  }
-                : { changes: opts.changes },
-        );
+        writeChanges(opts.doc, opts.doc.getValue(), offsetChangesOf(opts.doc, opts.changes), mdView, opts.afterReference ? { from: opts.afterReference } : "carried");
         openPopupForNewDefinition(
             opts.plugin,
             opts.doc,
@@ -416,14 +418,9 @@ export function landDefinitionBackedInsertion(opts: {
         );
         // Stryker restore all
     } else {
-        moveCursorAndSetJumpPoint(
-            opts.doc,
-            opts.origin,
-            opts.definitionCursor,
-            opts.plugin,
-            opts.changes,
-            true,
-        );
+        keepingOtherPanes(opts.doc, opts.changes, mdView, () => {
+            moveCursorAndSetJumpPoint(opts.doc, opts.origin, opts.definitionCursor, opts.plugin, opts.changes, true);
+        });
         lintAfterFootnoteCreation(opts.plugin, opts.doc, true, opts.seededBody);
     }
 }
@@ -454,12 +451,15 @@ export function landCellDefinitionAppend(opts: {
     // promise that a second undo removes the reference too, for the undo
     // that brings the note back to the text it has right now
     noteSplitCreation(opts.footnoteId, opts.doc.getValue());
+    // a second pane and a folded section are kept as landDefinitionBackedInsertion
+    // keeps them
+    const mdView = paneOf(opts.plugin, opts.doc);
     // Stryker disable next-line ConditionalExpression, BlockStatement: the unit tests all run with the popup off, so which route is taken is only ever checked by the smoke tests, and the full smoke suite drives both
     if (popupEditingAvailable(opts.plugin)) {
         // Stryker disable all: this is the popup route. The unit tests all
         // run with the popup off, so mutants here are no-coverage noise;
         // the smoke tests cover it (verified 2026-08-12).
-        opts.doc.transaction({ changes: opts.definitionChanges });
+        writeChanges(opts.doc, opts.doc.getValue(), offsetChangesOf(opts.doc, opts.definitionChanges), mdView, "carried");
         void openFootnotePopup(opts.plugin, opts.footnoteId, () => {
             moveCursorAndSetJumpPoint(
                 opts.doc,
@@ -472,14 +472,9 @@ export function landCellDefinitionAppend(opts: {
         });
         // Stryker restore all
     } else {
-        moveCursorAndSetJumpPoint(
-            opts.doc,
-            opts.origin,
-            opts.definitionCursor,
-            opts.plugin,
-            opts.definitionChanges,
-            true,
-        );
+        keepingOtherPanes(opts.doc, opts.definitionChanges, mdView, () => {
+            moveCursorAndSetJumpPoint(opts.doc, opts.origin, opts.definitionCursor, opts.plugin, opts.definitionChanges, true);
+        });
     }
 }
 

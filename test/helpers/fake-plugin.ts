@@ -26,9 +26,9 @@ export function fakePlugin(
         settings,
         app: editor
             ? {
-                  workspace: { getActiveViewOfType: () => ({ editor }) },
+                  workspace: { getActiveViewOfType: () => ({ editor }), getLeavesOfType: () => [] },
                   vault: {},
               }
-            : { workspace: { getActiveViewOfType: () => null }, vault: {} },
+            : { workspace: { getActiveViewOfType: () => null, getLeavesOfType: () => [] }, vault: {} },
     } as unknown as FootnotePlugin;
 }

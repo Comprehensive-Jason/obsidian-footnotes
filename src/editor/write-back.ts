@@ -1,9 +1,10 @@
 import { ChangeSet, EditorSelection as CodeMirrorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { Editor, EditorPosition, EditorRangeOrCaret, EditorSelection, MarkdownView } from "obsidian";
+import { Editor, EditorChange, EditorPosition, EditorRangeOrCaret, EditorSelection, MarkdownView } from "obsidian";
 
 import { applyOffsetChanges, lineDiffChanges, lineMapper, mapFoldLines, OffsetChange, selectionsFollowingDefinitions } from "./document-diff";
-import { codeMirrorViewOf } from "./obsidian-internals";
+import { codeMirrorViewOf, viewEditor } from "./obsidian-internals";
+import type FootnotePlugin from "../main";
 
 // Writing a whole new text for the note back into the editor as the
 // smallest set of edits, keeping folds and the caret. Moved out of
@@ -51,9 +52,13 @@ export function replaceMinimal(doc: Editor, before: string, after: string, mdVie
  */
 export function writeChanges(doc: Editor, before: string, changes: OffsetChange[], mdView?: MarkdownView, placement?: EditorRangeOrCaret | "carried") {
     if (changes.length === 0) return;
-    // the other panes showing this note, and where each one is, read
-    // before anything moves (see restoreOtherPanes)
-    const otherPanes = mdView ? otherPanesOn(mdView) : [];
+    holdOtherPanes(mdView, () => ({ before, changes }), () => {
+        writeKeepingFolds(doc, before, changes, mdView, placement);
+    });
+}
+
+/** The half of writeChanges that looks after the pane being written in: its folds and its caret. */
+function writeKeepingFolds(doc: Editor, before: string, changes: OffsetChange[], mdView?: MarkdownView, placement?: EditorRangeOrCaret | "carried") {
     // Obsidian drops a heading's fold on any edit inside it (probed live,
     // 2026-09-11), so the folds are read before the rewrite and put back
     // after it, with their line numbers carried through the edits
@@ -86,7 +91,58 @@ export function writeChanges(doc: Editor, before: string, changes: OffsetChange[
             lines: after.split("\n").length,
         });
     }
-    if (otherPanes.length > 0) restoreOtherPanes(otherPanes, after, lineMapper(changes, before));
+}
+
+/**
+ * Runs `write`, which puts `changes` into the note, and keeps the other panes
+ * on the same note where they were. Folds and the caret are left to `write`.
+ *
+ * It is for a command that wants its own folds to open, such as a new footnote
+ * with the popup off: the caret jumps to the new definition, so a folded
+ * section around it has to open. The other pane was not asked to go anywhere
+ * (live checks, 2026-12-18, pin bug-creation-moves-second-pane).
+ */
+export function keepingOtherPanes(doc: Editor, changes: EditorChange[], mdView: MarkdownView | undefined, write: () => void): void {
+    holdOtherPanes(mdView, () => ({ before: doc.getValue(), changes: offsetChangesOf(doc, changes) }), write);
+}
+
+/** keepingOtherPanes, with the edits worked out only when there is another pane to keep, so the usual press does not read the whole note for it. */
+function holdOtherPanes(mdView: MarkdownView | undefined, edits: () => { before: string; changes: OffsetChange[] }, write: () => void): void {
+    const views = mdView ? otherViewsOn(mdView) : [];
+    if (views.length === 0) {
+        write();
+        return;
+    }
+    const { before, changes } = edits();
+    // where each pane is, read before anything moves (see restoreOtherPanes)
+    const places = views.map((view) => placeOf(view.editor, before));
+    write();
+    restoreOtherPanes(places, applyOffsetChanges(before, changes), lineMapper(changes, before));
+}
+
+/**
+ * A command's edits as the offsets writeChanges wants, in document order.
+ * Edits at the same place keep the order the command gave them.
+ */
+export function offsetChangesOf(doc: Editor, changes: EditorChange[]): OffsetChange[] {
+    return changes
+        .map((change) => ({ from: doc.posToOffset(change.from), to: doc.posToOffset(change.to ?? change.from), text: change.text }))
+        .sort((a, b) => a.from - b.from);
+}
+
+/**
+ * The pane `doc` belongs to. It is nearly always the active one, but a command
+ * that writes after a dialog may find another pane active by then. Undefined
+ * for an editor that is not a pane, such as a hover preview's.
+ */
+export function paneOf(plugin: FootnotePlugin, doc: Editor): MarkdownView | undefined {
+    const { workspace } = plugin.app;
+    const active = workspace.getActiveViewOfType(MarkdownView);
+    if (active && viewEditor(active) === doc) return active;
+    for (const { view } of workspace.getLeavesOfType("markdown")) {
+        if (view instanceof MarkdownView && viewEditor(view) === doc) return view;
+    }
+    return undefined;
 }
 
 /**
@@ -226,41 +282,54 @@ interface PanePlace {
 }
 
 /**
- * Every other pane that shows the same note as `mdView` (the note split
- * into two panes, or open in a second window), with its caret and scroll
- * position as they are now.
+ * The panes still waiting to be put back, each with the place it is going to
+ * and the note's text that place counts in.
+ *
+ * A new footnote can be followed by the lint at once, before Obsidian has
+ * copied the first edit into the other pane. That pane still shows the old
+ * text then, so its caret and scroll are read off this list instead, where the
+ * first edit is already counted. Without it the pane ended up off by the lines
+ * the new footnote had added (live checks, 2026-12-18, pin
+ * bug-creation-moves-second-pane).
  */
-function otherPanesOn(mdView: MarkdownView): PanePlace[] {
+const onTheirWay = new WeakMap<Editor, { place: PanePlace; after: string }>();
+
+/** Every other pane that shows the same note as `mdView`: the note split into two panes, or open in a second window. */
+function otherViewsOn(mdView: MarkdownView): MarkdownView[] {
     const path = mdView.file?.path;
     // the unit tests hand in a bare stand-in for the view, with no app on
     // it; there are no other panes to find then
     const app = (mdView as Partial<MarkdownView>).app;
     if (path === undefined || !app) return [];
-    const places: PanePlace[] = [];
-    for (const leaf of app.workspace.getLeavesOfType("markdown")) {
-        const view = leaf.view;
-        if (!(view instanceof MarkdownView) || view === mdView || view.file?.path !== path) continue;
-        const editor = view.editor;
-        const cm = codeMirrorViewOf(editor);
-        let topLine = 0;
-        let topOffset = 0;
-        if (cm) {
-            const scrollTop = cm.scrollDOM.scrollTop;
-            const block = cm.lineBlockAtHeight(scrollTop);
-            topLine = cm.state.doc.lineAt(block.from).number - 1;
-            topOffset = scrollTop - block.top;
-        }
-        places.push({
-            editor,
-            cm,
-            anchor: editor.getCursor("anchor"),
-            head: editor.getCursor("head"),
-            topLine,
-            topOffset,
-            scroll: editor.getScrollInfo(),
-        });
+    const views: MarkdownView[] = [];
+    for (const { view } of app.workspace.getLeavesOfType("markdown")) {
+        if (view instanceof MarkdownView && view !== mdView && view.file?.path === path) views.push(view);
     }
-    return places;
+    return views;
+}
+
+/** Where the pane with this editor is now: its caret and its scroll position. `before` is the note's text now, which the pane may not show yet (see onTheirWay). */
+function placeOf(editor: Editor, before: string): PanePlace {
+    const moving = onTheirWay.get(editor);
+    if (moving?.after === before) return moving.place;
+    const cm = codeMirrorViewOf(editor);
+    let topLine = 0;
+    let topOffset = 0;
+    if (cm) {
+        const scrollTop = cm.scrollDOM.scrollTop;
+        const block = cm.lineBlockAtHeight(scrollTop);
+        topLine = cm.state.doc.lineAt(block.from).number - 1;
+        topOffset = scrollTop - block.top;
+    }
+    return {
+        editor,
+        cm,
+        anchor: editor.getCursor("anchor"),
+        head: editor.getCursor("head"),
+        topLine,
+        topOffset,
+        scroll: editor.getScrollInfo(),
+    };
 }
 
 /**
@@ -290,7 +359,16 @@ function otherPanesOn(mdView: MarkdownView): PanePlace[] {
  * the caret line at the bottom edge (probed live, 2026-09-24).
  */
 function restoreOtherPanes(places: PanePlace[], after: string, mapLine: (line: number) => number): void {
-    let waiting = places;
+    const carried = (pos: EditorPosition): EditorPosition => ({ line: mapLine(pos.line), ch: pos.ch });
+    let waiting = places.map((place) => {
+        const moved = { ...place, anchor: carried(place.anchor), head: carried(place.head), topLine: mapLine(place.topLine) };
+        onTheirWay.set(place.editor, { place: moved, after });
+        return moved;
+    });
+    const settled = (place: PanePlace): void => {
+        // a later edit may have given this pane a newer place to go to
+        if (onTheirWay.get(place.editor)?.place === place) onTheirWay.delete(place.editor);
+    };
     let tries = 0;
     const tick = (): void => {
         const stillWaiting: PanePlace[] = [];
@@ -299,18 +377,16 @@ function restoreOtherPanes(places: PanePlace[], after: string, mapLine: (line: n
                 stillWaiting.push(place);
                 continue;
             }
+            settled(place);
             const editor = place.editor;
-            const at = (pos: EditorPosition): EditorPosition => {
-                const line = Math.min(mapLine(pos.line), editor.lastLine());
-                return { line, ch: Math.min(pos.ch, editor.getLine(line).length) };
-            };
+            const at = ({ line, ch }: EditorPosition): EditorPosition => ({ line, ch: Math.min(ch, editor.getLine(line).length) });
             const cm = place.cm;
             if (!cm) {
                 editor.setSelection(at(place.anchor), at(place.head));
                 editor.scrollTo(place.scroll.left, place.scroll.top);
                 continue;
             }
-            const topPos = editor.posToOffset({ line: Math.min(mapLine(place.topLine), editor.lastLine()), ch: 0 });
+            const topPos = editor.posToOffset({ line: place.topLine, ch: 0 });
             cm.dispatch({
                 selection: { anchor: editor.posToOffset(at(place.anchor)), head: editor.posToOffset(at(place.head)) },
                 effects: EditorView.scrollIntoView(topPos, { y: "start" }),
@@ -323,6 +399,7 @@ function restoreOtherPanes(places: PanePlace[], after: string, mapLine: (line: n
         waiting = stillWaiting;
         tries++;
         if (waiting.length > 0 && tries < 20) window.setTimeout(tick, 50);
+        else waiting.forEach(settled);
     };
     window.setTimeout(tick, 0);
 }

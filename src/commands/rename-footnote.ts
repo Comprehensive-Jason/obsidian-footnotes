@@ -8,7 +8,7 @@ import { footnotePrefixFromEditor, footnotePrefixProblem } from "../parsing/foot
 import { simulateChanges } from "../editor/insertion-liveness";
 import { judgeEdit } from "../editor/result-gate";
 import { runOutsideTableCell } from "../editor/table-cursor";
-import { writeChanges } from "../editor/write-back";
+import { offsetChangesOf, writeChanges } from "../editor/write-back";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
 
 import { nameAlreadyUsed, renamedButNumberedNext, showNotice } from "../editor/notice";
@@ -429,10 +429,7 @@ class RenameFootnoteModal extends ValidatedTextModal {
                 // edits in document order. A rename moves no lines, so the
                 // caret is left where the editor carries it.
                 const { doc } = this;
-                const changes = plan.changes
-                    .map((change) => ({ from: doc.posToOffset(change.from), to: doc.posToOffset(change.to ?? change.from), text: change.text }))
-                    .sort((a, b) => a.from - b.from);
-                writeChanges(doc, doc.getValue(), changes, this.mdView, "carried");
+                writeChanges(doc, doc.getValue(), offsetChangesOf(doc, plan.changes), this.mdView, "carried");
                 this.close();
                 showRenamedNotice(this.plugin, this.oldName, plan, sweepPrefix);
             }

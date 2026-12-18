@@ -13,6 +13,7 @@ import { planDefinitionAppend } from "./definition-append";
 import { judgeEdit } from "../editor/result-gate";
 import { DocContext, docContext, listExistingFootnoteDefinitions } from "../editor/doc-context";
 import { inlineNoteBody, readInlineFootnoteFromClipboard } from "./inline-footnotes";
+import { keepingOtherPanes, paneOf } from "../editor/write-back";
 import { simulateChanges, simulatedAnchors } from "../editor/insertion-liveness";
 import {
     autonumFootnoteId,
@@ -307,10 +308,10 @@ export function multiCaretPressHandled(
         // An invalid prefix has already shown a message explaining why.
         if (prefix === null) return true;
         const skeleton = referenceText(prefix);
-        insertSkeletonAtEveryCaret(doc, ctx, targets, skeleton, 2 + prefix.length);
+        insertSkeletonAtEveryCaret(plugin, doc, ctx, targets, skeleton, 2 + prefix.length);
         return true;
     }
-    insertSkeletonAtEveryCaret(doc, ctx, targets, "^[]", 2);
+    insertSkeletonAtEveryCaret(plugin, doc, ctx, targets, "^[]", 2);
     return true;
 }
 
@@ -351,7 +352,7 @@ export async function multiCaretPastePressHandled(
     // first footnote (Jason's consistency ruling, extended to the paste
     // key on 2026-09-04; leaving a cursor after every wrapper only made
     // you reach for the mouse to get back down to one).
-    insertSkeletonAtEveryCaret(doc, ctx, targets, text, text.length, "first");
+    insertSkeletonAtEveryCaret(plugin, doc, ctx, targets, text, text.length, "first");
     return true;
 }
 
@@ -414,6 +415,7 @@ function insertReferenceAtEveryCaret(
 // The result gate judges every caret's landing on one shared simulated
 // result, and any it refuses refuses the whole press.
 function insertSkeletonAtEveryCaret(
+    plugin: FootnotePlugin,
     doc: Editor,
     ctx: DocContext,
     targets: EditorPosition[],
@@ -438,10 +440,14 @@ function insertSkeletonAtEveryCaret(
     // The targets arrive in the order they appear in the note, so
     // anchors[0] is the first footnote.
     const landed = land === "first" ? anchors.slice(0, 1) : anchors;
-    doc.transaction({
-        changes,
-        selections: landed.map((anchor) => ({
-            from: { line: anchor.line, ch: anchor.ch + innerOffset },
-        })),
+    // a second pane with its caret between two of the carets stays where it
+    // was (pin bug-creation-moves-second-pane)
+    keepingOtherPanes(doc, changes, paneOf(plugin, doc), () => {
+        doc.transaction({
+            changes,
+            selections: landed.map((anchor) => ({
+                from: { line: anchor.line, ch: anchor.ch + innerOffset },
+            })),
+        });
     });
 }
