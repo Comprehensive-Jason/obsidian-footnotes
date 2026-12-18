@@ -175,4 +175,22 @@ export const checks = [
             assert.equal(await t.onDisk(path), "This note[^1] has one too.\n\n[^1]: this definition typed in the popup\n");
         },
     },
+    {
+        name: "going to another note with the popup open keeps what a sync tool added to the popup's note",
+        settings,
+        async run(t) {
+            const otherPath = await t.note("Another note.\n");
+            const path = await t.note("This note[^1] has one.\n\n[^1]: this definition\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.type(" typed in the popup");
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added elsewhere.\n\n${await app.vault.adapter.read(path)}`), path);
+            await sleep(1500);
+            await t.quickSwitch(otherPath);
+            await t.popupGone();
+            assert.equal(await t.onDisk(path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
+        },
+    },
 ];

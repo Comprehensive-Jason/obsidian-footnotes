@@ -19,8 +19,8 @@ import { codeMirrorEditor } from "../helpers/codemirror-editor";
 // Found 2026-12-18 in real Obsidian 1.15.1 (live check "going to another note
 // with the popup open leaves that note's footnotes alone").
 //
-// Fix: when the tab shows another note by then, Obsidian's own embed, which
-// knows its file, writes the text. The tab and the embed here are stand-ins
+// Fix: when the tab shows another note by then, the text goes into the
+// popup's own note on disk, as that note reads by now. The tab and the embed here are stand-ins
 // with the parts the popup uses (obsidian-internals.ts lists them).
 
 const one = "One[^1].\n\n[^1]: ";
@@ -75,7 +75,14 @@ async function popupOnNoteOne() {
         workspace: { getActiveViewOfType: () => view, on: () => ({}), offref() {}, getLeavesOfType: () => [] },
         keymap: { pushScope() {}, popScope() {} },
         scope: {},
-        vault: { cachedRead: () => Promise.resolve(shown.text()) },
+        vault: {
+            cachedRead: () => Promise.resolve(shown.text()),
+            getAbstractFileByPath: (path: string) => (path in disk ? noteOne : null),
+            process: (file: TFile, change: (text: string) => string) => {
+                disk[file.path] = change(disk[file.path]);
+                return Promise.resolve(disk[file.path]);
+            },
+        },
         metadataCache: { on: () => ({}), offref() {} },
         embedRegistry: { embedByExtension: { md: () => embed } },
     };
@@ -88,7 +95,8 @@ async function popupOnNoteOne() {
         getMode: () => "source",
     });
     const fileAt = (path: string) => Object.assign(Object.create(TFile.prototype) as TFile, { path });
-    view.file = fileAt("one.md");
+    const noteOne = fileAt("one.md");
+    view.file = noteOne;
     await openFootnotePopup({ app, settings: { enablePopupEditor: true } } as unknown as FootnotePlugin, "1", () => {
         throw new Error("the popup fell back to the jump");
     });
@@ -132,6 +140,39 @@ describe("the popup's text when its tab goes to another note", () => {
         // Before the fix: "Two[^1].\n\n[^1]: typed in the popup".
         expect(tab.text()).toBe(two);
         expect(tab.disk).toEqual({ "one.md": `${one}typed in the popup`, "two.md": two });
+    });
+
+    // The first fix let Obsidian's embed write the file, and the embed writes
+    // the whole note as it last read it: a line a sync tool had added while
+    // the popup was open was wiped (found in real Obsidian, 2026-12-18).
+    it("joins its own note as that note is by now, not as the popup first read it", async () => {
+        const tab = await popupOnNoteOne();
+        tab.type("typed in the popup");
+        tab.disk["one.md"] = `Added by a sync tool.\n\n${one}`;
+        tab.goToNoteTwo();
+        expect(toggleCloseFootnotePopup()).toBe(true);
+        await settleFootnotePopupWithFeedback();
+        expect(tab.disk).toEqual({ "one.md": `Added by a sync tool.\n\n${one}typed in the popup`, "two.md": two });
+    });
+
+    it("keeps the Windows line endings of its own note", async () => {
+        const tab = await popupOnNoteOne();
+        tab.type("typed in the popup");
+        tab.disk["one.md"] = one.replace(/\n/g, "\r\n");
+        tab.goToNoteTwo();
+        expect(toggleCloseFootnotePopup()).toBe(true);
+        await settleFootnotePopupWithFeedback();
+        expect(tab.disk["one.md"]).toBe(`${one.replace(/\n/g, "\r\n")}typed in the popup`);
+    });
+
+    it("does not bring back its own note when that was deleted meanwhile", async () => {
+        const tab = await popupOnNoteOne();
+        tab.type("typed in the popup");
+        delete tab.disk["one.md"];
+        tab.goToNoteTwo();
+        expect(toggleCloseFootnotePopup()).toBe(true);
+        await settleFootnotePopupWithFeedback();
+        expect(tab.disk).toEqual({ "two.md": two });
     });
 
     it("still goes in through the editor while the tab shows its note (characterization)", async () => {

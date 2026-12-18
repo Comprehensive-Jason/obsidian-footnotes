@@ -12,6 +12,7 @@ import {
 import { popupCanBind, PopupWaitingNotice, retryUntilShown } from "./popup-retry";
 import { replaceMinimal } from "../editor/write-back";
 import { eventTargetElement, eventTargetNode } from "../editor/event-target";
+import { normalizeEol, restoreEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
 
 import { showNotice } from "../editor/notice";
@@ -663,14 +664,14 @@ export async function openFootnotePopup(
         // it.
         //
         // Reports "written" when the text went in, "gone" when the
-        // definition is no longer in the note, and "unavailable" when the
-        // tab shows another note by now, or Obsidian's embed does not have
-        // the shape this relies on; the embed is then the writer. A
-        // definition that is gone gets nothing written: the embed's own save
-        // would join the popup's text into the note as the embed last saw it,
-        // wiping every edit made since and bringing the deleted definition
-        // back (GLM review 2026-11-11, pin
-        // bug-popup-save-back-resurrects-deleted-definition).
+        // definition is no longer in the note, and "unavailable" when
+        // Obsidian's embed does not have the shape this relies on, in which
+        // case the embed stays the writer. A definition that is gone gets
+        // nothing written: the embed's own save would join the popup's text
+        // into the note as the embed last saw it, wiping every edit made
+        // since and bringing the deleted definition back (GLM review
+        // 2026-11-11, pin bug-popup-save-back-resurrects-deleted-definition).
+        let wroteToDisk = false;
         const writeThroughMainEditor = async (): Promise<"written" | "gone" | "unavailable"> => {
             const text = embed.editMode?.editor?.getValue?.() ?? embed.text;
             const { before, after } = embed;
@@ -683,13 +684,6 @@ export async function openFootnotePopup(
                 return "unavailable";
             }
             await embed.save(text, false);
-            // Going to another note closes the popup, and Obsidian swaps that
-            // note into this same editor. It may have a footnote of the same
-            // name (nearly every note has a "[^1]"), whose text was then
-            // replaced with the popup's. The embed still knows its own file,
-            // so it does the writing (live check, 2026-12-18, pin
-            // bug-popup-text-lands-in-the-next-note).
-            if (mdView.file !== file) return "unavailable";
             const joined = embed.data;
             if (
                 typeof joined !== "string" ||
@@ -702,18 +696,45 @@ export async function openFootnotePopup(
             // the definition's new text, continuation indent and all, as
             // Obsidian itself would have written it
             const section = joined.slice(before.length, joined.length - after.length);
-            const current = editor.getValue();
             // `before` ends with the label line's start ("[^1]: ", or
             // "> [^1]: " inside a quote), which is where the section starts
             const label = before.slice(before.lastIndexOf("\n") + 1);
-            const bounds = definitionSection(current, footnoteId, label);
-            if (!bounds) return "gone";
+            // `current` with the popup's text in its definition, or null when
+            // the definition is no longer there
+            const withPopupText = (current: string): string | null => {
+                const bounds = definitionSection(current, footnoteId, label);
+                return bounds && current.slice(0, bounds.start) + section + current.slice(bounds.end);
+            };
+            // Going to another note closes the popup, and Obsidian swaps that
+            // note into this same editor. It may have a footnote of the same
+            // name (nearly every note has a "[^1]"), whose text was then
+            // replaced with the popup's. So the text goes into the popup's
+            // own note on disk instead. The embed could write that file, but
+            // it writes the whole note as it last read it, which wiped what
+            // a sync tool or another tab had added since (live checks,
+            // 2026-12-18, pin bug-popup-text-lands-in-the-next-note).
+            if (mdView.file !== file) {
+                // a note that was deleted meanwhile is not brought back
+                if (plugin.app.vault.getAbstractFileByPath(file.path) !== file) return "gone";
+                const outcome = { found: false };
+                await plugin.app.vault.process(file, (onDisk) => {
+                    const { text: current, eol } = normalizeEol(onDisk);
+                    const updated = withPopupText(current);
+                    outcome.found = updated !== null;
+                    return updated === null ? onDisk : restoreEol(updated, eol);
+                });
+                wroteToDisk = true;
+                embed.dirty = false;
+                return outcome.found ? "written" : "gone";
+            }
+            const current = editor.getValue();
             // Obsidian's own join, not an edit the plugin works out, so the
             // result gate does not judge it: refusing it would throw away
             // what the user typed in the popup, which the embed's own save
             // would write anyway (stage 3 of the result gate design,
             // 2026-10-08).
-            const updated = current.slice(0, bounds.start) + section + current.slice(bounds.end);
+            const updated = withPopupText(current);
+            if (updated === null) return "gone";
             if (updated !== current) replaceMinimal(editor, current, updated, mdView);
             embed.dirty = false;
             return "written";
@@ -729,7 +750,6 @@ export async function openFootnotePopup(
             // to fold the written file back into the view; the edit below
             // then carries only what was typed after that save started. In
             // practice this clears on the first check.
-            let wroteToDisk = false;
             let attempts = 0;
             while ((embed.saving || embed.saveAgain) && attempts++ < 160) {
                 wroteToDisk = true;
