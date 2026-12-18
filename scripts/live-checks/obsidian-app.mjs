@@ -1,8 +1,8 @@
 // Starts a throwaway Obsidian for the live checks, on a Linux machine with no
 // monitor. Each one gets its own virtual screen, its own settings folder, its
-// own vault, and so its own clipboard. Nothing it does can reach a vault
-// someone works in, several can run side by side, and the whole folder is
-// deleted at the end.
+// own vault, its own runtime folder, and so its own clipboard and links.
+// Nothing it does can reach a vault someone works in, several can run side by
+// side, and the whole folder is deleted at the end.
 
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -70,6 +70,12 @@ export async function startObsidian({ pluginFiles, slot }) {
     const config = join(folder, "config");
     mkdirSync(vault);
     mkdirSync(config);
+    // Obsidian hands a link from another app to the copy that is already open
+    // through a socket in this folder, and the last copy to start owns it. In
+    // the shared folder a link reached whichever copy that was, and every run
+    // took the socket away from the Obsidian a person has open (2026-12-18).
+    const runtime = join(folder, "runtime");
+    mkdirSync(runtime, { mode: 0o700 });
     buildVault(vault, pluginFiles);
     const appFile = newestAppFile();
     if (appFile !== null) copyFileSync(appFile, join(config, appFile.split("/").at(-1)));
@@ -79,7 +85,7 @@ export async function startObsidian({ pluginFiles, slot }) {
     }));
     const display = `:${70 + slot}`;
     const port = 9370 + slot;
-    const environment = { ...process.env, DISPLAY: display };
+    const environment = { ...process.env, DISPLAY: display, XDG_RUNTIME_DIR: runtime };
     delete environment.XAUTHORITY;
     const screen = spawn("timeout", bounded("Xvfb", [display, "-screen", "0", "1400x1000x24", "-nolisten", "tcp"]), { stdio: "ignore" });
     await sleep(500);
