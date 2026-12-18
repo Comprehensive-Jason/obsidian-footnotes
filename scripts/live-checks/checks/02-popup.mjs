@@ -157,4 +157,22 @@ export const checks = [
             assert.ok(Math.max(...opens) < 1500, `opening took ${opens} ms`);
         },
     },
+    {
+        name: "going to another note with the popup open leaves that note's footnotes alone",
+        settings,
+        async run(t) {
+            const other = "Another note[^1] with a first footnote.\n\n[^1]: its own definition\n";
+            const otherPath = await t.note(other);
+            const path = await t.note("This note[^1] has one too.\n\n[^1]: this definition\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.type(" typed in the popup");
+            await t.quickSwitch(otherPath);
+            await t.popupGone();
+            assert.equal(await t.onDisk(otherPath), other);
+            assert.equal(await t.onDisk(path), "This note[^1] has one too.\n\n[^1]: this definition typed in the popup\n");
+        },
+    },
 ];

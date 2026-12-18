@@ -249,6 +249,16 @@ export class Driver {
         await this.showsNote(path);
     }
 
+    /** Opens the note at `path` in this tab the way a person does: quick switcher, its name, Enter. */
+    async quickSwitch(path) {
+        await this.page.key("Mod+O");
+        await this.page.until("the quick switcher", () => document.activeElement?.matches(".prompt input"));
+        await this.page.send("Input.insertText", { text: path.replace(/\.md$/, "") });
+        await this.page.until("the note in the quick switcher", (path) => document.querySelector(".prompt .suggestion-item.is-selected")?.textContent.includes(path.replace(/\.md$/, "")), [path]);
+        await this.page.key("Enter");
+        await this.showsNote(path);
+    }
+
     async showsNote(path) {
         await this.page.until(`the tab to show ${path}`, (path) => window.__live.view().file?.path === path && window.__live.view().editor.getValue() !== "", [path]);
         await sleep(200);
