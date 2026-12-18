@@ -1,4 +1,4 @@
-import { Editor, EditorPosition } from "obsidian";
+import { Editor, EditorPosition, MarkdownView, TFile } from "obsidian";
 
 import type FootnotePlugin from "../main";
 import { ValidatedTextModal } from "./validated-text-modal";
@@ -1446,6 +1446,9 @@ class NameSelectionModal extends ValidatedTextModal {
     private plugin: FootnotePlugin;
     private doc: Editor;
     private target: NamedSelectionTarget;
+    // the tab the dialog opened over, and the note it showed then (see submit)
+    private mdView: MarkdownView | null;
+    private file: TFile | null | undefined;
 
     constructor(plugin: FootnotePlugin, doc: Editor, target: NamedSelectionTarget) {
         super(plugin.app, {
@@ -1458,6 +1461,8 @@ class NameSelectionModal extends ValidatedTextModal {
         this.plugin = plugin;
         this.doc = doc;
         this.target = target;
+        this.mdView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+        this.file = this.mdView?.file;
     }
 
     onOpen() {
@@ -1497,6 +1502,15 @@ class NameSelectionModal extends ValidatedTextModal {
         const name = this.value.trim();
         if (name === "") {
             this.close();
+            return;
+        }
+        // the tab may show another note by now, and that note can hold the
+        // same words in the same place, so nothing is written then (the same
+        // check as the Rename footnote dialog's, pin
+        // bug-dialog-writes-to-the-next-note)
+        if (this.mdView?.file !== this.file) {
+            this.close();
+            showNotice(SelectionChangedNotice, 8000);
             return;
         }
         const problem =

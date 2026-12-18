@@ -180,4 +180,25 @@ export const checks = [
             assert.ok(Math.abs(after - before) <= 4, `the heading moved ${(after - before).toFixed(1)}px when clicked`);
         },
     },
+    {
+        name: "a link that opens another note while the name dialog is open creates nothing there",
+        settings: {},
+        async run(t) {
+            // the same words in the same place, as two notes from one template have
+            const other = "Same first words here.\n\nThe other note.\n";
+            const note = "Same first words here.\n\nThis note.\n";
+            const otherPath = await t.note(other);
+            const path = await t.note(note);
+            await t.select("first words");
+            await t.press("named");
+            await t.dialog();
+            await t.fill("zeta");
+            await t.followLink(otherPath);
+            await t.key("Enter");
+            await t.dialogGone();
+            await t.expectNotice("The note changed while naming the footnote. Reselect the text and try again.");
+            assert.equal(await t.onDisk(otherPath), other);
+            assert.equal(await t.onDisk(path), note);
+        },
+    },
 ];

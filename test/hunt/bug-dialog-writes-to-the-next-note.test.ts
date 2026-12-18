@@ -2,27 +2,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor, MarkdownView, TFile } from "obsidian";
 
 import type FootnotePlugin from "../../src/main";
+import { insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { renameFootnote } from "../../src/commands/rename-footnote";
+import { SelectionChangedNotice } from "../../src/commands/selection-footnote";
 import { codeMirrorEditor } from "../helpers/codemirror-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
 import { Modal } from "../mocks/obsidian";
 
-// BUG (wrong note edited): Rename footnote writes to whatever note its tab
-// shows when the dialog is submitted.
+// BUG (wrong note edited): Rename footnote and Name the footnote write to
+// whatever note their tab shows when the dialog is submitted.
 //
-// Obsidian keeps one editor for a tab and swaps the text in it. The dialog
-// keeps that editor. A link from another app can open a second note in the
+// Obsidian keeps one editor for a tab and swaps the text in it. The dialogs
+// keep that editor. A link from another app can open a second note in the
 // tab while the dialog is up, and so can a note deleted on disk, which sends
 // the tab back to the note before it. Enter then renamed the footnote of the
-// same name in that second note, and the note the user started in was left as
-// it was.
+// same name in that second note, or turned the same words there into a
+// footnote, and the note the user started in was left as it was.
 //
 // Suspected by three reviewers from the code; seen in real Obsidian 1.15.1 on
-// 2026-12-18 with an obsidian:// link (live check "a link that opens another
-// note while the dialog is open renames nothing there").
+// 2026-12-18 with an obsidian:// link (live checks "a link that opens another
+// note while the dialog is open ..." and its name dialog twin).
 //
-// Fix: the dialog remembers the note's file and writes nothing when the tab
+// Fix: each dialog remembers the note's file and writes nothing when the tab
 // no longer shows it. It compares the file object, which Obsidian keeps when a
 // note is moved or renamed, so that still works.
 
@@ -114,5 +116,29 @@ describe("Rename footnote when its tab no longer shows the note", () => {
         Object.assign(tab.view.file ?? {}, { path: "folder/moved.md" });
         submit("beta");
         expect(tab.text()).toBe(start.replaceAll("alpha", "beta"));
+    });
+});
+
+describe("Name the footnote when its tab no longer shows the note", () => {
+    const start = "Same first words here.\n\nThe first note.";
+    const other = "Same first words here.\n\nThe second note.";
+    const firstWords = { anchor: 5, head: 16 };
+
+    it("changes nothing in another note that holds the same words", async () => {
+        const tab = tabOn(start, firstWords);
+        const submit = await openDialog(insertNamedFootnote, tab.view);
+        tab.show("other.md", other);
+        // Before the fix: "Same[^beta] here." in the other note.
+        expect(submit("beta")).toBe(true);
+        expect(tab.text()).toBe(other);
+        expect(messages()).toEqual([SelectionChangedNotice]);
+    });
+
+    it("still creates the footnote when the note itself was moved (characterization)", async () => {
+        const tab = tabOn(start, firstWords);
+        const submit = await openDialog(insertNamedFootnote, tab.view);
+        Object.assign(tab.view.file ?? {}, { path: "folder/moved.md" });
+        submit("beta");
+        expect(tab.text()).toContain("[^beta]: first words");
     });
 });
