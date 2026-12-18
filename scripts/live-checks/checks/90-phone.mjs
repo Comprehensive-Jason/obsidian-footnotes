@@ -488,7 +488,7 @@ export const checks = [
             });
             await sleep(500);
             const lists = await t.page.eval(() => [...document.querySelectorAll(".footnote-setting-list")].map((el) => {
-                const { left, right } = el.getBoundingClientRect();
+                const { right } = el.getBoundingClientRect();
                 return { of: el.closest(".setting-item").querySelector(".setting-item-name").textContent, indent: parseFloat(getComputedStyle(el).paddingLeft), right, cut: el.scrollWidth > el.clientWidth + 1 };
             }));
             assert.ok(lists.length >= 4, `expected four lists, found ${JSON.stringify(lists)}`);

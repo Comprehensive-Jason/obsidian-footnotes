@@ -174,7 +174,7 @@ export class Driver {
 
     /** The caret goes where the "|" is in `spot`, which must appear once in the note (without the "|"). */
     async caret(spot) {
-        const at = await this.find(spot.replace("|", ""), spot.indexOf("|"));
+        const at = await this.findSpot(spot);
         await this.page.eval((at) => {
             const { editor } = window.__live.view();
             editor.focus();
@@ -205,9 +205,15 @@ export class Driver {
         return at + offset;
     }
 
+    /** Where the first "|" of `spot` falls in the note. Any later "|", such as a table's, is part of the text. */
+    findSpot(spot) {
+        const [before, ...after] = spot.split("|");
+        return this.find(before + after.join("|"), before.length);
+    }
+
     /** The screen position of a "|" spot in the note. */
     async point(spot) {
-        const at = await this.find(spot.replace("|", ""), spot.indexOf("|"));
+        const at = await this.findSpot(spot);
         return this.page.eval((at) => {
             const cm = window.__live.cm();
             const box = cm.coordsAtPos(at);
