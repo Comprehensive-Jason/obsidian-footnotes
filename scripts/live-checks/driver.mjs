@@ -43,11 +43,12 @@ function installHelpers(noticeClass) {
 }
 
 export class Driver {
-    constructor({ page, port, mobile = false }) {
+    constructor({ page, port, mobile = false, openLink = null }) {
         this.page = page;
         this.main = page;
         this.port = port;
         this.mobile = mobile;
+        this.openLink = openLink;
         this.shots = [];
         this.measures = [];
         this.noteNumber = 0;
@@ -240,6 +241,23 @@ export class Driver {
     async undo() {
         await this.page.key("Mod+Z");
         await sleep(150);
+    }
+
+    /** Follows a link to the note at `path` from another app, and waits until this tab shows that note. */
+    async followLink(path) {
+        await this.openLink(path);
+        await this.showsNote(path);
+    }
+
+    async showsNote(path) {
+        await this.page.until(`the tab to show ${path}`, (path) => window.__live.view().file?.path === path && window.__live.view().editor.getValue() !== "", [path]);
+        await sleep(200);
+    }
+
+    /** What a note holds on disk, once any save still on its way has landed. */
+    async onDisk(path) {
+        await sleep(2500);
+        return this.page.eval((path) => app.vault.adapter.read(path), path);
     }
 
     /** Runs a command the way a person does: command palette, its name, Enter. */

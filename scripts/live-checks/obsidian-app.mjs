@@ -107,12 +107,20 @@ export async function startObsidian({ pluginFiles, slot }) {
         await sleep(100);
         rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
     };
+    // Follows an obsidian:// link to a note the way the desktop does: it starts
+    // Obsidian with the link, and that start passes it on and ends.
+    const openLink = async (file) => {
+        const link = `obsidian://open?vault=${encodeURIComponent("Live checks")}&file=${encodeURIComponent(file)}`;
+        const follow = spawn("timeout", ["15", "/usr/bin/obsidian", `--user-data-dir=${config}`, "--disable-gpu", link], { env: environment, stdio: "ignore" });
+        const code = await new Promise((resolve) => follow.once("exit", resolve));
+        if (code !== 0) throw new Error(`the link was not passed on (exit code ${code})`);
+    };
     running.add(stop);
     try {
         const page = await firstPage(port);
         await page.until("Obsidian's workspace", () => !!window.app?.workspace?.layoutReady, [], undefined, 20_000);
         await trustVault(page);
-        return { page, port, vault, stop };
+        return { page, port, vault, stop, openLink };
     } catch (error) {
         await stop();
         throw error;

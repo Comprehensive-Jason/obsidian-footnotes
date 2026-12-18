@@ -1,4 +1,4 @@
-import { Editor, EditorChange, EditorPosition, MarkdownView } from "obsidian";
+import { Editor, EditorChange, EditorPosition, MarkdownView, TFile } from "obsidian";
 
 import type FootnotePlugin from "../main";
 import { ValidatedTextModal } from "./validated-text-modal";
@@ -11,7 +11,7 @@ import { runOutsideTableCell } from "../editor/table-cursor";
 import { offsetChangesOf, writeChanges } from "../editor/write-back";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
 
-import { nameAlreadyUsed, renamedButNumberedNext, showNotice } from "../editor/notice";
+import { nameAlreadyUsed, refusal, renamedButNumberedNext, showNotice } from "../editor/notice";
 // Renaming a footnote (Jason's calls 2026-08-12).
 //
 // With the caret on a "[^name]" reference or on a definition label, the
@@ -33,6 +33,10 @@ import { nameAlreadyUsed, renamedButNumberedNext, showNotice } from "../editor/n
 
 export const RenameTargetNotice =
     "Place the cursor on a footnote reference or definition to rename it.";
+
+// the dialog's tab no longer shows the note: another note took its place, or
+// the note was deleted, or the tab was closed
+const NoteClosedNotice = refusal("rename", "the note was closed while the dialog was open.");
 
 /**
  * The footnote name under the caret, or null when there is none.
@@ -363,6 +367,8 @@ class RenameFootnoteModal extends ValidatedTextModal {
     // the pane the rename started in. By the time the dialog is submitted
     // another pane may be the active one (a click in a second window).
     private mdView: MarkdownView;
+    // the note the rename started in (see submit)
+    private file: TFile | null;
     private oldName: string;
 
     constructor(plugin: FootnotePlugin, doc: Editor, mdView: MarkdownView, oldName: string) {
@@ -386,10 +392,23 @@ class RenameFootnoteModal extends ValidatedTextModal {
         this.plugin = plugin;
         this.doc = doc;
         this.mdView = mdView;
+        this.file = mdView.file;
         this.oldName = oldName;
     }
 
     protected submit() {
+        // Obsidian keeps one editor for a tab and swaps the text in it, so by
+        // now the editor may hold another note: a link from another app opened
+        // one in this tab, or the note was deleted and the tab went back to
+        // the one before it. Nothing is renamed then (live check, 2026-12-18,
+        // pin bug-dialog-writes-to-the-next-note). The file itself is
+        // compared, not its path, because Obsidian keeps the same file object
+        // when a note is moved or renamed.
+        if (this.mdView.file !== this.file) {
+            this.close();
+            showNotice(NoteClosedNotice, 8000);
+            return;
+        }
         const typed = this.value.trim();
         // read this when the user submits, just as the plan itself is: the
         // note's frontmatter may have changed while the modal was open

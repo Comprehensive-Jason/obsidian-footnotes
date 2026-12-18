@@ -34,6 +34,7 @@ const Openers = {
     cut: "Nothing was cut",
     delete: "Nothing was deleted",
     convert: "Nothing was converted",
+    rename: "Nothing was renamed",
     lint: "Linting canceled",
 } as const;
 export type Opener = keyof typeof Openers;

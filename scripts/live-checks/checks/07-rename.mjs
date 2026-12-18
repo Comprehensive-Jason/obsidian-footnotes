@@ -121,4 +121,41 @@ export const checks = [
                 { foldedHeadings: 1, secondPane: was.caret, scrolledBy: 0 });
         },
     },
+    {
+        name: "a link that opens another note while the dialog is open renames nothing there",
+        settings: {},
+        async run(t) {
+            const other = "Another note[^alpha] with the same name.\n\n[^alpha]: its own definition\n";
+            const otherPath = await t.note(other);
+            const path = await t.note(text);
+            await t.caret("footnote[^al|pha]");
+            await t.command("Rename footnote");
+            await t.dialog();
+            await t.fill("gamma");
+            await t.followLink(otherPath);
+            await t.key("Enter");
+            await t.dialogGone();
+            await t.expectNotice("Nothing was renamed: the note was closed while the dialog was open.");
+            await t.shot("The toast when the note was closed under the Rename footnote dialog.", { selector: ".notice" });
+            assert.equal(await t.onDisk(otherPath), other);
+            assert.equal(await t.onDisk(path), text);
+        },
+    },
+    {
+        name: "a note moved to another name while the dialog is open is still renamed",
+        settings: {},
+        async run(t) {
+            const path = await t.note(text);
+            await t.caret("footnote[^al|pha]");
+            await t.command("Rename footnote");
+            await t.dialog();
+            await t.fill("gamma");
+            const moved = `Moved ${path}`;
+            await t.page.eval((path, moved) => app.fileManager.renameFile(app.vault.getAbstractFileByPath(path), moved), path, moved);
+            await t.showsNote(moved);
+            await t.key("Enter");
+            await t.dialogGone();
+            await t.expectText(renamed);
+        },
+    },
 ];
