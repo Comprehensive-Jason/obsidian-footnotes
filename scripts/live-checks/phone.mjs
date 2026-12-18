@@ -256,13 +256,16 @@ export class Phone extends Driver {
 
     async tapOn(selector, text = null) {
         // a dialog slides up with the keyboard, and a tap sent to where its
-        // button was a moment ago misses, so wait until it holds still
+        // button was a moment ago misses, so wait until it holds still. A busy
+        // computer makes the slide pause on its way, so three looks in a row
+        // must find the button in the same place (2026-12-18)
         let at = await this.place(selector, text);
-        for (let tries = 0; tries < 20; tries++) {
+        let still = 0;
+        for (let tries = 0; tries < 30 && still < 3; tries++) {
             await sleep(150);
             const was = at;
             at = await this.place(selector, text);
-            if (Math.abs(at.x - was.x) < 1 && Math.abs(at.y - was.y) < 1) break;
+            still = Math.abs(at.x - was.x) < 1 && Math.abs(at.y - was.y) < 1 ? still + 1 : 0;
         }
         await this.tap(at);
     }

@@ -200,7 +200,7 @@ or clicks real menus, and reads what the screen shows: the note's text, the
 toasts, the popup, Reading view, the clipboard another app would see, and
 how many undos bring the note back. `checks/` holds one file per theme.
 
-- **On a computer** (`npm run test:live`): about 130 checks in about 20
+- **On a computer** (`npm run test:live`): about 135 checks in about 20
   seconds. It needs Linux with Obsidian and Xvfb (a screen that exists only
   in memory). Six throwaway copies run side by side, each with its own
   vault, settings folder, screen, and clipboard, so nothing reaches a vault
