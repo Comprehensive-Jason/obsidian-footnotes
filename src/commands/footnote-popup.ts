@@ -12,8 +12,7 @@ import {
 import { popupCanBind, PopupWaitingNotice, retryUntilShown } from "./popup-retry";
 import { replaceMinimal } from "../editor/write-back";
 import { eventTargetElement, eventTargetNode } from "../editor/event-target";
-import { normalizeEol, restoreEol } from "../parsing/line-edits";
-import { readNote } from "../parsing/note-reading";
+import { confineEmbedWrites, popupPiece, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
 
 import { showNotice } from "../editor/notice";
 // A small popup anchored at the cursor. Inside it sits Obsidian's own
@@ -125,36 +124,6 @@ export async function settleFootnotePopupWithFeedback(): Promise<void> {
         window.clearTimeout(noticeTimer);
         feedback.notice?.hide();
     }
-}
-
-/**
- * Where the text of footnote `name`'s definition sits in `text`, the note
- * as it reads now: from just after `label`, the start of the label line as
- * the popup's embed knew it ("[^1]: ", or "> [^1]: " inside a quote), to
- * the end of the definition's last line. Null when the note no longer has
- * that definition, or its label line no longer starts that way.
- *
- * The definition comes from the note reading, as every other part of the
- * plugin reads one: a fenced or commented copy of the label is not a
- * definition, a quoted definition counts with its quoted continuation, and
- * of two definitions of one name the last wins, the one Obsidian renders. The save-back used to bound the section
- * by matching the text the embed had seen after it, and by searching for
- * the label as a plain string, so a line appended right under a last-line
- * definition was wiped, and a fenced copy of the label or a quoted
- * definition made it give up and leave the embed's stale whole-file save
- * to wipe the user's typing (hunt 2026-10-02, pin
- * bug-popup-save-back-wipes-main-editor-edits).
- */
-function definitionSection(text: string, name: string, label: string): { start: number; end: number } | null {
-    const lines = text.split("\n");
-    const folded = name.toLowerCase();
-    const block = readNote(lines)
-        .definitions.filter((candidate) => candidate.name.toLowerCase() === folded)
-        .at(-1);
-    if (!block || !lines[block.start].startsWith(label)) return null;
-    // the offset where line `n` starts: every line above it plus its line break
-    const lineStart = (n: number) => lines.slice(0, n).reduce((sum, line) => sum + line.length + 1, 0);
-    return { start: lineStart(block.start) + label.length, end: lineStart(block.end) + lines[block.end].length };
 }
 
 /**
@@ -495,6 +464,8 @@ export async function openFootnotePopup(
             subpath,
         );
         built.editable = true;
+        // the embed's own writes put only the popup's text into the note
+        confineEmbedWrites(built, plugin.app.vault, footnoteId);
         built.load();
         return built;
     };
@@ -659,7 +630,7 @@ export async function openFootnotePopup(
         // read AFTER that join, because the user may already be typing in
         // it: that typing is the whole point, and it must survive. The
         // section is found the way the rest of the plugin finds a
-        // definition, by reading the note as it is now (definitionSection),
+        // definition, by reading the note as it is now (withPopupPiece),
         // rather than by its old offset or by matching the old text around
         // it.
         //
@@ -685,26 +656,10 @@ export async function openFootnotePopup(
             }
             await embed.save(text, false);
             const joined = embed.data;
-            if (
-                typeof joined !== "string" ||
-                joined.length < before.length + after.length ||
-                !joined.startsWith(before) ||
-                !joined.endsWith(after)
-            ) {
-                return "unavailable";
-            }
             // the definition's new text, continuation indent and all, as
             // Obsidian itself would have written it
-            const section = joined.slice(before.length, joined.length - after.length);
-            // `before` ends with the label line's start ("[^1]: ", or
-            // "> [^1]: " inside a quote), which is where the section starts
-            const label = before.slice(before.lastIndexOf("\n") + 1);
-            // `current` with the popup's text in its definition, or null when
-            // the definition is no longer there
-            const withPopupText = (current: string): string | null => {
-                const bounds = definitionSection(current, footnoteId, label);
-                return bounds && current.slice(0, bounds.start) + section + current.slice(bounds.end);
-            };
+            const piece = typeof joined === "string" ? popupPiece(joined, before, after) : null;
+            if (piece === null) return "unavailable";
             // Going to another note closes the popup, and Obsidian swaps that
             // note into this same editor. It may have a footnote of the same
             // name (nearly every note has a "[^1]"), whose text was then
@@ -716,16 +671,10 @@ export async function openFootnotePopup(
             if (mdView.file !== file) {
                 // a note that was deleted meanwhile is not brought back
                 if (plugin.app.vault.getAbstractFileByPath(file.path) !== file) return "gone";
-                const outcome = { found: false };
-                await plugin.app.vault.process(file, (onDisk) => {
-                    const { text: current, eol } = normalizeEol(onDisk);
-                    const updated = withPopupText(current);
-                    outcome.found = updated !== null;
-                    return updated === null ? onDisk : restoreEol(updated, eol);
-                });
+                const found = await writePopupPieceToDisk(plugin.app.vault, file, footnoteId, piece);
                 wroteToDisk = true;
                 embed.dirty = false;
-                return outcome.found ? "written" : "gone";
+                return found === null ? "gone" : "written";
             }
             const current = editor.getValue();
             // Obsidian's own join, not an edit the plugin works out, so the
@@ -733,7 +682,7 @@ export async function openFootnotePopup(
             // what the user typed in the popup, which the embed's own save
             // would write anyway (stage 3 of the result gate design,
             // 2026-10-08).
-            const updated = withPopupText(current);
+            const updated = withPopupPiece(current, footnoteId, piece);
             if (updated === null) return "gone";
             if (updated !== current) replaceMinimal(editor, current, updated, mdView);
             embed.dirty = false;
@@ -751,7 +700,7 @@ export async function openFootnotePopup(
             // then carries only what was typed after that save started. In
             // practice this clears on the first check.
             let attempts = 0;
-            while ((embed.saving || embed.saveAgain) && attempts++ < 160) {
+            while ((embed.saving || embed.saveAgain || embed.savePromise) && attempts++ < 160) {
                 wroteToDisk = true;
                 await pause(30);
             }

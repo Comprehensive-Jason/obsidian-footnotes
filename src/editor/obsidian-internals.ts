@@ -141,11 +141,24 @@ export function propertiesWidgetOwnsFocus(mdView: {
 }
 
 /** The editable markdown embed that Obsidian's embed registry hands back. */
-interface MarkdownEmbed {
+export interface MarkdownEmbed {
     editable: boolean;
     dirty?: boolean;
     saving?: boolean;
     saveAgain?: boolean;
+    /** The write the embed has in flight, or null (Obsidian 1.15 and 1.16). */
+    /** The file as the embed last wrote or read it. A change to the file that matches it is not read again. */
+    lastSavedData?: string | null;
+    savePromise?: Promise<void> | null;
+    /**
+     * The embed's one way to the disk. Every write it starts (two seconds
+     * after typing, as it unloads, and from 1.16 on when its editor loses the
+     * keyboard) hands this the file, the whole file as the embed joined it,
+     * and the text it wrote last time; Obsidian's own version writes the
+     * join with vault.modify (read off Obsidian 1.15.1 and 1.16.2's app.js,
+     * 2026-12-24).
+     */
+    writeData?(file: TFile, data: string, previous: string): Promise<void>;
     subpathNotFound?: boolean;
     /** The section's text as it stood at the last set() call, NOT what the
      * editor is showing right now. save() reads this when it retries. */

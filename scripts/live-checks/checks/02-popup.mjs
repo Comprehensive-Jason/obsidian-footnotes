@@ -193,4 +193,24 @@ export const checks = [
             assert.equal(await t.onDisk(path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
         },
     },
+    {
+        name: "the popup's own save two seconds after typing keeps what a sync tool added, and typing goes on where it was",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: this definition\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.type(" typed");
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added elsewhere.\n\n${await app.vault.adapter.read(path)}`), path);
+            // past the embed's two-second timer, which writes the note
+            await sleep(3500);
+            assert.equal(await t.onDisk(path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed\n");
+            await t.type(" in the popup");
+            await t.press("numbered");
+            await t.popupGone();
+            await t.expectText("Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
+        },
+    },
 ];
