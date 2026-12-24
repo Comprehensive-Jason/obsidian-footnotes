@@ -200,7 +200,7 @@ or clicks real menus, and reads what the screen shows: the note's text, the
 toasts, the popup, Reading view, the clipboard another app would see, and
 how many undos bring the note back. `checks/` holds one file per theme.
 
-- **On a computer** (`npm run test:live`): about 135 checks in about 20
+- **On a computer** (`npm run test:live`): about 140 checks in about 20
   seconds. It needs Linux with Obsidian and Xvfb (a screen that exists only
   in memory). Six throwaway copies run side by side, each with its own
   vault, settings folder, screen, and clipboard, so nothing reaches a vault
@@ -212,6 +212,11 @@ how many undos bring the note back. `checks/` holds one file per theme.
   the Android SDK, an emulator named in `PHONE_AVD` (default `s24-ultra`),
   and Obsidian's APK (`OBSIDIAN_APK`, a file or its folder). It talks only
   to emulators it started, never to a phone that is plugged in.
+  It runs with Obsidian 1.16's native interface off, because Android draws
+  that toolbar, its menus, and its toasts outside the page a script can
+  read. How the plugin looks with it on needs a real phone.
+  On 1.16.2 the settings check fails because the emulator itself crashes
+  there, on Obsidian's own Appearance page too (2026-12-24).
 - The report is `reports/live-checks/report.html` (`live-checks-phone` for
   the phone): what failed and why, then the pictures worth a look, with a
   line on what each should show.

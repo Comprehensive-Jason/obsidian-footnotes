@@ -102,13 +102,17 @@ export class Phone extends Driver {
      */
     async selectByHand(text, through = text) {
         const word = text.search(/\w{2}/) + 1;
-        await this.putHandleAway();
-        await this.longPress(await this.point(`${text.slice(0, word)}|${text.slice(word)}`));
-        await this.page.until("the long press to select a word", () => window.__live.view().editor.getSelection() !== "");
         const start = await this.find(text, 0);
         const end = (await this.find(through, 0)) + through.length;
-        await this.dragHandle("to", end);
-        await this.dragHandle("from", start);
+        // a drag that misses its handle counts as a tap and drops the
+        // selection, so a lost one is made again from the long press
+        for (let tries = 1; ; tries++) {
+            await this.putHandleAway();
+            await this.longPress(await this.point(`${text.slice(0, word)}|${text.slice(word)}`));
+            await this.page.until("the long press to select a word", () => window.__live.view().editor.getSelection() !== "");
+            if (await this.dragHandle("to", end) && await this.dragHandle("from", start)) break;
+            if (tries === 3) break;
+        }
         assert.deepEqual(await this.selectedRange(), { from: start, to: end }, "the handles should reach the whole text");
     }
 
@@ -193,16 +197,39 @@ export class Phone extends Driver {
         let nudge = 0;
         let step = 4;
         let before = 0;
+        let aim = await edge(goal);
         for (let tries = 0; tries < 12; tries++) {
-            const now = (await this.selectedRange())[side];
-            if (now === goal) return;
+            const { [side]: now, from, to } = await this.settledRange();
+            if (from === to) return false;
+            if (now === goal) return true;
+            // a reference unfolds into its Markdown when the selection
+            // reaches it, which moves the goal: aim afresh
+            const at = await edge(goal);
+            if (Math.abs(at.x - aim.x) > 1) [nudge, step, before] = [0, 4, 0];
+            aim = at;
             const direction = Math.sign(goal - now);
             // it went past: come back by half as much
             if (before !== 0 && direction !== before) step = Math.max(1, step / 2);
             before = direction;
             nudge += direction * step;
-            await this.swipe(hang(await edge(now)), hang(await edge(goal), nudge));
+            await this.swipe(hang(await edge(now)), hang(at, nudge));
         }
+        return false;
+    }
+
+    /**
+     * The selected range once it holds still. A busy phone goes on moving it
+     * for a moment after the finger is up.
+     */
+    async settledRange() {
+        let range = await this.selectedRange();
+        for (let tries = 0; tries < 20; tries++) {
+            await sleep(150);
+            const was = range;
+            range = await this.selectedRange();
+            if (range.from === was.from && range.to === was.to) break;
+        }
+        return range;
     }
 
     /**
@@ -234,6 +261,9 @@ export class Phone extends Driver {
     async pasteFromHistory(startsWith) {
         await this.keyboardUp();
         await this.tapKeyboard("Open features menu");
+        // until the menu is open, its Clipboard button is a word suggestion,
+        // and a tap there types that word into the note
+        await sleep(700);
         await this.tapKeyboard("Clipboard");
         await sleep(300);
         const seen = await this.screenTexts();
@@ -296,9 +326,40 @@ export class Phone extends Driver {
         }, commands);
     }
 
-    /** Taps a toolbar icon, by its command's name as the toolbar labels it. */
+    /**
+     * Whether this Obsidian keeps the commands someone chose for the toolbar
+     * in a list behind its Commands button (from 1.16) instead of showing
+     * them as icons of their own.
+     */
+    async toolbarHasList() {
+        return this.page.until("the toolbar", () => {
+            const shown = [...document.querySelectorAll(".mobile-toolbar-option")].filter((el) => el.getClientRects().length > 0);
+            return shown.length > 0 && { list: shown.some((el) => el.getAttribute("aria-label") === "Commands") };
+        }).then(({ list }) => list);
+    }
+
+    /** Opens the list behind the Commands button. A tap made while the toolbar comes up can be lost, so it is made again. */
+    async openCommandList() {
+        const open = () => document.querySelector(".mobile-toolbar-list")?.getClientRects().length > 0;
+        for (let tries = 0; tries < 3 && !await this.page.eval(open); tries++) {
+            await this.tapOn(".mobile-toolbar-option[aria-label='Commands']");
+            await sleep(1000);
+        }
+        await this.page.until("the list of commands", open);
+    }
+
+    /** Runs a toolbar command by its name, from its own icon or from the list. */
     async toolbar(name) {
-        await this.tapOn(`.mobile-toolbar-option[aria-label$="${name}"]`);
+        const icon = `.mobile-toolbar-option[aria-label$="${name}"]`;
+        const shows = (icon) => document.querySelector(icon)?.getClientRects().length > 0;
+        if (await this.toolbarHasList() && !await this.page.eval(shows, icon)) {
+            await this.openCommandList();
+            // the chosen commands come first in the list, so the first match is theirs
+            const row = await this.page.until(`"${name}" in the list of commands`, (name) => [...document.querySelectorAll(".mobile-toolbar-list-item")].map((el) => el.textContent.trim()).find((text) => text.endsWith(name)), [name]);
+            await this.tapOn(".mobile-toolbar-list-item", row);
+        } else {
+            await this.tapOn(icon);
+        }
     }
 
     // ---------- Android's own windows ----------

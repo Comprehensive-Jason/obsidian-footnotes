@@ -4,7 +4,7 @@
 // phone: every command names the serial of the emulator started here.
 
 import { execFile, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -104,6 +104,11 @@ export async function startPhone({ pluginFiles, slot }) {
     await adb.shell(`ime enable ${KEYBOARD}; ime set ${KEYBOARD}`);
     const folder = mkdtempSync(join(tmpdir(), "footnotes-phone-"));
     buildVault(join(folder, "Live checks"), pluginFiles);
+    // Obsidian 1.16 hands its phone toolbar, menus, toasts, and settings to
+    // Android by default ("Native interface" under Appearance), outside the
+    // page these checks read and tap. They run with it off, so how the
+    // plugin looks with it on still needs a real phone (2026-12-24).
+    writeFileSync(join(folder, "Live checks", ".obsidian", "app.json"), JSON.stringify({ mobileNativeInterface: false }));
     // forgetting the app's data brings back its start screen every time
     await adb.shell(`pm clear md.obsidian; appops set md.obsidian MANAGE_EXTERNAL_STORAGE allow; rm -rf '${VAULT}'`);
     await adb.call("push", join(folder, "Live checks"), "/storage/emulated/0/Documents/");
@@ -145,5 +150,6 @@ async function openApp(adb, port) {
         throw new Error(`${error.message}; the screen says ${JSON.stringify(await page.eval(() => document.body.innerText.slice(0, 400)))}`);
     });
     await page.until("a clear window", () => !document.querySelector(".modal-container"), [], undefined, 5000);
+    await page.until("Obsidian's native interface to be off", () => !document.body.classList.contains("has-native-chrome"), [], undefined, 5000);
     return page;
 }

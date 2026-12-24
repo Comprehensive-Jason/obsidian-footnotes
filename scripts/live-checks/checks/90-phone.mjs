@@ -297,14 +297,17 @@ export const checks = [
         name: "Obsidian's own Cut, Copy, and Paste toolbar buttons carry definitions too",
         async run(t) {
             const path = await open(t, { toolbar: ["editor:cut", "editor:copy", "editor:paste"] });
-            await t.selectByHand(phrase);
+            // selected without the handles, which the checks of Android's menu drag
+            await t.select(phrase);
             await t.toolbar("Copy");
             await t.note("Scratch: \n");
+            await t.tap(await t.point("Scr|atch: "));
+            await t.keyboardUp();
             await t.caret("Scratch: |");
             await t.toolbar("Paste");
             await t.expectText(`Scratch: ${phrase}\n\n${carryDefinition}`);
             await t.reopen(path);
-            await t.selectByHand(phrase);
+            await t.select(phrase);
             await t.toolbar("Cut");
             await t.expectLacks("[^carry]");
             await t.toolbar("Undo");
@@ -430,8 +433,9 @@ export const checks = [
             });
             await open(t, { toolbar: [`${PLUGIN}insert-autonumbered-footnote`], text: "A line to press on.\n\nAnother.\n" });
             await t.caret("press on.|");
-            const button = await t.place(".mobile-toolbar-option[aria-label$='Numbered footnote (insert / navigate)']");
-            const press = () => t.adb.shell(`input tap ${Math.round(button.x * t.scale)} ${Math.round(button.y * t.scale)}`);
+            const name = "Numbered footnote (insert / navigate)";
+            const button = await t.toolbarHasList() ? null : await t.place(`.mobile-toolbar-option[aria-label$='${name}']`);
+            const press = () => button ? t.adb.shell(`input tap ${Math.round(button.x * t.scale)} ${Math.round(button.y * t.scale)}`) : t.toolbar(name);
             for (const word of ["first", "second", "third"]) {
                 await press();
                 await t.popup();
@@ -448,17 +452,20 @@ export const checks = [
         settings: { enablePopupEditor: true, enableFootnotePrefix: true },
         async run(t) {
             await open(t, { toolbar: ALL_COMMANDS });
-            const icons = await t.page.eval(() => [...document.querySelectorAll(".mobile-toolbar-option[aria-label^='Footnote Shortcut']")].map((el) => {
+            const list = await t.toolbarHasList();
+            if (list) await t.openCommandList();
+            const icons = await t.page.eval((buttons) => [...document.querySelectorAll(buttons)].map((el) => {
                 const svg = el.querySelector("svg");
                 const box = svg?.getBoundingClientRect();
-                return { name: el.getAttribute("aria-label"), drawing: svg?.innerHTML ?? "", width: box?.width ?? 0 };
-            }));
+                return { name: el.getAttribute("aria-label") ?? el.textContent, drawing: svg?.innerHTML ?? "", width: box?.width ?? 0 };
+            }).filter(({ name }) => name.startsWith("Footnote Shortcut")), list ? ".mobile-toolbar-list-item" : ".mobile-toolbar-option");
             assert.equal(icons.length, ALL_COMMANDS.length);
             for (const icon of icons) assert.ok(icon.width >= 16 && icon.drawing.length > 20, `no icon for ${icon.name}`);
             assert.equal(new Set(icons.map((icon) => icon.drawing)).size, icons.length, "two commands share an icon");
             await t.shot("The plugin's icons on the toolbar, first half.");
-            await t.place(".mobile-toolbar-option[aria-label$='Set footnote prefix']");
+            await t.place(list ? ".mobile-toolbar-list-item" : ".mobile-toolbar-option[aria-label$='Set footnote prefix']", list ? "Footnote Shortcut: Set footnote prefix" : null);
             await t.shot("The plugin's icons on the toolbar, second half.");
+            if (list) await t.tapOn(".mobile-toolbar-option[aria-label='Commands']");
             await t.caret("reference[^me|nu]");
             await t.toolbar("Numbered footnote (insert / navigate)");
             await t.popup();
