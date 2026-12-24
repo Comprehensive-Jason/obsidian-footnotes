@@ -697,9 +697,11 @@ function lintActiveNoteIfSafe(plugin: FootnotePlugin) {
     // command does. (Jason's call, 2026-08-08, reversing an earlier change
     // that stayed quiet when the note was already clean.) Only the
     // lint-on-footnote-creation trigger says nothing when there was nothing
-    // to do.
+    // to do. A note with no footnotes in it at all stays quiet too, since
+    // every save of every ordinary note would say so otherwise (Jason,
+    // 2026-12-24).
     if (after === before) {
-        showNotice("No linting needed.");
+        if (before.includes("[^") || before.includes("^[")) showNotice("No linting needed.");
     } else {
         replaceMinimal(doc, before, after, target.mdView);
         showNotice("Footnotes linted.");
