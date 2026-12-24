@@ -181,4 +181,26 @@ export const checks = [
             assert.equal((await t.text()).split("[^own]: used once").length - 1, 1);
         },
     },
+    {
+        name: "a footnote of more than 1,024 characters is cut and pasted with a second one, and both arrive",
+        settings: {},
+        async run(t) {
+            // Obsidian looks only so far into a definition for its end, so the
+            // two need a blank line between them (review of 2026-12-24)
+            const long = "oyster ".repeat(200).trim();
+            const cited = "Long one[^long] and short one[^short].";
+            const to = await t.note("Target note.\n");
+            await t.note(`${cited}\n\n[^long]: ${long}\n\n[^short]: the second note\n`);
+            await t.select(cited);
+            await t.key("Mod+X");
+            await sleep(150);
+            await t.quickSwitch(to);
+            await pasteAt(t, "Target note.|");
+            await t.expectText(`Target note.${cited}\n\n[^long]: ${long}\n\n[^short]: the second note`);
+            await t.reading({ bottom: true });
+            const drawn = await t.page.eval(() => [...window.__live.view().previewMode.containerEl.querySelectorAll(".footnotes li")].map((li) => li.textContent.trim().slice(0, 15)));
+            assert.equal(drawn.length, 2, JSON.stringify(drawn));
+            assert.match(drawn[1], /^the second note/);
+        },
+    },
 ];

@@ -103,4 +103,26 @@ export const checks = [
             assert.deepEqual(without, []);
         },
     },
+    {
+        name: "a divider as the section heading is found again, however often the note is linted",
+        settings: { enableFootnoteSectionHeading: true, footnoteSectionHeading: "<hr>" },
+        async run(t) {
+            await t.note("Intro[^1] here.\n\n[^1]: one\n\nLast words.\n");
+            for (let i = 0; i < 3; i++) await t.command("Lint footnotes");
+            await t.expectHas("Last words.\n\n<hr>\n\n[^1]: one");
+            assert.equal((await t.text()).split("<hr>").length - 1, 1);
+        },
+    },
+    {
+        name: "Lint on save says nothing in a note without footnotes",
+        settings: { lintOnSave: true },
+        async run(t) {
+            await t.note("Plain words only.\n");
+            await t.caret("Plain| words");
+            await t.forgetNotices();
+            await t.key("Mod+S");
+            await sleep(500);
+            await t.expectNoNotice();
+        },
+    },
 ];

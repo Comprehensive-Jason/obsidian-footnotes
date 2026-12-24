@@ -96,4 +96,18 @@ export const checks = [
             await t.page.until("Obsidian's second delete", () => !window.__live.view().editor.getValue().includes("[^twice]"));
         },
     },
+    {
+        name: "a task whose only text is the footnote keeps its box in Reading view",
+        settings: {},
+        async run(t) {
+            await t.note("- [ ] [^gone]\n- [ ] keep this one\n\n[^gone]: a whole task made into a footnote\n");
+            await t.caret("[^go|ne]\n- [ ] keep");
+            await t.command("Delete footnote everywhere");
+            await t.expectHas("- [ ] \n- [ ] keep this one");
+            await t.expectLacks("gone");
+            await t.reading();
+            const boxes = await t.page.eval(() => window.__live.view().previewMode.containerEl.querySelectorAll("input[type=checkbox]").length);
+            assert.equal(boxes, 2);
+        },
+    },
 ];

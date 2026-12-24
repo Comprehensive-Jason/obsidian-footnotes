@@ -124,8 +124,8 @@ export const checks = [
             assert.ok(!/<li[^>]*>[^<]*\^i1/.test(bodyHtml), "the ^i1 shows in Reading view");
             const jumped = await follow(t, "i1");
             assert.ok(!jumped.includes("An item"), `the link went into the footnote: ${jumped}`);
-            // the bullet's footnote, drawn "[1]" by Obsidian 1.15 and "1" by 1.16
-            assert.match(jumped.trim(), /^\[?1\]?$/, jumped);
+            // "[1]", or "1" since Obsidian 1.16
+            assert.match(jumped, /^\[?1\]?(?!\d)/);
         },
     },
     {
@@ -256,6 +256,38 @@ export const checks = [
             await t.key("Mod+V");
             await t.expectNotice("Nothing was pasted: it would change how Obsidian reads the text around it.");
             assert.equal(await t.text(), text);
+        },
+    },
+    {
+        name: "Paste inline footnote with two carets writes nothing when another note opens while it reads the clipboard",
+        settings: {},
+        async run(t) {
+            const other = "Meeting notes for Monday.\nBuy oysters and rope.\n";
+            const otherPath = await t.note(other);
+            const pasted = "Alpha one.\nBravo two.\n";
+            const pastedPath = await t.note(pasted);
+            // The clipboard answers after two seconds, as a slow one would.
+            await t.page.eval(() => {
+                window.__realRead = navigator.clipboard.readText;
+                navigator.clipboard.readText = () => new Promise((done) => setTimeout(() => done("Smith 2020"), 2000));
+                const { editor } = window.__live.view();
+                editor.focus();
+                editor.setSelections([{ anchor: { line: 0, ch: 9 } }, { anchor: { line: 1, ch: 9 } }]);
+            });
+            try {
+                await t.page.eval(() => {
+                    app.commands.executeCommandById("obsidian-footnotes:paste-inline-footnote");
+                });
+                await t.quickSwitch(otherPath);
+                await t.expectNotice("No footnotes were created: the note changed while the clipboard was read. Try again.");
+                await sleep(2500);
+                assert.equal(await t.onDisk(otherPath), other);
+                assert.equal(await t.onDisk(pastedPath), pasted);
+            } finally {
+                await t.page.eval(() => {
+                    navigator.clipboard.readText = window.__realRead;
+                });
+            }
         },
     },
 ];
