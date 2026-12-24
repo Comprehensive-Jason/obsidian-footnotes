@@ -29,6 +29,15 @@ import { deleteFootnoteEverywhere } from "../../src/commands/delete-footnote";
 // "1." would stop being a list item, and nothing is deleted; it was
 // it.fails until then.
 //
+// Changed on 2026-12-24: the delete goes through. The "1." does not stop being
+// a list item. Obsidian draws "Sources:" over "1. " as a paragraph and a
+// numbered list with one empty item, and the same for "- " and "- [ ] " (asked
+// in Reading view that day; its parser is older than the CommonMark rule
+// above). What the gate refused was the item losing its paragraph, which was
+// the deleted footnote itself, so "1. [^1]" could not be deleted anywhere, under
+// a paragraph or not (pin bug-delete-reference-alone-after-marker). The reason
+// B11 gives, that the item would fold into the paragraph, does not come up.
+//
 // The second, a definition on the marker's line, is a characterization test
 // (behaviour pinned as it is, 2026-11-05, when the spec pins were sorted under
 // Jason's scope rule of 2026-10-07). A definition on a numbered marker's line
@@ -44,8 +53,8 @@ function md(lines: string[], name: string): string {
 }
 
 describe("an ordered item emptied by a delete under a paragraph", () => {
-    it("cutting a reference that is an ordered item's whole content does not fold the item into the paragraph: the delete is refused", () => {
-        expect(md(["Sources:", "1. [^1]", "", "[^1]: x"], "1")).toBe("<<refused>>");
+    it("cutting a reference that is an ordered item's whole content does not fold the item into the paragraph: the empty item stays", () => {
+        expect(md(["Sources:", "1. [^1]", "", "[^1]: x"], "1")).toBe("Sources:\n1. ");
     });
 
     it("characterization: a numbered marker-line definition is deleted, and its empty item stays under the paragraph", () => {

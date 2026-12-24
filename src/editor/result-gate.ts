@@ -1319,8 +1319,19 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         // to the lines around it
         const nextToUsersText =
             lineInRanges(newSide.usersText, j - 1) || lineInRanges(newSide.usersText, j + 1) || lineInRanges(oldSide.usersText, i - 1) || lineInRanges(oldSide.usersText, i + 1);
-        return sameKind(was, is, nextToUsersText) || (is === was.replace(/(^| )paragraph$/, "$1^paragraph") && openedByFootnotesAlone(i)) || begunInUsersText(i, was, is) || joinedInUsersText(i, was, is);
+        return sameKind(was, is, nextToUsersText) || (is === was.replace(/(^| )paragraph$/, "$1^paragraph") && openedByFootnotesAlone(i)) || leftWithMarkerAlone(j, was, is) || begunInUsersText(i, was, is) || joinedInUsersText(i, was, is);
     };
+    // Whether line `j` is what is left of a line whose only text was
+    // footnotes the action took out: its markers ("- ", "1. ", "- [ ] ",
+    // "> ") and nothing after them. Its paragraph went with its text, and
+    // everything around it, its list or its quote, must be as it was. Before,
+    // a footnote whose reference stood alone on such a line could not be
+    // deleted (review of 2026-12-24, pin
+    // bug-delete-reference-alone-after-marker). Where the marker needs text to
+    // be one (a "1." right under a paragraph), the line reads as something
+    // else, and the deletion is still refused.
+    const leftWithMarkerAlone = (j: number, was: string, is: string): boolean =>
+        is !== "" && is === was.replace(/ \^?paragraph$/, "") && (newSide.lines[j] ?? "").slice(newSide.reading.blockSyntaxEnd(j)).trim() === "";
     // Whether line `i` reads differently only because the paragraph it
     // carried on began on a line the user's own text (a cut) ran into from
     // a line above. What the cut left of that first line joins the line the

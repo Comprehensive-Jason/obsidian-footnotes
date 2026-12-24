@@ -182,11 +182,16 @@ export function deleteFootnoteEverywhere(markdown: string, name: string): Delete
     // before the press (Jason, 2026-10-08; hunt 2026-10-08 cycle 7, cluster
     // Y10). An emptied line with a blank line next to it stays too, as
     // before.
-    const hasText = (i: number) => i >= 0 && i < lines.length && !cut.has(i) && lines[i].trim() !== "";
+    //
+    // Inside a quote it is the same: a line left with nothing but its ">"
+    // is a blank line there (review of 2026-12-24, pin
+    // bug-delete-reference-alone-after-marker).
+    const isBlank = (line: string) => /^[\s>]*$/.test(line);
+    const hasText = (i: number) => i >= 0 && i < lines.length && !cut.has(i) && !isBlank(lines[i]);
     // its own block a paragraph without the mark for where one starts
     const carriesOn = (i: number) => /(?:^| )paragraph$/.test(reading.lineBlocks[i] ?? "");
     const emptied = cutLines.flatMap((line, i) =>
-        line !== lines[i] && !cut.has(i) && line.trim() === "" && hasText(i - 1) && hasText(i + 1) && carriesOn(i) ? [{ start: i, end: i }] : [],
+        line !== lines[i] && !cut.has(i) && isBlank(line) && hasText(i - 1) && hasText(i + 1) && carriesOn(i) ? [{ start: i, end: i }] : [],
     );
 
     // The promise the two orphan rules make, kept here too: the result gate
