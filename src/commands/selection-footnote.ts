@@ -527,7 +527,7 @@ export function selectionPressHandled(
         to: replaceTo,
         text,
         lead: firstLine.slice(replaceFrom.ch, trimmed.from.ch),
-        trail: lastLine.slice(trimmed.to.ch, replaceTo.ch),
+        span: rangeText(ctx.lines, replaceFrom, replaceTo),
     };
     if (command === "inline") {
         convertMainSelectionToInline(plugin, doc, selection, ctx, notices);
@@ -571,10 +571,10 @@ export interface ConvertedSelection {
     from: EditorPosition;
     to: EditorPosition;
     text: string;
-    /** The whitespace swallowed in front of the selection by absorbLeadingSpace, or "" when there was none. The replacement still starts at `from`, and the checks for "did the note change under the modal" compare `lead + text + trail`. */
+    /** The whitespace swallowed in front of the selection by absorbLeadingSpace, or "" when there was none. The replacement still starts at `from`. */
     lead: string;
-    /** The whitespace swallowed after the selection, which only a whole table's trailing spaces produce; "" otherwise. */
-    trail?: string;
+    /** The note's text from `from` to `to` when the selection was made, which the named modal checks is still there. It can hold more than `lead + text`: a quote's "> " marks on its later lines, or a table's trailing spaces. Left out when it is just those two. */
+    span?: string;
     /** The notices a refusal of this conversion is told with (selectionNotices). */
     notices?: Partial<Record<GateReason, string>>;
     /** For a run of whole list items moved into the footnote: `at`, where the reference goes, at the end of the item above the run or of the paragraph introducing the list, and `span`, the note's text from there to `to` when the selection was made, which the named modal checks is still there. */
@@ -1159,7 +1159,7 @@ export function convertSelectionToNamed(
     const problem = namedSelectionProblem(doc, name, ctx);
     if (problem !== null) return problem;
     // moved list items are checked from where the reference goes
-    const captured = selection.moved === undefined ? selection.lead + selection.text + (selection.trail ?? "") : selection.moved.span;
+    const captured = selection.moved?.span ?? selection.span ?? selection.lead + selection.text;
     if (selection.to.line >= doc.lineCount() || rangeText(ctx.lines, selection.moved?.at ?? selection.from, selection.to) !== captured) {
         showNotice(SelectionChangedNotice, 8000);
         return null;
