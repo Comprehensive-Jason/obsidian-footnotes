@@ -85,6 +85,11 @@ export const checks = [
         settings: {},
         async run(t) {
             await t.note(text);
+            // the caret goes onto the label line first: Live Preview redraws
+            // the line once the caret is on it, and on Obsidian 1.15 a click
+            // made before that landed somewhere else
+            await t.caret("[^me|nu]: the definition");
+            await sleep(200);
             const items = await t.rightClick("[^me|nu]: the definition");
             const titles = items.map((item) => item.title);
             assert.deepEqual(titles.slice(-2), ["Rename footnote", "Delete footnote everywhere"], JSON.stringify(titles));
