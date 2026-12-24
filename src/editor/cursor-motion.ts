@@ -271,8 +271,12 @@ export function startOfWordOffset(text: string, offset: number): number {
     // footnote reads "U.S. Senate" rather than ". Senate" (Jason's ruling
     // 3, 2026-09-20): the dot is the word's last character here, and the
     // walk below starts from the character before it.
-    if (text[start] === "." && isWordCp(cpBefore(text, start)) && !isWordCp(text.codePointAt(start + 1))) {
-        start--;
+    // That character can take two places in the text ("𠮷"), and a step of
+    // one would land in the middle of it (review of 2026-12-24, pin
+    // bug-selection-splits-character-before-stop).
+    const beforeDot = cpBefore(text, start);
+    if (text[start] === "." && isWordCp(beforeDot) && !isWordCp(text.codePointAt(start + 1))) {
+        start -= (beforeDot as number) > 0xffff ? 2 : 1;
     }
     // an apostrophe (straight or curly) or a dot between two word
     // characters belongs to the word, the same rule the end walk applies
