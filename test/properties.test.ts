@@ -72,7 +72,10 @@ const optionsArb: fc.Arbitrary<LintOptions> = fc.record({
     // the whole separator set, never just "2." (review D3, 2026-09-09)
     orphanSafePrefix: fc.constantFrom("", ...PREFIXES),
     applyNotePrefix: fc.boolean(),
-    sectionHeading: fc.constantFrom("", "# Footnotes", "---\n## Footnotes"),
+    // the common ones first, then the shapes people write in the setting that
+    // the note reading does not see as a heading: a divider alone, bold text,
+    // and HTML (review of 2026-12-24, pin bug-html-section-heading-multiplies)
+    sectionHeading: fc.constantFrom("", "# Footnotes", "---\n## Footnotes", "***", "**Notes**", "Footnotes:", "<hr>", "<br>\n## Notes", "<h2>Footnotes</h2>", "%%\nfootnotes\n%%"),
 });
 
 // options with every deletion pathway off - the conservation properties

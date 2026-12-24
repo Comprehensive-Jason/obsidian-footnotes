@@ -1,7 +1,7 @@
 // Plain line handling shared by the commands and the lint rules: a note's
-// line endings flattened and put back, a run of lines found, and lines cut
-// out of a note without leaving a double gap or turning the lines around
-// the cut into something else (it moved here from markdown-scan.ts in step
+// line endings flattened and put back, and lines cut out of a note without
+// leaving a double gap or turning the lines around the cut into something
+// else (it moved here from markdown-scan.ts in step
 // 4 of the runtime swap, 2026-10-03, when the rest of that file went).
 
 import { BlockquotePrefix } from "./label-shapes";
@@ -26,41 +26,6 @@ export function normalizeEol(text: string): {
 /** Puts the note's original line endings back on a transform's result. */
 export function restoreEol(text: string, eol: "\n" | "\r\n"): string {
     return eol === "\r\n" ? text.replace(/\n/g, "\r\n") : text;
-}
-
-/**
- * Finds the first exact, fully unprotected run of `runLines` inside
- * `lines`, and gives back the index of the run's LAST line, or -1 when
- * there is none.
- *
- * The section heading setting is markdown that can span several lines, such
- * as "---\n## Footnotes". Both the insert flow (the heading slot in
- * buildDefinitionAppend) and the move-to-bottom rule find the whole run
- * through THIS function. Two hand-written copies would let their answers
- * drift apart, and with them the promise that running lint again changes
- * nothing (2026-08-11 review, for cleanliness).
- */
-export function findLineRunEnd(
-    lines: string[],
-    isProtected: readonly boolean[],
-    runLines: string[],
-    // A "%%" block comment's lines are left unprotected so that references
-    // inside them still bind their definitions, so on its own the
-    // protected test lets a commented-out heading anchor the definitions:
-    // the append then wrote inside the comment, and move-to-bottom broke
-    // the comment apart to gather under it (Claude sweep 2026-09-13). A
-    // caller with a scan passes its inCommentBlock, and those lines never
-    // match.
-    inCommentBlock: readonly boolean[] = [],
-): number {
-    for (let i = 0; i + runLines.length <= lines.length; i++) {
-        const matches = runLines.every(
-            (runLine, k) =>
-                !isProtected[i + k] && !inCommentBlock[i + k] && lines[i + k] === runLine,
-        );
-        if (matches) return i + runLines.length - 1;
-    }
-    return -1;
 }
 
 /**

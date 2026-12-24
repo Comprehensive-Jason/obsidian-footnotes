@@ -398,7 +398,8 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
     // The whole lint: one run of every rule, and more while the move would
     // still change the note.
     const lintSettled = (text: string): string => {
-        let result = lintOnce(text);
+        const first = lintOnce(text);
+        let result = first;
         // Reindex can take away the reason the move left the definitions
         // where they were. Gathered in the order written, a label indented
         // two spaces came first under the list item that ends the note and
@@ -411,13 +412,18 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
         // still change the linted note, the whole lint runs again on the
         // moved note, every rule judging the new layout, until the move
         // changes nothing. A note the lint settled costs one more look by
-        // the move; the cap is a safety net.
-        for (let round = 0; round < 10 && (options.moveDefinitionsToBottom ?? true); round++) {
+        // the move. The cap is a safety net: a move that never settles is a
+        // bug, and running it again only piles its mistake up, so the lint
+        // then keeps what its first run made (a heading the plugin could not
+        // find was written 22 times in one lint; review of 2026-12-24, pin
+        // bug-html-section-heading-multiplies).
+        if (!(options.moveDefinitionsToBottom ?? true)) return first;
+        for (let round = 0; round < 10; round++) {
             const moved = moveFootnotesToTheBottomRule.apply(result, options.sectionHeading ?? "");
-            if (moved === result) break;
+            if (moved === result) return result;
             result = lintOnce(moved);
         }
-        return result;
+        return first;
     };
     // Notes can use any line endings. rewriteDocument converts them to plain
     // LF once here, so every step below sees the same thing, and puts the
