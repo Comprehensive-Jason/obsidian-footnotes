@@ -3,7 +3,7 @@
   "name": "Footnote Shortcut",
   "version": "0.2.0",
   "minAppVersion": "1.13.0",
-  "description": "Create, edit, move, and tidy footnotes in Obsidian without leaving the keyboard.",
+  "description": "Create, edit, move, and tidy footnotes all without leaving the keyboard.",
   "author": "Alexis Rondeau, Micha Brugger, Jason Qin",
   "authorUrl": "https://github.com/Comprehensive-Jason",
   "fundingUrl": {
