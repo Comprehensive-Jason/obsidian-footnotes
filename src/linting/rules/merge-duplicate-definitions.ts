@@ -169,19 +169,26 @@ export function mergeDuplicateFootnoteDefinitions(markdown: string): string {
                 appended.push(...piece);
                 above = duplicate;
             }
-            // A line right under the first copy that is not part of it,
-            // such as a paragraph under an empty label "[^a]:" (which takes
-            // no lazy text), would carry on the indented text added under
-            // the label and join the footnote (live Obsidian 1.14.4,
-            // 2026-10-06). A blank line after the added text keeps it out
-            // (hunt 2026-10-06, cycle 5, pin bug-merge-under-empty-label).
+            // The line that ends up right under the first copy, once the
+            // copies written straight under it are cut out.
+            let under = base.end + 1;
+            for (const cut of trial) if (cut.start === under) under = cut.end + 1;
+            // Such a line that is not part of the first copy, such as a
+            // paragraph under an empty label "[^a]:" (which takes no lazy
+            // text), would carry on the text above it and join the footnote
+            // (live Obsidian 1.14.4, 2026-10-06). It does so when the merge
+            // added text under the first copy (hunt 2026-10-06, cycle 5, pin
+            // bug-merge-under-empty-label), and when it cut out the empty
+            // copy that stood between them (review of 2026-12-24, pin
+            // bug-merge-empty-copy-takes-prose-in). A blank line keeps it out.
             // Where that line starts a block of its own, such as a heading,
             // the blank line changes nothing. Under a definition right under
             // the first copy, one goes in only where the text added makes it
             // needed (needsBlankLineUnder), so definitions stay packed.
-            if (appended.length > 0 && appended[appended.length - 1].trim() !== "" && base.end + 1 < lines.length && lines[base.end + 1].trim() !== "") {
-                const next = definitions.find((definition) => definition.start === base.end + 1);
-                const grown = [...lines.slice(base.start, base.end + 1), ...appended];
+            const grown = [...lines.slice(base.start, base.end + 1), ...appended];
+            const touched = appended.length > 0 || under > base.end + 1;
+            if (touched && grown[grown.length - 1].trim() !== "" && under < lines.length && lines[under].trim() !== "") {
+                const next = definitions.find((definition) => definition.start === under);
                 if (!next || needsBlankLineUnder(grown, { start: 0, end: grown.length - 1 }, next.labelEnd, readNote(grown))) appended.push("");
             }
             const appends = new Map(appendAfter);

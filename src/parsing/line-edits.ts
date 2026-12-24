@@ -137,6 +137,9 @@ export function removeLineRangesKeeping(
             mergeBlanks &&
             out.length > 0 &&
             out[out.length - 1] !== "" &&
+            // the merge of duplicates hands over a line with the lines it
+            // added under it, and the last of those can be the blank line
+            !out[out.length - 1].endsWith("\n") &&
             /^\s{0,3}(-+|=+)$/.test(lines[i].replace(BlockquotePrefix, ""))
         ) {
             out.push("");

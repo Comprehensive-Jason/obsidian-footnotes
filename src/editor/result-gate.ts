@@ -1655,7 +1655,26 @@ function mergedShapeVerdict(oldSide: Side, newSide: Side, merged: ReadonlySet<st
     const was = blocksOf(oldSide, merged);
     const is = blocksOf(newSide, mergedAfter);
     const lost = surplus(was, is) ?? surplus(is, was);
-    return lost === null ? null : refuse("formatting", 5, lost);
+    if (lost !== null) return refuse("formatting", 5, lost);
+    // And the copy left holds no more lines of text than the copies did
+    // together: a paragraph under an empty copy moved up against the first
+    // one when the empty copy was cut, and read as more of its text (review
+    // of 2026-12-24, pin bug-merge-empty-copy-takes-prose-in).
+    const taken = surplus(textLinesHeld(newSide, mergedAfter), textLinesHeld(oldSide, merged));
+    return taken === null ? null : refuse("formatting", 5, taken);
+}
+
+/** How many lines with text on them the definitions named in `names` hold, by the name each goes by after the edit. A label's own line counts when text follows the label. */
+function textLinesHeld(side: Side, names: ReadonlySet<string>): Map<string, number> {
+    const held: string[] = [];
+    for (const definition of side.reading.definitions) {
+        if (!names.has(fold(definition.name))) continue;
+        for (let line = definition.start; line <= definition.end; line++) {
+            const text = line === definition.start ? side.lines[line].slice(definition.labelEnd) : side.lines[line];
+            if (text.trim() !== "") held.push(side.map(fold(definition.name)));
+        }
+    }
+    return counted(held);
 }
 
 /**
