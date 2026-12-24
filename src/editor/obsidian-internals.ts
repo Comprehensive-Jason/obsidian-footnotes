@@ -146,9 +146,9 @@ export interface MarkdownEmbed {
     dirty?: boolean;
     saving?: boolean;
     saveAgain?: boolean;
-    /** The write the embed has in flight, or null (Obsidian 1.15 and 1.16). */
     /** The file as the embed last wrote or read it. A change to the file that matches it is not read again. */
     lastSavedData?: string | null;
+    /** The write the embed has in flight, or null (Obsidian 1.15 and 1.16). */
     savePromise?: Promise<void> | null;
     /**
      * The embed's one way to the disk. Every write it starts (two seconds
