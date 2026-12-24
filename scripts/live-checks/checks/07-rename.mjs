@@ -81,6 +81,18 @@ export const checks = [
         },
     },
     {
+        name: "on a definition label, where Obsidian adds no item of its own, the footnote items end the menu",
+        settings: {},
+        async run(t) {
+            await t.note(text);
+            const items = await t.rightClick("[^me|nu]: the definition");
+            const titles = items.map((item) => item.title);
+            assert.deepEqual(titles.slice(-2), ["Rename footnote", "Delete footnote everywhere"], JSON.stringify(titles));
+            await t.shot("The right-click menu on a definition label.", { selector: ".menu" });
+            await t.key("Escape");
+        },
+    },
+    {
         name: "a rename leaves folds folded and the second pane where it was",
         settings: {},
         async run(t) {

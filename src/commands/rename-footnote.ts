@@ -9,6 +9,7 @@ import { simulateChanges } from "../editor/insertion-liveness";
 import { judgeEdit } from "../editor/result-gate";
 import { runOutsideTableCell } from "../editor/table-cursor";
 import { offsetChangesOf, writeChanges } from "../editor/write-back";
+import { footnoteMenuSection } from "./footnote-menu-section";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
 
 import { nameAlreadyUsed, refusal, renamedButNumberedNext, showNotice } from "../editor/notice";
@@ -261,7 +262,8 @@ function effectiveRenameName(
  * Add "Rename footnote" to the editor's right-click menu when the click
  * landed on a reference or a definition label. It follows the same pattern
  * as Obsidian's own "Rename this heading" on heading lines (Jason's ask,
- * 2026-08-13).
+ * 2026-08-13). It sits in the footnote group at the bottom of the menu,
+ * with "Delete footnote everywhere" under it (Jason's ruling, 2026-12-24).
  *
  * Obsidian moves the caret to the click point before it fires editor-menu,
  * so working out which footnote was clicked is exactly the command's own
@@ -281,11 +283,13 @@ export function registerRenameFootnoteMenu(plugin: FootnotePlugin) {
             const selection = editor.listSelections()[0];
             const target = renameTargetInSelection(editor, selection.anchor, selection.head);
             if (target === null) return;
+            // the footnote group, right above Obsidian's own delete item
+            const section = footnoteMenuSection(menu);
             menu.addItem((item) =>
                 item
                     .setTitle("Rename footnote")
                     .setIcon("footnote-rename")
-                    .setSection("selection")
+                    .setSection(section)
                     .onClick(() => {
                         void renameFootnote(plugin);
                     }),

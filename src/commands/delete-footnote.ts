@@ -13,6 +13,7 @@ import { runOutsideTableCell } from "../editor/table-cursor";
 import { replaceMinimal } from "../editor/write-back";
 import { noticeLintAlerts } from "../linting/lint-alerts";
 import { withEmptySectionHeadingRemoved } from "../linting/linter";
+import { footnoteMenuSection } from "./footnote-menu-section";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
 import { renameTargetAtCursor, renameTargetInSelection } from "./rename-footnote";
 
@@ -292,9 +293,11 @@ export async function deleteFootnote(plugin: FootnotePlugin) {
 /**
  * "Delete footnote everywhere" in the editor's right-click menu, under the
  * rename item, when the click landed on a reference or a definition label. It
- * stays apart from Obsidian's own "Delete footnote and reference" at the
- * bottom of the menu, and it is red, as Obsidian's is from 1.16 on (Jason's
- * ruling, 2026-12-18).
+ * stays a separate item from Obsidian's own "Delete footnote and reference",
+ * and it is red, as Obsidian's is from 1.16 on (Jason's ruling, 2026-12-18).
+ * The two footnote items form a group of their own right above Obsidian's
+ * item, at the bottom of the menu (Jason's ruling, 2026-12-24; see
+ * footnoteMenuSection).
  *
  * Desktop only in practice, as the rename item is: on a phone Obsidian owns
  * the long-press menu and never fires this event for a reference, so the
@@ -307,11 +310,12 @@ export function registerDeleteFootnoteMenu(plugin: FootnotePlugin) {
             const selection = editor.listSelections()[0];
             const target = renameTargetInSelection(editor, selection.anchor, selection.head);
             if (target === null) return;
+            const section = footnoteMenuSection(menu);
             menu.addItem((item) =>
                 item
                     .setTitle("Delete footnote everywhere")
                     .setIcon("footnote-delete")
-                    .setSection("selection")
+                    .setSection(section)
                     .setWarning(true)
                     .onClick(() => {
                         void deleteFootnote(plugin);
