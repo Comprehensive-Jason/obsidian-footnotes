@@ -1,4 +1,5 @@
 import { rulePasses } from "../rule-gate";
+import { needsBlankLineUnder } from "../../parsing/definition-layout";
 import { normalizeEol, removeLineRanges } from "../../parsing/line-edits";
 import { Definition, readNote } from "../../parsing/note-reading";
 import { rewriteDocument } from "../rewrite-document";
@@ -175,16 +176,13 @@ export function mergeDuplicateFootnoteDefinitions(markdown: string): string {
             // 2026-10-06). A blank line after the added text keeps it out
             // (hunt 2026-10-06, cycle 5, pin bug-merge-under-empty-label).
             // Where that line starts a block of its own, such as a heading,
-            // the blank line changes nothing; under a label right under the
-            // first copy, none goes in, so definitions stay packed.
-            if (
-                appended.length > 0 &&
-                appended[appended.length - 1].trim() !== "" &&
-                base.end + 1 < lines.length &&
-                lines[base.end + 1].trim() !== "" &&
-                !definitions.some((definition) => definition.start === base.end + 1)
-            ) {
-                appended.push("");
+            // the blank line changes nothing. Under a definition right under
+            // the first copy, one goes in only where the text added makes it
+            // needed (needsBlankLineUnder), so definitions stay packed.
+            if (appended.length > 0 && appended[appended.length - 1].trim() !== "" && base.end + 1 < lines.length && lines[base.end + 1].trim() !== "") {
+                const next = definitions.find((definition) => definition.start === base.end + 1);
+                const grown = [...lines.slice(base.start, base.end + 1), ...appended];
+                if (!next || needsBlankLineUnder(grown, { start: 0, end: grown.length - 1 }, next.labelEnd, readNote(grown))) appended.push("");
             }
             const appends = new Map(appendAfter);
             if (appended.length > 0) appends.set(base.end, appended);

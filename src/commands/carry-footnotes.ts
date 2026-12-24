@@ -2,6 +2,7 @@ import { EditorPosition } from "obsidian";
 
 import { EditIntent, judgeEdit } from "../editor/result-gate";
 import { definitionsToCut, orphanedDefinitionBlocks } from "../linting/rules/remove-orphaned-definitions";
+import { packedDefinitions } from "../parsing/definition-layout";
 import { normalizeEol } from "../parsing/line-edits";
 import { Definition, NoteReading, readNote, ReferenceOccurrence } from "../parsing/note-reading";
 
@@ -720,19 +721,13 @@ export function withCarriedText(body: string, carried: CarriedDefinition[]): str
 /**
  * The lines of the carried blocks one under the other, the way both the
  * clipboard text and the paste write them. Every carried block was lifted
- * to the top level (liftedBlocks), so its label starts its line and ends
- * the block above it (hunt 2026-10-05, pin
- * bug-carried-second-definition-glued).
- *
- * A blank line used to go in front of a block whose label would read as
- * more of the block above, one that ended inside raw HTML. No carried
- * block ends that way: an HTML line right under a definition is a block of
- * its own, not part of the definition. So the check went in the
- * subtraction pass of 2026-10-08, and a paste whose label did not come out
- * live would be refused by the result gate.
+ * to the top level (liftedBlocks), so its label starts its line (hunt
+ * 2026-10-05, pin bug-carried-second-definition-glued), and it gets a blank
+ * line in front where the block above would otherwise take it in
+ * (packedDefinitions).
  */
 export function carriedLines(carried: readonly CarriedDefinition[]): string[] {
-    return carried.flatMap((block) => block.lines);
+    return packedDefinitions(carried.map((block) => block.lines)).lines;
 }
 
 /**

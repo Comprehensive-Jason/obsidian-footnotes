@@ -3,8 +3,8 @@ import { footnotePrefixProblem } from "../../parsing/footnote-prefix";
 import { nameForBody } from "../../parsing/footnote-grammar";
 import { definitionLabelIn } from "../../parsing/label-shapes";
 import { Definition, NoteReading } from "../../parsing/note-reading";
-import { endsInLazyLine, movedDefinitions, rewriteDocument } from "../rewrite-document";
-import { labelOutrunsLookahead } from "./move-footnotes-to-the-bottom";
+import { movedDefinitions, rewriteDocument } from "../rewrite-document";
+import { needsBlankLineUnder } from "../../parsing/definition-layout";
 import { rewriteFootnoteNames } from "../rewrite-footnote-names";
 import { FootnoteRule } from "../rule";
 
@@ -336,17 +336,15 @@ function reindexOnce(
             return rewritten[slot === undefined ? at : sorted[slot].start];
         };
         // Whether `block` needs a blank line between it and the label line
-        // `under` written right below it: when it ends in a lazy line
-        // (endsInLazyLine), or when it is too long for that label to end it
-        // (labelOutrunsLookahead), the label would read as more of its text.
-        // These are move-to-bottom's two reasons for a blank line, so the
-        // two rules lay the definitions out alike. Without the second, a
+        // `under` written right below it, as move-to-bottom asks too
+        // (needsBlankLineUnder), so the two rules lay the definitions out
+        // alike. Without the blank line under a long definition, a
         // short definition swapped in under a footnote of about 170 words
         // would stop being a definition, so the gate refused the swap and
         // the definitions stayed out of order (hunt 2026-10-08, cycle 7,
         // cluster Y8a, pin bug-reindex-order-held-by-long-definition).
         const needsGap = (block: Definition, under: string): boolean =>
-            endsInLazyLine(reading, lines, block) || labelOutrunsLookahead(rewritten, block.start, block.end, definitionLabelIn(under)?.labelEnd ?? 0);
+            needsBlankLineUnder(rewritten, block, definitionLabelIn(under)?.labelEnd ?? 0, reading);
         const out: string[] = [];
         for (let i = 0; i < lines.length; i++) {
             const slot = slotAtLine.get(i);
@@ -361,8 +359,11 @@ function reindexOnce(
             // into a slot with a label right under it, gets one, or that
             // label would read as more of its text and stop being a
             // definition; the next lint then added the blank line, so a
-            // lint was not idempotent (endsInLazyLine).
-            if (block !== blocks[slot] && reading.labelLines[i + 1] && needsGap(block, swappedLine(i + 1))) out.push("");
+            // lint was not idempotent. A block that stays in its slot can
+            // need one too, when the label now under it is longer than the
+            // one that was (review of 2026-12-24, pin
+            // bug-long-definition-swallows-next-when-packed).
+            if (reading.labelLines[i + 1] && needsGap(block, swappedLine(i + 1))) out.push("");
             // And the other way round: when the slot's old block needed the
             // blank line under it to keep the next label a definition, a
             // block that does not need one gets none, as move-to-bottom

@@ -6,7 +6,7 @@ import { composeChanges, mapPosition, simulateChanges, simulatedAnchors } from "
 import { definitionLabel } from "../parsing/footnote-grammar";
 import { trimmedSectionHeading } from "../linting/linter";
 import { findSectionHeadingEnd } from "../linting/section-heading";
-import { labelOutrunsLookahead } from "../linting/rules/move-footnotes-to-the-bottom";
+import { labelOutrunsLookahead } from "../parsing/definition-layout";
 
 // Where a new footnote definition goes. This module holds the
 // section-heading setting and the append edit, both of which every

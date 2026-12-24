@@ -1,3 +1,4 @@
+import { packedDefinitions } from "../parsing/definition-layout";
 import { normalizeEol, removeLineRanges, removeLineRangesKeeping, restoreEol } from "../parsing/line-edits";
 import { Definition, readNote } from "../parsing/note-reading";
 import { sanitizeInlineFootnoteContent, trimmedPlainly } from "./inline-footnotes";
@@ -467,13 +468,14 @@ export function convertInlineFootnotesToNormal(plugin: FootnotePlugin, doc: Edit
             to: { line: span.line, ch: span.close + 1 },
             text: `[^${idOf.get(span.definitionText) as string}]`,
         }));
+        const packed = packedDefinitions(ids.map((id, k) => [`${definitionLabel(id)} ${texts[k]}`]));
         const plan = planDefinitionAppend({
             lines,
             edits,
             footnoteId: ids[0],
             plugin,
             body: texts[0],
-            moreDefinitionLines: ids.slice(1).map((id, k) => `${definitionLabel(id)} ${texts[k + 1]}`),
+            moreDefinitionLines: packed.lines.slice(1),
         });
         // The result gate judges the conversion: each name's definition is one
         // line, the first at the label line the append planned, the others
@@ -487,7 +489,7 @@ export function convertInlineFootnotesToNormal(plugin: FootnotePlugin, doc: Edit
                         kind: "footnote",
                         name: id,
                         references: chosen.flatMap((span, s) => (idOf.get(span.definitionText) === id ? [plan.edits[s].start] : [])),
-                        definition: { line: plan.labelLine + k, lines: 1 },
+                        definition: { line: plan.labelLine + packed.labelLines[k], lines: 1 },
                     }),
                 ),
                 inlineRemoved: chosen.length,

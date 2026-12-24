@@ -2,7 +2,8 @@ import { judgeEdit, NoteRange } from "../../editor/result-gate";
 import { rulePasses } from "../rule-gate";
 import { normalizeEol, removeLineRanges } from "../../parsing/line-edits";
 import { Definition, readNote } from "../../parsing/note-reading";
-import { DocumentView, endsInLazyLine, movedDefinitions, rewriteDocument } from "../rewrite-document";
+import { needsBlankLineUnder } from "../../parsing/definition-layout";
+import { DocumentView, movedDefinitions, rewriteDocument } from "../rewrite-document";
 import { FootnoteRule } from "../rule";
 import { findSectionHeadingEnd } from "../section-heading";
 
@@ -15,29 +16,6 @@ import { findSectionHeadingEnd } from "../section-heading";
 // produces when the plugin inserts a definition. That means a note the
 // plugin built is already in its final shape: running this rule over it
 // changes nothing.
-
-/**
- * How far into a definition Obsidian looks for what ends it: 1,024
- * characters, counted from the start of its label line (remark-footnotes'
- * maxSlice; docs/obsidian-reading-rules.md E4, live 2026-10-03).
- */
-const DefinitionLookahead = 1024;
-
-/**
- * Whether a label written on the line right under `lines[from..to]`, the
- * definition whose label is on line `from`, would end past that look-ahead,
- * when the label ends at column `labelEnd` of its own line. Obsidian then
- * reads the label as more of the definition above it, not as a new
- * definition, so a rule that writes a label there puts a blank line in
- * front of it: a blank line ends a definition at any length. A footnote of
- * about 170 words is enough (hunt 2026-10-08, cycle 6, cluster Z8, pin
- * bug-press-after-long-footnote-refused).
- */
-export function labelOutrunsLookahead(lines: readonly string[], from: number, to: number, labelEnd: number): boolean {
-    let at = 0;
-    for (let line = from; line <= to; line++) at += lines[line].length + 1;
-    return at + labelEnd > DefinitionLookahead;
-}
 
 /**
  * Gather every footnote definition block into the note's footnote section,
@@ -114,18 +92,15 @@ function gathered(text: string, view: DocumentView, sectionHeading: string): { t
     const { reading, blocks } = view;
     if (blocks.length === 0) return { text, heading: [] };
 
-    // Packed label to label, except after a block whose last line is
-    // a lazy continuation (a plain column-0 line): the next label
-    // directly under such a line would read as more lazy text and
-    // stop rendering, so a blank line keeps it a definition (Kimi hunt
-    // cycle 3, 2026-09-16: the move demoted the second footnote and
-    // fix-lazy fought it back every lint). The same goes for a block too
-    // long for the next label to end it (labelOutrunsLookahead).
+    // Packed label to label, except after a block that needs a blank line
+    // under it for the next label to stay a label (needsBlankLineUnder; Kimi
+    // hunt cycle 3, 2026-09-16: the move demoted the second footnote and
+    // fix-lazy fought it back every lint).
     const packed: string[] = [];
     blocks.forEach((block, index) => {
         packed.push(lines.slice(block.start, block.end + 1).join("\n"));
         if (index === blocks.length - 1) return;
-        if (endsInLazyLine(reading, lines, block) || labelOutrunsLookahead(lines, block.start, block.end, blocks[index + 1].labelEnd)) packed.push("");
+        if (needsBlankLineUnder(lines, block, blocks[index + 1].labelEnd, reading)) packed.push("");
     });
     const definitions = packed.join("\n");
     const body = bodyWithout(lines, blocks);
