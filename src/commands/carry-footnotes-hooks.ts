@@ -9,6 +9,7 @@ import { andList, Reason, refusal, showNotice } from "../editor/notice";
 import { CreatedFootnote, EditIntent, judgeEdit, NoteRange } from "../editor/result-gate";
 import { codeMirrorViewOf, readingViewActive, viewEditor } from "../editor/obsidian-internals";
 import { mainEditorTextHolds, nestedSubEditorOwnsFocus } from "../editor/table-cursor";
+import { rememberNote } from "../editor/same-note";
 import { replaceMinimal, writeChanges } from "../editor/write-back";
 import { noticeLintAlerts } from "../linting/lint-alerts";
 import { lintAfterFootnoteCreation, lintBlockedByPrefix, lintRulesAllDisabled, withEmptySectionHeadingRemoved } from "../linting/linter";
@@ -936,7 +937,7 @@ export function wrapClipboardCommands(plugin: FootnotePlugin): void {
     });
     wrapCommand(plugin, registry?.["editor:cut"], async (doc, wrote) => {
         const range = carries(doc) ? singleSelection(doc) : null;
-        const before = doc.getValue();
+        const sameNote = rememberNote(plugin, doc);
         const cut = range && plannedCut(plugin, doc, range.from, range.to);
         if (!cut) return false;
         // refused: nothing is cut or copied, and the editor's own cut does
@@ -947,7 +948,7 @@ export function wrapClipboardCommands(plugin: FootnotePlugin): void {
         // the note changed while the clipboard was written: cutting by the
         // old plan could take the wrong text, so the clipboard holds the
         // copy and the note is left as it is
-        if (doc.getValue() === before) cut.make();
+        if (sameNote()) cut.make();
         return true;
     });
     wrapCommand(plugin, registry?.["editor:paste"], async (doc, wrote) => {

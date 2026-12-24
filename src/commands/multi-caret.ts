@@ -344,7 +344,7 @@ export async function multiCaretPastePressHandled(
         if (warnDefinitionCaretIfInside(doc, null, range.head, ctx, "footnotes")) return true;
     }
 
-    const text = await readInlineFootnoteFromClipboard(plugin);
+    const text = await readInlineFootnoteFromClipboard(plugin, doc, "footnotes");
     if (text === null) return true;
     // A pasted body is already complete, so there is nothing left for you
     // to type into each wrapper. The press therefore ends the way every

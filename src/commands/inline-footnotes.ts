@@ -8,8 +8,9 @@ import { InlineNote, NoteReading, readNote } from "../parsing/note-reading";
 import { cellCaret, TableCellEditor } from "../editor/table-cursor";
 import { splitCarriedText } from "./carry-footnotes";
 
-import { showNotice } from "../editor/notice";
+import { refusal, showNotice } from "../editor/notice";
 import { readingViewActive } from "../editor/obsidian-internals";
+import { rememberNote } from "../editor/same-note";
 // Inline footnotes, the self-contained "^[...]" form. This file holds
 // sanitizing pasted content so it is safe as a body and the two caret
 // guards every command shares; where an inline footnote starts and ends is
@@ -22,11 +23,14 @@ import { readingViewActive } from "../editor/obsidian-internals";
  * the multi-caret paste. It used to be copied between the two, and this is
  * the one duplicate where the copies drifting apart would be dangerous.
  *
- * It does three things in order. Read the clipboard, which is the only
+ * It does four things in order. Read the clipboard, which is the only
  * await in either command. Then check the view mode again, because the user
  * (or a script) can switch to Reading view while the clipboard permission
  * prompt is up, and the editor API would then edit the hidden buffer behind
- * it (2026-08-11 review). Then refuse an empty body.
+ * it (2026-08-11 review). Then check that the tab still shows the same note
+ * with the same text, since the guards, and the places several carets write
+ * to, were worked out before the read (rememberNote). Then refuse an empty
+ * body. `opener` is the opening of that refusal, for one caret or several.
  *
  * Returns the finished "^[…]" text, or null when the press is already
  * settled: the failure or the emptiness has been toasted, or the view can
@@ -35,7 +39,10 @@ import { readingViewActive } from "../editor/obsidian-internals";
  */
 export async function readInlineFootnoteFromClipboard(
     plugin: FootnotePlugin,
+    doc: Editor,
+    opener: "footnote" | "footnotes",
 ): Promise<string | null> {
+    const sameNote = rememberNote(plugin, doc);
     let raw: string;
     try {
         raw = await navigator.clipboard.readText();
@@ -45,6 +52,10 @@ export async function readInlineFootnoteFromClipboard(
     }
     const viewAfterAwait = plugin.app.workspace.getActiveViewOfType(MarkdownView);
     if (!viewAfterAwait || readingViewActive(viewAfterAwait)) return null;
+    if (!sameNote()) {
+        showNotice(refusal(opener, "the note changed while the clipboard was read.", "Try again."), 8000);
+        return null;
+    }
     // Definitions at the end of the clipboard text are not text for the
     // footnote: a copy writes the definitions its references need after
     // the copied text, for a paste to land them as definitions. They are

@@ -33,7 +33,7 @@ import { pasteInlineFootnote } from "../src/commands/insert-or-navigate-footnote
 // the address inside them.
 
 function fakeEditor(line: string, ch: number): FakeEditor {
-    return sharedFakeEditor([line], { cursor: { line: 0, ch }, edits: true });
+    return sharedFakeEditor([line], { cursor: { line: 0, ch }, edits: true, wholeDoc: true });
 }
 
 function fakePlugin(doc: FakeEditor): FootnotePlugin {

@@ -381,7 +381,7 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
         // the clipboard read is the only await, and everything that depends
         // on the caret position happens after it (the helper re-checks for
         // Reading view once the await returns)
-        const text = await readInlineFootnoteFromClipboard(plugin);
+        const text = await readInlineFootnoteFromClipboard(plugin, doc, "footnote");
         if (text === null) return;
         insertInlineText(plugin, text, text.length);
     });
