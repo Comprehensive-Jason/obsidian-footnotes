@@ -68,6 +68,19 @@ describe("showNotice", () => {
         expect(noticeCalls).toEqual([['Renamed "[^a]" to "[^b]".', undefined]]);
     });
 
+    // Obsidian 1.16 shows toasts natively on phones with its native
+    // interface, but only plain text: a toast holding a span is drawn the old
+    // way, and pulls every other toast in the window back with it (read in
+    // 1.16.2's code, 2026-12-24). The native toast does its own wrapping.
+    it("under Obsidian's native interface, a toast that names a footnote is plain text", () => {
+        vi.stubGlobal("createFragment", () => {
+            throw new Error("no fragment under the native interface");
+        });
+        vi.stubGlobal("activeDocument", { body: { classList: { contains: (name: string) => name === "has-native-chrome" } } });
+        showNotice('Add a "[^bob]" reference in the text.', 8000);
+        expect(noticeCalls).toEqual([['Add a "[^bob]" reference in the text.', 8000]]);
+    });
+
     it("with the DOM helpers, quoted references become no-wrap spans and the rest text nodes", () => {
         const parts: unknown[] = [];
         const fragment = {

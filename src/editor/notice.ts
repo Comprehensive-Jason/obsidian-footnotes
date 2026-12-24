@@ -185,14 +185,28 @@ export function noticeSegments(message: string): { text: string; nowrap: boolean
 }
 
 /**
+ * Whether Obsidian's native interface is showing, the phone look from
+ * Obsidian 1.16 on, which draws toasts natively. Obsidian marks the page
+ * with the class "has-native-chrome" while it is.
+ */
+function nativeInterfaceShowing(): boolean {
+    return typeof activeDocument !== "undefined" && activeDocument.body.classList.contains("has-native-chrome");
+}
+
+/**
  * Show a toast. Every quoted footnote reference in `message` is kept on one
  * line, each in its own no-wrap span. A message with none of them, or a
  * host that has no Obsidian DOM helpers (unit tests), is handed to
  * Obsidian's Notice as the plain string.
+ *
+ * So is every message while Obsidian's native interface is showing. A
+ * native toast takes plain text only and does its own wrapping, and a toast
+ * holding a span is drawn the old way instead, pulling every other toast in
+ * the window back with it (read in Obsidian 1.16.2's code, 2026-12-24).
  */
 export function showNotice(message: string, duration?: number): Notice {
     const segments = noticeSegments(message);
-    if (typeof createFragment !== "function" || !segments.some((segment) => segment.nowrap)) {
+    if (typeof createFragment !== "function" || nativeInterfaceShowing() || !segments.some((segment) => segment.nowrap)) {
         return new Notice(message, duration);
     }
     const fragment = createFragment();
