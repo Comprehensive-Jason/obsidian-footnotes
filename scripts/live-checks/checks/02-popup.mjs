@@ -272,4 +272,34 @@ export const checks = [
             assert.match(await t.onDisk(path), both);
         },
     },
+    {
+        name: "in a note with Windows line endings the popup opens as fast as in any other, for an old footnote and a new one",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: one\n");
+            await t.page.eval((path) => app.vault.adapter.write(path, "This note[^1] has one, from Windows.\r\n\r\n[^1]: one\r\n"), path);
+            await t.page.until("the Windows line endings", () => app.workspace.activeLeaf.view.data.includes("\r\n"));
+            await t.caret("This note[^|1]");
+            let began = Date.now();
+            await t.press("numbered");
+            await t.popup();
+            const old = Date.now() - began;
+            await t.key("End");
+            await t.type(" typed");
+            await t.key("Escape");
+            await t.popupGone();
+            await t.caret("from Windows|.");
+            began = Date.now();
+            await t.press("numbered");
+            await t.popup();
+            const fresh = Date.now() - began;
+            await t.type("two");
+            await t.key("Escape");
+            await t.popupGone();
+            t.measure("popup on an old footnote", old);
+            t.measure("popup on a new footnote", fresh);
+            await t.expectText("This note[^1] has one, from Windows.[^2]\n\n[^1]: one typed\n[^2]: two\n");
+            assert.ok(Math.max(old, fresh) < 1500, `opening took ${old} and ${fresh} ms`);
+        },
+    },
 ];

@@ -193,7 +193,9 @@ async function popupOn(
     const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
         app,
         editor,
-        data: shown.text(),
+        // the note as the file has it, Windows line endings included, which the
+        // editor's own text never has (read off real Obsidian 1.16.2)
+        data: start,
         containerEl: { ownerDocument, contains: () => false },
         save: () => Promise.resolve(),
         // Obsidian saves the tab a moment later; here at once
@@ -628,5 +630,16 @@ describe("the harder orders of events", () => {
         await popup.autosave();
         expect(popup.embed.dirty).toBe(false);
         expect(popup.disk()).toBe(`Added.\r\n\r\n${windows.replace("a source", "a source\r\n    and more")}`);
+    });
+});
+
+// Found with a probe in real Obsidian 1.16.2 (2026-12-24): 2.1 seconds, against
+// 0.2 for a note with plain line endings.
+describe("opening the popup in a note with Windows line endings", () => {
+    it("does not wait two seconds first", async () => {
+        const windows = note.replace(/\n/g, "\r\n");
+        const began = Date.now();
+        await popupOn(windows, windows.slice(0, windows.indexOf("a source")), "a source");
+        expect(Date.now() - began).toBeLessThan(1000);
     });
 });

@@ -2,6 +2,7 @@ import { Editor, EditorPosition, MarkdownView, Notice, Scope } from "obsidian";
 
 import type FootnotePlugin from "../main";
 import { definitionLabel, referenceText } from "../parsing/footnote-grammar";
+import { normalizeEol } from "../parsing/line-edits";
 import {
     AppWithCommands,
     AppWithEmbedRegistry,
@@ -338,8 +339,13 @@ export async function openFootnotePopup(
     // the new definition for the embed to find. If the retry deadline ran
     // out first, the popup died and fell back to the jump instead (Jason's
     // report 2026-08-26, ground-truthed with a live gesture watcher).
+    //
+    // Line endings do not count as a difference. In a file with Windows line
+    // endings ("\r\n") the buffer keeps them and the editor never shows them,
+    // so the two were never equal, and the popup came up only when the two
+    // seconds had run out (2026-12-24).
     let pollDelay = 0;
-    while (!popupClosed() && mdView.data !== editor.getValue() && Date.now() < dataDeadline) {
+    while (!popupClosed() && normalizeEol(mdView.data).text !== editor.getValue() && Date.now() < dataDeadline) {
         await new Promise<void>((resolve) => {
             laterIn(win, resolve, pollDelay);
         });
