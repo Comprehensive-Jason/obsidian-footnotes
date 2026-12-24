@@ -134,4 +134,16 @@ describe("Paste inline footnote with one caret, while the clipboard is being rea
         expect(tab.text()).toBe(next);
         expect(messages()).toEqual([CHANGED_ONE]);
     });
+
+    // review of the fix, 2026-12-24
+    it("the other pane on the same note is clicked: nothing is written at its caret", async () => {
+        const tab = tabOn(NOTE, [9]);
+        const other = tabOn(NOTE, [20]);
+        other.view.file = tab.view.file;
+        const pressed = tab.view;
+        await pressPaste(tab, () => { tab.view = other.view; });
+        expect(pressed.editor.getValue()).toBe(NOTE);
+        expect(other.text()).toBe(NOTE);
+        expect(messages()).toEqual([CHANGED_ONE]);
+    });
 });

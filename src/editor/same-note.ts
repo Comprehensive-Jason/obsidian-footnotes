@@ -11,14 +11,19 @@ import type FootnotePlugin from "../main";
 // bug-paste-inline-writes-by-an-old-plan).
 
 /**
- * Remembers the note `doc` shows, and its text, as they are now. Call what it
- * returns after the wait: it says whether both are still the same.
+ * Remembers the pane you are in, the note `doc` shows there, and its text, as
+ * they are now. Call what it returns after the wait: it says whether all three
+ * are still the same. The pane counts because the same note can be open in two
+ * of them, each with its own caret. Every pane has an editor of its own, so
+ * that is what tells them apart.
  *
  * The file itself is compared, not its path, because Obsidian keeps the same
  * file object when a note is moved or renamed.
  */
 export function rememberNote(plugin: FootnotePlugin, doc: Editor): () => boolean {
-    const file = plugin.app.workspace.getActiveViewOfType(MarkdownView)?.file;
+    const active = () => plugin.app.workspace.getActiveViewOfType(MarkdownView);
+    const editor = active()?.editor;
+    const file = active()?.file;
     const text = doc.getValue();
-    return () => plugin.app.workspace.getActiveViewOfType(MarkdownView)?.file === file && doc.getValue() === text;
+    return () => active()?.editor === editor && active()?.file === file && doc.getValue() === text;
 }

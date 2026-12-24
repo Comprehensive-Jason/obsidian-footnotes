@@ -355,8 +355,10 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
  * A reference alone after a list marker or a task box leaves the space too,
  * since the marker needs it: "- [ ]" with no space after it is no task box
  * (docs/obsidian-reading-rules.md B8; review of 2026-12-24, pin
- * bug-delete-reference-alone-after-marker). A line left with nothing but
- * quote marks or indentation loses its last spaces, as a blank line has none.
+ * bug-delete-reference-alone-after-marker). After anything else, such as quote
+ * marks, a callout's title, or a definition's label, the last spaces go. An
+ * empty label must not keep one: "[^a]: " with a space takes in the line
+ * written under it, and "[^a]:" does not (rule E2).
  *
  * Shared with the Delete footnote command, which cuts references the same
  * way (T4, 2026-09-21).
@@ -367,8 +369,10 @@ export function cutOne(line: string, start: number, end: number, textStart = 0):
     if (line[copied] === " " && (head === "" || head.endsWith(" "))) copied++;
     const tail = line.slice(copied);
     if (tail !== "") return head + tail;
+    // a bullet or a number, a task box if there is one, and the space after it
+    const listMarker = /(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[.\])?[ \t]+$/;
     const marker = head.slice(0, textStart);
-    const kept = /[^\s>]/.test(marker) ? marker.length : 0;
+    const kept = listMarker.test(marker) ? marker.length : 0;
     return head.slice(0, kept) + head.slice(kept).replace(/[ \t]+$/, "");
 }
 

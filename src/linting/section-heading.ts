@@ -22,7 +22,7 @@ function withoutTrailingWhitespace(line: string): string {
  * HTML, or a comment itself, such as "<hr>" or a "%%" comment over several
  * lines. So a line that is hidden this way still counts when the heading's own
  * line is hidden too, as long as what hides it does not start above the
- * heading. Before, no hidden line ever counted, so the plugin never found an
+ * heading or run on under it. Before, no hidden line ever counted, so the plugin never found an
  * HTML heading it had written itself, and every lint wrote more copies (review
  * of 2026-12-24, pin bug-html-section-heading-multiplies).
  *
@@ -41,7 +41,12 @@ export function findSectionHeadingEnd(lines: readonly string[], reading: NoteRea
     const isHeadingAt = (at: number): boolean => {
         if (!headingLines.every((headingLine, k) => noteLines[at + k] === headingLine)) return false;
         const hidden = headingLines.map((_, k) => reading.protectedLines[at + k] || reading.commentLines[at + k]);
-        return hidden.every((is, k) => !is || hiddenItself[k]) && !(hidden[0] && hiddenFromAbove(reading, at));
+        if (!hidden.every((is, k) => !is || hiddenItself[k])) return false;
+        // Text right under "<h2>Notes</h2>" belongs to the same HTML block,
+        // which runs on to the next blank line, so a definition written there
+        // would be hidden.
+        const under = at + headingLines.length;
+        return !(hidden[0] && hiddenFromAbove(reading, at)) && !(hidden[hidden.length - 1] && hiddenFromAbove(reading, under));
     };
     for (let at = 0; at + headingLines.length <= lines.length; at++) {
         if (isHeadingAt(at)) return at + headingLines.length - 1;
@@ -49,7 +54,7 @@ export function findSectionHeadingEnd(lines: readonly string[], reading: NoteRea
     return -1;
 }
 
-/** Whether what hides `line` (a code block, HTML, a comment) starts on a line above it. */
+/** Whether something that starts on a line above `line` (a code block, HTML, a comment) hides it. */
 function hiddenFromAbove(reading: NoteReading, line: number): boolean {
     if (reading.commentLines[line]) return !reading.comments.some((comment) => comment.block && comment.startLine === line);
     return reading.regionOpenAt(line);

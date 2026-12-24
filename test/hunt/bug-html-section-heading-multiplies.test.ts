@@ -103,6 +103,18 @@ describe("the heading's text inside a longer piece of code or comment is still n
         expect(lint(out, heading)).toBe(out);
     });
 
+    // An HTML block runs on to the next blank line, so text right under the
+    // heading's own text makes it the first line of a longer block. Obsidian
+    // hides a definition written there (review of the fix, 2026-12-24).
+    it("the first line of an HTML block that goes on under it", async () => {
+        const heading = "<h2>Notes</h2>";
+        const block = `${heading}\nMore of the same block.`;
+        const out = lint(`Text.[^1]\n\n${block}\n\n[^1]: one\n\n${heading}`, heading);
+        expect(out).toBe(`Text.[^1]\n\n${block}\n\n${heading}\n\n[^1]: one`);
+        expect(lint(out, heading)).toBe(out);
+        expect(await press(heading, ["Intro text here.", "", ...block.split("\n")])).toEqual(["Intro[^1] text here.", "", ...block.split("\n"), "", heading, "", "[^1]: "]);
+    });
+
     it("the properties at the top of the note", () => {
         const heading = "---\ntitle: x\n---";
         const out = lint(`${heading}\nText.[^1]\n\n[^1]: one`, heading);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { judgeEdit } from "../../src/editor/result-gate";
 import { deleteFootnote } from "../../src/commands/delete-footnote";
 import { removeOrphanedFootnoteReferences } from "../../src/linting/rules/remove-orphaned-references";
 import { DEFAULT_SETTINGS } from "../../src/settings";
@@ -140,5 +141,33 @@ describe("bug: deleting a footnote reference that stands alone after a list, tas
 
         expect(messages().some((m) => m.startsWith("Deleted "))).toBe(true);
         expect(doc.lines).toEqual(["- word", "- second"]);
+    });
+});
+
+// The first version of the fix kept the space after every kind of marker, and
+// its exception in the result gate asked too little (review of the fix,
+// 2026-12-24).
+describe("only a list marker or a task box keeps its space, and only a footnote's own line may be left with its marker alone", () => {
+    // rule E2: "[^a]: " with a space takes in the line written under it, and
+    // "[^a]:" does not
+    it.each([
+        ["a definition's label", "See[^a].\n\n[^a]: [^9]", "See[^a].\n\n[^a]:"],
+        ["a callout's title", "> [!note] [^9]\n> body", "> [!note]\n> body"],
+    ])("%s loses the space with the reference", (_name, before, after) => {
+        expect(removeOrphanedFootnoteReferences(before)).toBe(after);
+    });
+
+    it.each([
+        ["a placeholder", ["- [^]"], ["- "]],
+        ["a name with a space, which is plain text", ["- [^my note]"], ["- "]],
+        ["the same in a quote", ["> [^my note]"], [">"]],
+        ["the same in a task", ["- [ ] [^my note]"], ["- [ ] "]],
+    ])("the gate refuses an edit that takes %s nobody asked about", (_name, before, after) => {
+        expect(judgeEdit(before, after, {}).pass).toBe(false);
+    });
+
+    it("the gate refuses a marker left without its space", () => {
+        expect(judgeEdit(["- [^1]", "- second"], ["-", "- second"], { removed: ["1"] }).pass).toBe(false);
+        expect(judgeEdit(["- [^1]", "- second"], ["- ", "- second"], { removed: ["1"] }).pass).toBe(true);
     });
 });
