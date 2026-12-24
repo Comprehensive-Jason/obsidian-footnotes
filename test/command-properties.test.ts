@@ -965,6 +965,22 @@ describe("creation-command invariants over random documents", () => {
                             reference !== null &&
                             doc.lines.join("\n").includes(`[^${reference[1]}]: ${seeded}`);
                     }
+                    // A run of whole list items moves out of its list, and
+                    // the reference goes to the end of the text above it: the
+                    // item before the run, or the paragraph over the list
+                    // (Jason's ruling, 2026-10-17, pins in
+                    // spec-whole-items-move-into-footnote). So no line where
+                    // the selection was holds the reference; a line above it
+                    // does, unchanged otherwise. (Test defect, 2026-12-24,
+                    // seed 9994607: two lists of one code item each.)
+                    const startsItem = (readNote(lines).lineBlocks[trimmed.from.line] ?? "").split(" ").includes("^listItem");
+                    if (!found && command === "autonum" && startsItem && removedLines > 0) {
+                        found = lines.slice(0, trimmed.from.line).some((above, line) => {
+                            const after = doc.lines[line] ?? "";
+                            const reference = /^\[\^([^\]]+)\]$/.exec(after.slice(above.length));
+                            return above.trim() !== "" && after.startsWith(above) && reference !== null && doc.lines.join("\n").includes(`[^${reference[1]}]: ${bodyOf(selText)}`);
+                        });
+                    }
                     expect(
                         found,
                         `no line in the shift window converted ${JSON.stringify(selText)}`,
