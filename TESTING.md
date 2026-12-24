@@ -218,6 +218,11 @@ how many undos bring the note back. `checks/` holds one file per theme.
 - `--filter <text>` runs the checks whose name holds the text, `--jobs <n>`
   sets how many copies run at once (six on a computer, one on a phone).
 - It tests the `main.js` that is there, so build first.
+- On a computer it runs the newest Obsidian downloaded; `FOOTNOTES_LIVE_OBSIDIAN=1.15.1`
+  picks an older one, to tell a change in Obsidian from a change in the
+  plugin. The checks pin the newest public release, so a few fail on older
+  ones (on 1.15.1: the order of the right-click menu, and Obsidian's own
+  delete).
 
 Writing a check: use the functions in `driver.mjs` (and `phone.mjs`), which
 read like the sheet did. Assert what can be read from the screen, and take a

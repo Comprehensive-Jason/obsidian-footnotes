@@ -78,14 +78,22 @@ export const checks = [
         },
     },
     {
-        name: "Obsidian's own item still deletes one reference and the definition only",
+        // Obsidian 1.16 changed its own item: it deletes the reference under
+        // the caret, and the definition only with the last reference (1.15
+        // took the definition at once)
+        name: "Obsidian's own item still works beside ours: it deletes the clicked reference, and the definition with the last one",
         settings: {},
         async run(t) {
             await t.note(text);
+            const count = async () => (await t.text()).split("[^twice]").length - 1;
+            assert.equal(await count(), 3);
             await t.rightClick("cited twice[^tw|ice]");
             await t.chooseMenu("Delete footnote and reference");
-            await t.page.until("Obsidian's delete", () => !window.__live.view().editor.getValue().includes("[^twice]: cited twice"));
-            assert.equal((await t.text()).split("[^twice]").length - 1, 1);
+            await t.page.until("Obsidian's delete", () => window.__live.view().editor.getValue().split("[^twice]").length - 1 === 2);
+            assert.ok((await t.text()).includes("[^twice]: cited twice"), "the definition went while a reference was left");
+            await t.rightClick("again here[^tw|ice]");
+            await t.chooseMenu("Delete footnote and reference");
+            await t.page.until("Obsidian's second delete", () => !window.__live.view().editor.getValue().includes("[^twice]"));
         },
     },
 ];

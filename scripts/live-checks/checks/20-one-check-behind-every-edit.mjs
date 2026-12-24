@@ -124,7 +124,8 @@ export const checks = [
             assert.ok(!/<li[^>]*>[^<]*\^i1/.test(bodyHtml), "the ^i1 shows in Reading view");
             const jumped = await follow(t, "i1");
             assert.ok(!jumped.includes("An item"), `the link went into the footnote: ${jumped}`);
-            assert.ok(jumped.includes("[1]"), jumped);
+            // the bullet's footnote, drawn "[1]" by Obsidian 1.15 and "1" by 1.16
+            assert.match(jumped.trim(), /^\[?1\]?$/, jumped);
         },
     },
     {

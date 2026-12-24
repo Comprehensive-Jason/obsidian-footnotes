@@ -438,6 +438,18 @@ export class Driver {
             });
             const body = root.cloneNode(true);
             body.querySelectorAll(".footnotes, .mod-footer, .metadata-container, .mod-header").forEach((el) => el.remove());
+            // Obsidian 1.16 draws a footnote's number without brackets, and a
+            // reference with no definition as a superscript of its name; 1.15
+            // drew "[1]" and left the second as plain "[^name]" text. Both
+            // read here as 1.15 drew them, so a check means the same on
+            // either version (probed on 1.16.2, 2026-12-24).
+            body.querySelectorAll("sup.footnote-ref").forEach((el) => {
+                if (el.hasAttribute("data-footnote-id")) {
+                    el.textContent = `[${el.textContent.trim().replace(/^\[|\]$/g, "")}]`;
+                } else {
+                    el.replaceWith(`[^${el.querySelector("[data-footref]")?.getAttribute("data-footref") ?? el.textContent.trim()}]`);
+                }
+            });
             return {
                 references: [...body.querySelectorAll("sup.footnote-ref, .footnote-ref")].map((el) => el.textContent.trim()),
                 notes,
