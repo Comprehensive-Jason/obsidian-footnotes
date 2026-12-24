@@ -12,7 +12,7 @@ import {
 import { popupCanBind, PopupWaitingNotice, retryUntilShown } from "./popup-retry";
 import { replaceMinimal } from "../editor/write-back";
 import { eventTargetElement, eventTargetNode } from "../editor/event-target";
-import { confineEmbedWrites, popupPiece, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
+import { ConfinedEmbed, confineEmbedWrites, popupPiece, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
 
 import { showNotice } from "../editor/notice";
 // A small popup anchored at the cursor. Inside it sits Obsidian's own
@@ -457,6 +457,7 @@ export async function openFootnotePopup(
     // original casing (say "[^arXiv:…]") resolves to nothing, and the popup
     // then quietly fell back to the old jump (the popup half of issue #50).
     const subpath = `#[^${footnoteId.toLowerCase()}]`;
+    let confined: ConfinedEmbed;
     const buildEmbed = () => {
         const built = createEmbed(
             { app: plugin.app, linktext: subpath, sourcePath: file.path, containerEl: embedEl, depth: 0 },
@@ -465,7 +466,7 @@ export async function openFootnotePopup(
         );
         built.editable = true;
         // the embed's own writes put only the popup's text into the note
-        confineEmbedWrites(built, plugin.app.vault, footnoteId);
+        confined = confineEmbedWrites(built, plugin.app.vault, footnoteId);
         built.load();
         return built;
     };
@@ -520,6 +521,11 @@ export async function openFootnotePopup(
             },
         };
     };
+
+    // a change to the note from outside while the popup is open
+    const changedRef = plugin.app.metadataCache.on("changed", (changed, onDisk) => {
+        if (changed === file) confined.fileChanged(onDisk);
+    });
 
     const onDocMouseDown = (evt: MouseEvent) => {
         // Element, not HTMLElement. An SVG icon is a common thing to click
@@ -577,6 +583,7 @@ export async function openFootnotePopup(
     // from here on, closing must also take down the DOM and the embed
     domTeardown = (focusEditor: boolean) => {
         resizeObserver.disconnect();
+        plugin.app.metadataCache.offref(changedRef);
         doc.removeEventListener("mousedown", onDocMouseDown, true);
         doc.removeEventListener("keydown", onDocKeydown, true);
         // take the popup OUT of the document straight away, rather than
@@ -660,6 +667,7 @@ export async function openFootnotePopup(
             // Obsidian itself would have written it
             const piece = typeof joined === "string" ? popupPiece(joined, before, after) : null;
             if (piece === null) return "unavailable";
+            piece.saved = confined.savedSection();
             // Going to another note closes the popup, and Obsidian swaps that
             // note into this same editor. It may have a footnote of the same
             // name (nearly every note has a "[^1]"), whose text was then
@@ -684,7 +692,12 @@ export async function openFootnotePopup(
             // 2026-10-08).
             const updated = withPopupPiece(current, footnoteId, piece);
             if (updated === null) return "gone";
+            // Most times the main editor shows the popup's text already, and
+            // then nothing changes in it, so Obsidian has no reason to save
+            // the tab: on 1.15 the last words stayed out of the file until
+            // the tab was left. So the save is asked for here.
             if (updated !== current) replaceMinimal(editor, current, updated, mdView);
+            else mdView.requestSave();
             embed.dirty = false;
             return "written";
         };

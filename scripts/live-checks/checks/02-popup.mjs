@@ -211,6 +211,47 @@ export const checks = [
             await t.press("numbered");
             await t.popupGone();
             await t.expectText("Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
+            // Obsidian 1.15 left the last words out of the file until the tab was left
+            assert.equal(await t.onDisk(path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
+        },
+    },
+    {
+        name: "typing on in the popup after a sync tool's change, then going to another note, keeps both",
+        settings,
+        async run(t) {
+            const otherPath = await t.note("Another note.\n");
+            const path = await t.note("This note[^1] has one.\n\n[^1]: this definition\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.type(" typed");
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added elsewhere.\n\n${await app.vault.adapter.read(path)}`), path);
+            await sleep(700);
+            await t.type(" in the popup");
+            await t.quickSwitch(otherPath);
+            await t.popupGone();
+            assert.equal(await t.onDisk(path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
+        },
+    },
+    {
+        name: "Enter in the popup, a pause for its own save, and typing on leave no empty lines behind",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: one\n\nLast line.\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.key("Enter");
+            await sleep(2600);
+            await t.type("two");
+            await t.key("Enter");
+            await sleep(2600);
+            await t.type("three");
+            await t.key("Escape");
+            await t.popupGone();
+            assert.match(await t.onDisk(path), /^This note\[\^1\] has one\.\n\n\[\^1\]: one\n(\t| {4})two\n(\t| {4})three\n\nLast line\.\n$/);
         },
     },
 ];
