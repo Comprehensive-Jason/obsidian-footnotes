@@ -11,7 +11,7 @@ import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footn
 import { adjustFootnotePosition, comparePositions } from "../editor/cursor-motion";
 import { planDefinitionAppend } from "./definition-append";
 import { judgeEdit } from "../editor/result-gate";
-import { DocContext, docContext, listExistingFootnoteDefinitions } from "../editor/doc-context";
+import { DocContext, docContext, listExistingFootnoteDefinitions, referenceOccurrenceAtCursor } from "../editor/doc-context";
 import { inlineNoteBody, readInlineFootnoteFromClipboard } from "./inline-footnotes";
 import { keepingOtherPanes, paneOf } from "../editor/write-back";
 import { simulateChanges, simulatedAnchors } from "../editor/insertion-liveness";
@@ -68,6 +68,7 @@ type CaretArtifact =
     | null;
 
 function caretArtifact(
+    doc: Editor,
     ctx: DocContext,
     pos: EditorPosition,
 ): CaretArtifact {
@@ -80,12 +81,14 @@ function caretArtifact(
     const span = ctx.reading().inlineNoteHolding(pos.line, pos.ch);
     if (span !== null) return { kind: "inline", empty: inlineNoteBody(ctx.reading(), span).trim() === "" };
     if (emptyReferenceStart(ctx.maskedLine(pos.line), pos.ch) !== null) return { kind: "empty" };
-    // a lazy label's own "[^x]" is a live reference to the reading, so a
-    // caret inside it is inside a reference, not on plain text (Kimi sweep
-    // 2026-09-13)
-    const occurrence = ctx.reading().referenceAt(pos.line, pos.ch);
-    if (occurrence !== null) return { kind: "ref", name: occurrence.name };
-    return null;
+    // The same lookup a press with one caret makes. A lazy label's own
+    // "[^x]" is a live reference, so a caret inside it is inside a
+    // reference, not on plain text (Kimi sweep 2026-09-13). And so is one
+    // inside "[^my note]", which Obsidian reads as plain text: the user
+    // meant a footnote, and is told why the name cannot work (review of
+    // 2026-12-24, pin bug-multi-caret-nests-in-name-with-space).
+    const hit = referenceOccurrenceAtCursor(ctx.lines[pos.line], pos, doc, ctx);
+    return hit === null ? null : { kind: "ref", name: hit.target.name };
 }
 
 /**
@@ -225,7 +228,7 @@ function multiCaretTargets(
     if (ranges.some((range) => comparePositions(range.anchor, range.head) !== 0)) {
         return null;
     }
-    const artifacts = ranges.map((range) => caretArtifact(ctx, range.head));
+    const artifacts = ranges.map((range) => caretArtifact(doc, ctx, range.head));
     if (artifacts.every((artifact) => artifact !== null)) {
         return multiCaretContinuation(
             plugin,
