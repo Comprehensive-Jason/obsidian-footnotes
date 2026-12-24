@@ -12,7 +12,7 @@ import {
 import { popupCanBind, PopupWaitingNotice, retryUntilShown } from "./popup-retry";
 import { replaceMinimal } from "../editor/write-back";
 import { eventTargetElement, eventTargetNode } from "../editor/event-target";
-import { ConfinedEmbed, confineEmbedWrites, popupPiece, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
+import { ConfinedEmbed, confineEmbedWrites, pieceOf, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
 
 import { showNotice } from "../editor/notice";
 // A small popup anchored at the cursor. Inside it sits Obsidian's own
@@ -466,7 +466,7 @@ export async function openFootnotePopup(
         );
         built.editable = true;
         // the embed's own writes put only the popup's text into the note
-        confined = confineEmbedWrites(built, plugin.app.vault, footnoteId);
+        confined = confineEmbedWrites(built, plugin.app.vault, footnoteId, () => !popupClosed());
         built.load();
         return built;
     };
@@ -629,13 +629,14 @@ export async function openFootnotePopup(
             // private API: a throw here changes nothing below
         }
 
-        // Obsidian's own join of the popup's text into the file, worked out
-        // by the embed's save with writing switched off (probed live
-        // 2026-09-16: save(text, false) fills embed.data with the joined
-        // file and touches nothing on disk), written into the note through
-        // the main editor as the smallest edit that gets there. The note is
-        // read AFTER that join, because the user may already be typing in
-        // it: that typing is the whole point, and it must survive. The
+        // The popup's text, indented as Obsidian's embed joins it into the
+        // file, written into the note through the main editor as the smallest
+        // edit that gets there. The embed used to be asked for the join
+        // itself, but it also shows its join in the main editor, and that put
+        // the note as the embed last read it back there: a sync tool's change
+        // the main editor had just taken in was gone (seen on Obsidian
+        // 1.15.1, 2026-12-24). The note is read as it is by now, because the
+        // user may already be typing in it, and that must survive. The
         // section is found the way the rest of the plugin finds a
         // definition, by reading the note as it is now (withPopupPiece),
         // rather than by its old offset or by matching the old text around
@@ -652,22 +653,8 @@ export async function openFootnotePopup(
         let wroteToDisk = false;
         const writeThroughMainEditor = async (): Promise<"written" | "gone" | "unavailable"> => {
             const text = embed.editMode?.editor?.getValue?.() ?? embed.text;
-            const { before, after } = embed;
-            if (
-                typeof text !== "string" ||
-                typeof embed.save !== "function" ||
-                typeof before !== "string" ||
-                typeof after !== "string"
-            ) {
-                return "unavailable";
-            }
-            await embed.save(text, false);
-            const joined = embed.data;
-            // the definition's new text, continuation indent and all, as
-            // Obsidian itself would have written it
-            const piece = typeof joined === "string" ? popupPiece(joined, before, after) : null;
+            const piece = typeof text === "string" ? pieceOf(embed, text) : null;
             if (piece === null) return "unavailable";
-            piece.saved = confined.savedSection();
             // Going to another note closes the popup, and Obsidian swaps that
             // note into this same editor. It may have a footnote of the same
             // name (nearly every note has a "[^1]"), whose text was then
@@ -685,11 +672,11 @@ export async function openFootnotePopup(
                 return found === null ? "gone" : "written";
             }
             const current = editor.getValue();
-            // Obsidian's own join, not an edit the plugin works out, so the
-            // result gate does not judge it: refusing it would throw away
-            // what the user typed in the popup, which the embed's own save
-            // would write anyway (stage 3 of the result gate design,
-            // 2026-10-08).
+            // The popup's text as Obsidian joins it, not an edit the plugin
+            // works out, so the result gate does not judge it: refusing it
+            // would throw away what the user typed in the popup, which the
+            // embed's own save would write anyway (stage 3 of the result gate
+            // design, 2026-10-08).
             const updated = withPopupPiece(current, footnoteId, piece);
             if (updated === null) return "gone";
             // Most times the main editor shows the popup's text already, and

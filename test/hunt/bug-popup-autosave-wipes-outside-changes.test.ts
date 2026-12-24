@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MarkdownView, TFile } from "obsidian";
 
 import type FootnotePlugin from "../../src/main";
-import { openFootnotePopup, settleFootnotePopupWithFeedback, toggleCloseFootnotePopup } from "../../src/commands/footnote-popup";
+import { dismissFootnotePopup, openFootnotePopup, settleFootnotePopupWithFeedback, toggleCloseFootnotePopup } from "../../src/commands/footnote-popup";
 import { codeMirrorEditor } from "../helpers/codemirror-editor";
 
 // BUG (data loss): a change made to the note from outside while the footnote
@@ -33,18 +33,35 @@ const labelEnd = note.indexOf("a source");
 const added = "Added by a sync tool.\n\n";
 
 function fakeEl(): Record<string, unknown> {
-    const el: Record<string, unknown> = { offsetHeight: 0, style: {}, createDiv: () => fakeEl(), querySelector: () => null, contains: () => false };
+    const el: Record<string, unknown> = {
+        offsetHeight: 0,
+        style: {},
+        createDiv: () => fakeEl(),
+        querySelector: () => null,
+        contains: () => false,
+    };
     for (const name of ["setCssProps", "addClass", "removeClass", "remove", "empty"]) el[name] = () => {};
     return el;
 }
 
 type Changed = (file: TFile, text: string) => void;
 
-/** The note in a tab, with the popup open on its "[^1]" whose text is `popupText`, `before` being the note up to that text. */
-async function popupOn(start: string, before: string, popupText: string) {
+/** The note `start` in a tab, with the popup open on a footnote whose text is `popupText`, `before` being the note up to that text. */
+async function popupOn(
+    start: string,
+    before: string,
+    popupText: string,
+    opts: { footnoteId?: string; indent?: string } = {},
+) {
+    const footnoteId = opts.footnoteId ?? "1";
+    const indent = opts.indent ?? "    ";
     let disk = start;
+    let mainLastSaved = start;
     let shown = codeMirrorEditor(start, [{ anchor: 6, head: 6 }]);
-    const editor = new Proxy({ focus() {}, setCursor() {} }, { get: (target, key): unknown => Reflect.get(key in target ? target : shown.editor, key) });
+    const editor = new Proxy(
+        { focus() {}, setCursor() {} },
+        { get: (target, key): unknown => Reflect.get(key in target ? target : shown.editor, key) },
+    );
     const win = {
         setTimeout: (run: () => void, ms?: number) => window.setTimeout(run, ms),
         innerWidth: 1200,
@@ -56,12 +73,42 @@ async function popupOn(start: string, before: string, popupText: string) {
         getSelection: () => null,
         getComputedStyle: () => ({}),
     };
-    const ownerDocument = { body: { createDiv: () => fakeEl() }, defaultView: win, activeElement: null, addEventListener() {}, removeEventListener() {} };
+    const ownerDocument = {
+        body: { createDiv: () => fakeEl() },
+        defaultView: win,
+        activeElement: null,
+        addEventListener() {},
+        removeEventListener() {},
+    };
     const file = Object.assign(Object.create(TFile.prototype) as TFile, { path: "note.md" });
     const listeners = new Set<Changed>();
+    let typed = popupText;
+
+    /** The embed reads the file again, as its loadFileInternal() and loadContents() do. */
+    const reloadEmbedFrom = (text: string) => {
+        const last = embed.lastSavedData;
+        embed.lastSavedData = text;
+        if (last === text) return;
+        const escaped = footnoteId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const m = new RegExp(`(^|\\n)((?:> ?)*\\[\\^${escaped}\\]: ?)(.*)`, "i").exec(text);
+        embed.data = text;
+        if (!m) {
+            embed.subpathNotFound = true;
+            return;
+        }
+        embed.subpathNotFound = false;
+        const startOff = m.index + m[1].length + m[2].length;
+        const bodyEnd = startOff + m[3].length;
+        embed.before = text.slice(0, startOff);
+        embed.text = m[3];
+        typed = m[3];
+        embed.after = text.slice(bodyEnd);
+    };
+
     /** Obsidian has read the file again: the main editor shows it, and the cache tells everyone. */
     const noticed = () => {
         shown = codeMirrorEditor(disk, [{ anchor: 0, head: 0 }]);
+        mainLastSaved = disk;
         for (const listener of [...listeners]) listener(file, disk);
     };
     const vault = {
@@ -78,8 +125,6 @@ async function popupOn(start: string, before: string, popupText: string) {
             return Promise.resolve(disk);
         },
     };
-    let typed = popupText;
-    const indent = "    ";
     const embed = {
         text: popupText,
         dirty: false,
@@ -93,13 +138,21 @@ async function popupOn(start: string, before: string, popupText: string) {
         savePromise: null as Promise<void> | null,
         load() {
             listeners.add((_, text) => {
-                if (text !== embed.data && !embed.dirty) embed.lastSavedData = embed.data = text;
+                if (text !== embed.data && !embed.dirty) reloadEmbedFrom(text);
             });
         },
         unload() {},
         showEditor() {},
         loadFile: () => Promise.resolve(),
-        editMode: { editor: { focus() {}, setCursor() {}, getValue: () => typed, lastLine: () => 0, getLine: () => typed } },
+        editMode: {
+            editor: {
+                focus() {},
+                setCursor() {},
+                getValue: () => typed,
+                lastLine: () => 0,
+                getLine: () => typed,
+            },
+        },
         async save(text: string, write = false) {
             embed.text = text;
             embed.dirty = !write;
@@ -140,17 +193,18 @@ async function popupOn(start: string, before: string, popupText: string) {
     const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
         app,
         editor,
-        data: start,
+        data: shown.text(),
         containerEl: { ownerDocument, contains: () => false },
         save: () => Promise.resolve(),
         // Obsidian saves the tab a moment later; here at once
         requestSave: () => {
             disk = shown.text();
+            mainLastSaved = disk;
         },
         getMode: () => "source",
     });
     view.file = file;
-    await openFootnotePopup({ app, settings: { enablePopupEditor: true } } as unknown as FootnotePlugin, "1", () => {
+    await openFootnotePopup({ app, settings: { enablePopupEditor: true } } as unknown as FootnotePlugin, footnoteId, () => {
         throw new Error("the popup fell back to the jump");
     });
     for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -170,9 +224,25 @@ async function popupOn(start: string, before: string, popupText: string) {
             disk = text;
         },
         noticed,
+        /** The main editor has read the file again; the cache, which tells the popup, is a moment behind. */
+        mainEditorNoticed() {
+            shown = codeMirrorEditor(disk, [{ anchor: 0, head: 0 }]);
+            mainLastSaved = disk;
+        },
         /** The embed's own save, two seconds after a key, or when the popup loses the focus. */
         async autosave() {
             await embed.save(embed.text, true);
+        },
+        /** The tab goes to another note: the main editor saves what it shows, and the popup closes. */
+        async moveToOtherNote(otherText = "Other note.\n") {
+            if (shown.text() !== mainLastSaved) {
+                disk = shown.text();
+                mainLastSaved = disk;
+            }
+            view.file = Object.assign(Object.create(TFile.prototype) as TFile, { path: "other.md" });
+            shown = codeMirrorEditor(otherText, [{ anchor: 0, head: 0 }]);
+            dismissFootnotePopup();
+            await settleFootnotePopupWithFeedback();
         },
         async close() {
             expect(toggleCloseFootnotePopup()).toBe(true);
@@ -368,5 +438,195 @@ describe("the popup's own save", () => {
         const open = popup.listeners.size;
         await popup.close();
         expect(popup.listeners.size).toBe(open - 1);
+    });
+});
+
+// Found by an independent review of the first version of this fix, each with a
+// failing test (2026-12-24).
+describe("the harder orders of events", () => {
+    const slowFirstWrite = (popup: Awaited<ReturnType<typeof popupOnNote>>, when: "before" | "after") => {
+        const control = { finish: () => {} };
+        const process = popup.vault.process;
+        let calls = 0;
+        popup.vault.process = async (file, change) => {
+            const slow = ++calls === 1;
+            const wait = () => new Promise<void>((resolve) => (control.finish = resolve));
+            if (slow && when === "before") await wait();
+            const result = await process(file, change);
+            if (slow && when === "after") await wait();
+            return result;
+        };
+        return control;
+    };
+
+    it("keeps what is typed and saved while an earlier save is still running", async () => {
+        const popup = await popupOnNote();
+        const write = slowFirstWrite(popup, "before");
+        await popup.type("a source 1");
+        const first = popup.autosave();
+        await popup.type("a source 12");
+        const second = popup.autosave();
+        write.finish();
+        await first;
+        await second;
+        await popup.close();
+        expect(popup.disk()).toBe(note.replace("a source", "a source 12"));
+    });
+
+    it("keeps an outside change that is noticed while a save is finishing", async () => {
+        const popup = await popupOnNote();
+        const write = slowFirstWrite(popup, "after");
+        await popup.type("a source 1");
+        const saving = popup.autosave();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await popup.type("a source 12");
+        popup.writeOutside(added + popup.disk());
+        popup.noticed();
+        write.finish();
+        await saving;
+        await popup.type("a source 123");
+        expect(popup.mainEditor()).toBe(added + note.replace("a source", "a source 123"));
+        await popup.autosave();
+        expect(popup.disk()).toBe(added + note.replace("a source", "a source 123"));
+    });
+
+    it("shows the popup what the file holds when the embed read an outside change during a save", async () => {
+        const popup = await popupOnNote();
+        const write = slowFirstWrite(popup, "before");
+        await popup.type("a source 1");
+        const saving = popup.autosave();
+        popup.writeOutside(note.replace("a source", "their source"));
+        popup.noticed();
+        write.finish();
+        await saving;
+        popup.noticed();
+        expect(popup.disk()).toBe(note.replace("a source", "a source 1"));
+        expect(popup.embed.text).toBe("a source 1");
+    });
+
+    it("keeps an outside change when the tab goes to another note right after the popup's save", async () => {
+        const popup = await popupOnNote();
+        await popup.type("a source, page 2");
+        popup.writeOutside(added + note);
+        await popup.autosave();
+        await popup.moveToOtherNote();
+        expect(popup.disk()).toBe(added + note.replace("a source", "a source, page 2"));
+    });
+
+    // Seen in real Obsidian 1.15.1: closing asked the embed for its join,
+    // which showed the embed's old note in the main editor again.
+    it("keeps an outside change when the popup closes before it was told of it", async () => {
+        const popup = await popupOnNote();
+        await popup.type("a source\n");
+        popup.writeOutside(added + note);
+        popup.mainEditorNoticed();
+        await popup.close();
+        // the edit in the main editor is saved by Obsidian (the live check
+        // "closing the popup right after a sync tool's change keeps both")
+        expect(popup.mainEditor()).toBe(added + note.replace("a source", "a source\n    "));
+    });
+
+    it("does not bring back an outside change that was taken back", async () => {
+        const popup = await popupOnNote();
+        await popup.type("a source, page 2");
+        popup.writeOutside(added + note);
+        popup.noticed();
+        popup.writeOutside(note);
+        popup.noticed();
+        await popup.type("a source, page 23");
+        expect(popup.mainEditor()).toBe(note.replace("a source", "a source, page 23"));
+        await popup.autosave();
+        expect(popup.disk()).toBe(note.replace("a source", "a source, page 23"));
+    });
+
+    it("does not bring it back either when Obsidian has not noticed yet", async () => {
+        const popup = await popupOnNote();
+        await popup.type("a source, page 2");
+        popup.writeOutside(added + note);
+        popup.noticed();
+        popup.writeOutside(note);
+        await popup.autosave();
+        expect(popup.disk()).toBe(note.replace("a source", "a source, page 2"));
+    });
+
+    // Obsidian's label takes in the line break but not the quote's ">", so
+    // the popup's text starts with it (both shapes read off the embed in
+    // real Obsidian 1.16.2).
+    it.each([
+        ["> [^1]: \n", "> a source"],
+        ["> [^1]:\n", ">     a source"],
+    ])("keeps the text of a quoted footnote that starts on the line under its label (%j, %j)", async (label, text) => {
+        const quoted = `Text[^1].\n\n${label}${text}\n\nLast line.`;
+        const popup = await popupOn(quoted, quoted.slice(0, quoted.indexOf(text)), text);
+        await popup.type(`${text}, page 2`);
+        popup.writeOutside(added + quoted);
+        popup.noticed();
+        await popup.type(`${text}, page 23`);
+        await popup.close();
+        expect(popup.disk()).toBe(added + quoted.replace("a source", "a source, page 23"));
+    });
+
+    it("leaves one empty line, not two, when the user presses Enter and closes the popup", async () => {
+        const popup = await popupOnNote();
+        await popup.type("a source\n");
+        await popup.close();
+        expect(popup.mainEditor()).toBe(note.replace("a source", "a source\n    "));
+        expect(popup.disk()).toBe(note.replace("a source", "a source\n    "));
+    });
+
+    it("writes the second paragraph of a quoted footnote once", async () => {
+        const quoted = "Text[^1].\n\n> [^1]: first\n\nLast line.";
+        const popup = await popupOn(quoted, quoted.slice(0, quoted.indexOf("first")), "first");
+        await popup.type("first\n\nsecond");
+        await popup.autosave();
+        await popup.type("the first\n\nsecond");
+        popup.writeOutside(added + popup.disk());
+        await popup.autosave();
+        await popup.close();
+        expect(popup.disk()).toBe(added + quoted.replace("first", "the first\n    \n    second"));
+    });
+
+    it.each(["noticed", "not noticed"])("keeps the popup's text when it saves while a sync tool has the file empty (%s)", async (how) => {
+        const popup = await popupOnNote();
+        await popup.type("a source, page 2");
+        popup.writeOutside("");
+        if (how === "noticed") popup.noticed();
+        await popup.autosave();
+        popup.writeOutside(added + note);
+        popup.noticed();
+        await popup.autosave();
+        await popup.close();
+        expect(popup.disk()).toBe(added + note.replace("a source", "a source, page 2"));
+    });
+
+    it("still saves after a formatter has taken the space after an empty footnote's label", async () => {
+        const empty = "Text[^1].\n\n[^1]: \n\nLast line.";
+        const popup = await popupOn(empty, empty.slice(0, empty.indexOf("[^1]: ") + 6), "");
+        await popup.type("my source");
+        popup.writeOutside(empty.replace("[^1]: ", "[^1]:"));
+        popup.noticed();
+        await popup.autosave();
+        expect(popup.disk()).toBe("Text[^1].\n\n[^1]: my source\n\nLast line.");
+    });
+
+    it("still saves after the label's capitals have changed", async () => {
+        const named = "Text[^Note].\n\n[^Note]: a source\n\nLast line.";
+        const popup = await popupOn(named, named.slice(0, named.indexOf("a source")), "a source", { footnoteId: "Note" });
+        await popup.type("a source, page 2");
+        popup.writeOutside(named.replace("[^Note]:", "[^note]:"));
+        popup.noticed();
+        await popup.autosave();
+        expect(popup.disk()).toBe("Text[^Note].\n\n[^note]: a source, page 2\n\nLast line.");
+    });
+
+    it("stops saving once everything is in the file, with Windows line endings too", async () => {
+        const windows = note.replace(/\n/g, "\r\n");
+        const popup = await popupOn(windows, windows.slice(0, windows.indexOf("a source")), "a source");
+        await popup.type("a source\nand more");
+        popup.writeOutside(`Added.\r\n\r\n${windows}`);
+        await popup.autosave();
+        await popup.autosave();
+        expect(popup.embed.dirty).toBe(false);
+        expect(popup.disk()).toBe(`Added.\r\n\r\n${windows.replace("a source", "a source\r\n    and more")}`);
     });
 });

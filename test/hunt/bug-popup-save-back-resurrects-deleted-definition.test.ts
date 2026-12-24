@@ -267,6 +267,7 @@ async function popupRoundWhileSaveInFlight(opts: {
             return editor.getValue();
         },
         save: () => Promise.resolve(),
+        requestSave() {},
         getMode: () => "source",
     });
     const plugin = { app, settings: { enablePopupEditor: true } } as unknown as FootnotePlugin;

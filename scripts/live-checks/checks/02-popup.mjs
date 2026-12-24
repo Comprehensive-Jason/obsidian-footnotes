@@ -254,4 +254,22 @@ export const checks = [
             assert.match(await t.onDisk(path), /^This note\[\^1\] has one\.\n\n\[\^1\]: one\n(\t| {4})two\n(\t| {4})three\n\nLast line\.\n$/);
         },
     },
+    {
+        name: "closing the popup right after a sync tool's change keeps both, and Enter before closing leaves one empty line",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: one\n\nLast line.\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.type(" typed");
+            await t.key("Enter");
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added elsewhere.\n\n${await app.vault.adapter.read(path)}`), path);
+            await t.key("Escape");
+            await t.popupGone();
+            const both = /^Added elsewhere\.\n\nThis note\[\^1\] has one\.\n\n\[\^1\]: one typed\n(\t| {4})\n\nLast line\.\n$/;
+            assert.match(await t.onDisk(path), both);
+        },
+    },
 ];

@@ -92,6 +92,7 @@ async function popupOnNoteOne() {
         data: one,
         containerEl: { ownerDocument, contains: () => false },
         save: () => Promise.resolve(),
+        requestSave() {},
         getMode: () => "source",
     });
     const fileAt = (path: string) => Object.assign(Object.create(TFile.prototype) as TFile, { path });

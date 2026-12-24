@@ -58,7 +58,11 @@ function popupOn(onDisk: string) {
         },
     };
     confineEmbedWrites(embed, vault, "1");
-    const write = (data: string) => embed.writeData?.(file, data, before + after);
+    // as the embed's save() does it: it takes the join for the saved note, then writes
+    const write = (data: string) => {
+        embed.data = embed.lastSavedData = data;
+        return embed.writeData?.(file, data, before + after);
+    };
     return { disk, embed, file, obsidiansWrites, write };
 }
 

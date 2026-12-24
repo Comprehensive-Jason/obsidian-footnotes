@@ -175,6 +175,7 @@ describe("the popup teardown when its own window's timers never fire", () => {
                 return "Text[^1] more\n\n[^1]: ";
             },
             save: () => Promise.resolve(),
+            requestSave() {},
             getMode: () => "source",
         });
         const plugin = { app, settings: { enablePopupEditor: true } } as unknown as FootnotePlugin;

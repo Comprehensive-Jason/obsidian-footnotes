@@ -333,6 +333,7 @@ async function openPopup(note: string, name: string, opts: Opts = {}) {
             return mainEditor.getValue();
         },
         save: () => Promise.resolve(),
+        requestSave() {},
         getMode: () => "source",
     });
     const plugin = { app, settings: { enablePopupEditor: true, carryFootnotesOnCopy: true, ...(opts.settings ?? {}) } } as unknown as FootnotePlugin;

@@ -14,32 +14,30 @@ import { readNote } from "../parsing/note-reading";
  * own part of the join and puts it into the note as the note reads now.
  */
 
-/** Where the popup's text goes in the note. */
-interface PopupPlace {
+/** The popup's text as the embed joins it into the note, and what is known about its place there. */
+export interface PopupPiece {
+    section: string;
     /**
      * The start of the label line the text goes after: "[^1]: ", or
      * "> [^1]: " inside a quote. It runs on into the next line when the
      * footnote's text starts there.
      */
     label: string;
-    /**
-     * The popup's text as the popup last wrote it into the note. It can end
-     * in empty lines, which are no part of a definition. When it still
-     * stands there whole, all of it is the popup's; the next save would
-     * otherwise put its own empty lines in front of the last save's.
-     */
-    saved?: string;
+    /** The popup's part of the file as the embed last read or wrote it (see confineEmbedWrites). */
+    inFile?: string;
 }
 
-/** The popup's text as the embed joins it into the note, and where it goes. */
-export interface PopupPiece extends PopupPlace {
-    section: string;
-}
-
-/** The label line's start at the end of `before`, the note's text up to the popup's text (see PopupPlace). */
+/** The label line's start at the end of `before`, the note's text up to the popup's text (see PopupPiece). */
 function labelAtEnd(before: string): string {
     const text = normalizeEol(before).text;
     return text.slice(text.trimEnd().lastIndexOf("\n") + 1);
+}
+
+/** What stands in `note` between `before` at its start and `after` at its end; null when the note does not read that way. */
+function between(note: unknown, before: unknown, after: unknown): string | null {
+    if (typeof note !== "string" || typeof before !== "string" || typeof after !== "string") return null;
+    if (note.length < before.length + after.length || !note.startsWith(before) || !note.endsWith(after)) return null;
+    return note.slice(before.length, note.length - after.length);
 }
 
 /**
@@ -47,21 +45,32 @@ function labelAtEnd(before: string): string {
  * the text the embed puts before it and after it. Null when the join does
  * not have that shape, so the caller can leave the writing to Obsidian.
  */
-export function popupPiece(joined: string, before: string, after: string): PopupPiece | null {
-    if (joined.length < before.length + after.length || !joined.startsWith(before) || !joined.endsWith(after)) return null;
-    return {
-        section: joined.slice(before.length, joined.length - after.length),
-        // `before` ends with the label line's start, which is where the section starts
-        label: labelAtEnd(before),
-    };
+function popupPiece(joined: string, before: string, after: string): PopupPiece | null {
+    const section = between(joined, before, after);
+    // `before` ends with the label line's start, which is where the section starts
+    return section === null ? null : { section, label: labelAtEnd(before) };
+}
+
+/** The popup's part of the file as `embed` last read or wrote it; "" when that can't be told. */
+function pieceInFile(embed: MarkdownEmbed): string {
+    return between(embed.lastSavedData, embed.before, embed.after) ?? "";
+}
+
+/** `text`, what the popup's editor holds, as the embed joins it into the note: every line after the first indented, so all of it stays the footnote's own. */
+function indented(embed: MarkdownEmbed, text: string): string {
+    return text.replace(/\n/g, `\n${embed.indent ?? ""}`);
+}
+
+/** `text`, what the popup's editor holds, as the piece to put into the note; null when `embed` does not have the shape this relies on. */
+export function pieceOf(embed: MarkdownEmbed, text: string): PopupPiece | null {
+    if (typeof embed.before !== "string" || typeof embed.after !== "string" || (embed.heading ?? "") !== "") return null;
+    return { section: indented(embed, text), label: labelAtEnd(embed.before), inFile: pieceInFile(embed) };
 }
 
 /**
  * Where the text of footnote `name`'s definition sits in `text`, the note
- * as it reads now: from just after the label, the start of the label line
- * as the popup's embed knew it, to the end of the definition's last line,
- * or of what the popup last saved there (see PopupPlace). Null when the note no longer has
- * that definition, or its label line no longer starts that way.
+ * as it reads now: from just after its label to the end of the definition's
+ * last line. Null when the note no longer has that definition.
  *
  * The definition comes from the note reading, as every other part of the
  * plugin reads one: a fenced or commented copy of the label is not a
@@ -73,8 +82,21 @@ export function popupPiece(joined: string, before: string, after: string): Popup
  * definition made it give up and leave the embed's stale whole-file save
  * to wipe the user's typing (hunt 2026-10-02, pin
  * bug-popup-save-back-wipes-main-editor-edits).
+ *
+ * The label is found by its name, in capitals or not, and the space after
+ * it is taken as the note has it now, the way Obsidian's embed takes it (all
+ * of it, line breaks too). The label line used to have to start just as the
+ * embed first saw it, so when a formatter had taken the space after an empty
+ * footnote's label, the footnote counted as deleted and the popup's text was
+ * dropped.
+ *
+ * What the popup itself wrote there can run on past the definition: empty
+ * lines at its end are no part of a definition, and a quote ends at a line
+ * without its ">". So when one of `written`, the popup's own texts, still
+ * stands there whole, all of it is the popup's. Otherwise the next save put
+ * its lines in front of the ones already there, which then stood twice.
  */
-function definitionSection(text: string, name: string, { label, saved = "" }: PopupPlace): { start: number; end: number } | null {
+function definitionSection(text: string, name: string, written: readonly string[]): { start: number; end: number } | null {
     const lines = text.split("\n");
     const folded = name.toLowerCase();
     const block = readNote(lines)
@@ -83,25 +105,26 @@ function definitionSection(text: string, name: string, { label, saved = "" }: Po
     if (!block) return null;
     // the offset where line `n` starts: every line above it plus its line break
     const lineStart = (n: number) => lines.slice(0, n).reduce((sum, line) => sum + line.length + 1, 0);
-    if (!text.startsWith(label, lineStart(block.start))) return null;
-    const start = lineStart(block.start) + label.length;
-    const end = lineStart(block.end) + lines[block.end].length;
-    const savedEnd = start + saved.length;
-    const savedStands = text.startsWith(saved, start) && (savedEnd === text.length || text[savedEnd] === "\n");
-    return { start, end: savedStands ? Math.max(end, savedEnd) : end };
-}
-
-/** `current`, the note as it reads now, with `piece` as the text of footnote `name`'s definition; null when the definition is no longer there. */
-export function withPopupPiece(current: string, name: string, piece: PopupPiece): string | null {
-    const bounds = definitionSection(current, name, piece);
-    return bounds && current.slice(0, bounds.start) + piece.section + current.slice(bounds.end);
+    const parsedEnd = lineStart(block.end) + lines[block.end].length;
+    const labelEnd = lineStart(block.start) + block.labelEnd;
+    const start = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
+    let end = parsedEnd;
+    for (const own of written) {
+        const ownEnd = start + own.length;
+        if (ownEnd > end && text.startsWith(own, start) && (ownEnd === text.length || text[ownEnd] === "\n")) end = ownEnd;
+    }
+    return { start, end };
 }
 
 /** The text of `note` before and after the popup's part, with the note's own line endings; null when the footnote is not there. */
-function aroundPiece(note: string, name: string, place: PopupPlace): { before: string; after: string; eol: "\n" | "\r\n" } | null {
+function aroundPiece(note: string, name: string, piece: PopupPiece): { before: string; after: string; eol: "\n" | "\r\n" } | null {
     const { text, eol } = normalizeEol(note);
-    const bounds = definitionSection(text, name, place);
-    return bounds && { before: restoreEol(text.slice(0, bounds.start), eol), after: restoreEol(text.slice(bounds.end), eol), eol };
+    const bounds = definitionSection(text, name, [normalizeEol(piece.section).text, normalizeEol(piece.inFile ?? "").text]);
+    if (bounds === null) return null;
+    let before = text.slice(0, bounds.start);
+    // the space after the label, put back if something took it
+    if (before.endsWith(":") && !piece.label.endsWith(":")) before += " ";
+    return { before: restoreEol(before, eol), after: restoreEol(text.slice(bounds.end), eol), eol };
 }
 
 /** The note as written to disk, and the text in it before and after the popup's part. */
@@ -109,6 +132,19 @@ interface WrittenNote {
     note: string;
     before: string;
     after: string;
+}
+
+/** `current`, the note as it reads now, with `piece` as the text of footnote `name`'s definition; null when the definition is no longer there. */
+function joinPiece(current: string, name: string, piece: PopupPiece): WrittenNote | null {
+    const around = aroundPiece(current, name, piece);
+    if (around === null) return null;
+    const { before, after, eol } = around;
+    return { note: before + restoreEol(normalizeEol(piece.section).text, eol) + after, before, after };
+}
+
+/** joinPiece's note alone, for the main editor's text. */
+export function withPopupPiece(current: string, name: string, piece: PopupPiece): string | null {
+    return joinPiece(current, name, piece)?.note ?? null;
 }
 
 /**
@@ -127,29 +163,18 @@ export async function writePopupPieceToDisk(
     file: TFile,
     name: string,
     piece: PopupPiece,
-    known?: { note: string; joined: string; before: string; after: string },
+    known?: { note: string; joined: WrittenNote },
 ): Promise<WrittenNote | null> {
     let written: WrittenNote | null = null;
     await vault.process(file, (onDisk) => {
-        if (known && onDisk === known.note && !onDisk.includes("\r\n")) {
-            written = { note: known.joined, before: known.before, after: known.after };
-            return written.note;
-        }
-        const around = aroundPiece(onDisk, name, piece);
-        if (around === null) return onDisk;
-        const { before, after, eol } = around;
-        // an embed on a file with Windows line endings can hold them already
-        const section = restoreEol(normalizeEol(piece.section).text, eol);
-        written = { note: before + section + after, before, after };
-        return written.note;
+        written = known && onDisk === known.note && !onDisk.includes("\r\n") ? known.joined : joinPiece(onDisk, name, piece);
+        return written?.note ?? onDisk;
     });
     return written;
 }
 
 /** What confineEmbedWrites hands back to the popup. */
 export interface ConfinedEmbed {
-    /** The popup's text as the embed's own save last put it into the file; "" before the first save. */
-    savedSection(): string;
     /** Obsidian has read the file again, and it now holds `onDisk`. */
     fileChanged(onDisk: string): void;
 }
@@ -177,6 +202,13 @@ export interface ConfinedEmbed {
  * While the file still reads as the embed last knew it, the embed's own
  * join is right and goes in as it is.
  *
+ * One rule holds all of this together: the embed's `before` and `after` are
+ * the text around the footnote in the very note that `lastSavedData` holds,
+ * the last one read from the file or written to it. What stands between them
+ * there is the popup's part of the file.
+ *
+ * `isOpen` says whether the popup is still open.
+ *
  * After such a write the embed is given the note as written, as its own
  * copy. Otherwise it saw a note that differs from its copy and read it
  * again, which put the popup's caret back at the start, so the next words
@@ -184,41 +216,74 @@ export interface ConfinedEmbed {
  * save two seconds after typing keeps what a sync tool added, and typing
  * goes on where it was", 2026-12-24).
  */
-export function confineEmbedWrites(embed: MarkdownEmbed, vault: Vault, name: string): ConfinedEmbed {
-    let saved = "";
-    // true while the file does not have the popup's footnote
-    let footnoteGone = false;
+export function confineEmbedWrites(embed: MarkdownEmbed, vault: Vault, name: string, isOpen: () => boolean = () => true): ConfinedEmbed {
     if (typeof embed.writeData === "function") {
         const original = embed.writeData.bind(embed);
         embed.writeData = async (file, joined, previous) => {
             const { before, after } = embed;
-            const piece =
-                typeof before === "string" && typeof after === "string" && (embed.heading ?? "") === ""
-                    ? popupPiece(joined, before, after)
-                    : null;
+            const piece = typeof before === "string" && typeof after === "string" && (embed.heading ?? "") === "" ? popupPiece(joined, before, after) : null;
             if (piece === null || typeof before !== "string" || typeof after !== "string") return original(file, joined, previous);
             // a note deleted meanwhile is not brought back
             if (vault.getAbstractFileByPath(file.path) !== file) return;
+            const inFile = between(previous, before, after);
+            const known = inFile === null ? undefined : { note: previous, joined: { note: joined, before, after } };
+            // Nothing was written: the text still counts as unsaved, so the
+            // next save or the popup's closing tries again.
+            const unsaved = () => {
+                if (embed.lastSavedData === joined) embed.lastSavedData = previous;
+                embed.dirty = true;
+            };
             let written: WrittenNote | null;
             try {
-                written = await writePopupPieceToDisk(vault, file, name, { ...piece, saved }, { note: previous, joined, before, after });
+                written = await writePopupPieceToDisk(vault, file, name, { ...piece, inFile: inFile ?? "" }, known);
             } catch (error) {
-                // nothing was written: the text still counts as unsaved, so
-                // the next save or the popup's closing tries again
-                embed.lastSavedData = previous;
-                embed.dirty = true;
+                unsaved();
                 throw error;
             }
-            if (written === null) return;
-            saved = piece.section;
+            // The footnote is not in the file. That may be for a moment only,
+            // while a sync tool writes the file in two steps.
+            if (written === null) {
+                unsaved();
+                return;
+            }
+            // Obsidian sets lastSavedData to the join before it calls this.
+            // When it holds something else by now, the embed or fileChanged
+            // read the file again during the write and knows it better.
+            if (embed.lastSavedData !== joined) return;
+            // what was typed during the write stays in the embed's copy, or
+            // the save that waits for this one would find nothing to write
+            const typedMeanwhile = embed.data !== joined;
             embed.before = written.before;
             embed.after = written.after;
-            embed.data = written.note;
             embed.lastSavedData = written.note;
+            embed.data = typedMeanwhile ? written.before + indented(embed, embed.text ?? "") + written.after : written.note;
+            // When the file held an outside change that Obsidian had not
+            // noticed, the main editor still shows the note without it, and
+            // would save that if its tab went to another note now. Once the
+            // popup is closed the user may be typing there, so then it is
+            // left alone.
+            if (isOpen() && normalizeEol(written.note).text !== normalizeEol(joined).text) {
+                const dirty = embed.dirty;
+                void embed.save?.(embed.text ?? "", false);
+                embed.dirty = dirty;
+            }
+        };
+    }
+    // True while the file does not have the popup's footnote. The embed is
+    // told so, and then neither saves nor touches the main editor. Its save
+    // still marks the text as saved, though, and an embed with nothing
+    // unsaved reads the file again and drops what was typed, so the text is
+    // kept marked as unsaved.
+    let footnoteGone = false;
+    if (typeof embed.save === "function") {
+        const save = embed.save.bind(embed);
+        embed.save = (text, write) => {
+            const saving = save(text, write);
+            if (footnoteGone) embed.dirty = true;
+            return saving;
         };
     }
     return {
-        savedSection: () => saved,
         // While the popup holds unsaved typing, the embed passes over a
         // change to the file from outside. Every key typed in it then put
         // the old note back into the main editor, which saves what it shows
@@ -226,22 +291,20 @@ export function confineEmbedWrites(embed: MarkdownEmbed, vault: Vault, name: str
         // around the footnote as the file has it now, and its join, with no
         // write, gives the main editor the two together. Without unsaved
         // typing the embed reads the file again by itself.
-        //
-        // While the file does not have the footnote, the embed is told so,
-        // and then neither saves nor touches the main editor.
         fileChanged(onDisk) {
-            if (!embed.dirty && !footnoteGone) return;
+            if (!embed.dirty || typeof embed.before !== "string") return;
             // the popup's own save, or nothing new
-            if (!footnoteGone && (onDisk === embed.data || onDisk === embed.lastSavedData)) return;
-            if (typeof embed.before !== "string") return;
-            const around = aroundPiece(onDisk, name, { label: labelAtEnd(embed.before), saved });
+            if (!footnoteGone && onDisk === embed.lastSavedData) return;
+            const inFile = pieceInFile(embed);
+            const around = aroundPiece(onDisk, name, { section: inFile, label: labelAtEnd(embed.before) });
             footnoteGone = around === null;
             embed.subpathNotFound = footnoteGone;
             if (around === null) return;
             embed.before = around.before;
             embed.after = around.after;
+            embed.lastSavedData = onDisk;
             const text = embed.editMode?.editor?.getValue?.();
-            if (embed.dirty && typeof text === "string") void embed.save?.(text, false);
+            if (typeof text === "string") void embed.save?.(text, false);
         },
     };
 }
