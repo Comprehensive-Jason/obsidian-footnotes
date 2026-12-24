@@ -26,13 +26,21 @@ export const HOTKEYS = {
     inline: "Alt+3",
 };
 
-/** The newest app file Obsidian's updater has downloaded, if there is one. */
+/**
+ * The newest app file Obsidian's updater has downloaded, if there is one.
+ * FOOTNOTES_LIVE_OBSIDIAN=1.15.1 picks that version's file instead, to tell
+ * a change in Obsidian from a change in the plugin (2026-12-24, when 1.16.2
+ * went public).
+ */
 function newestAppFile() {
     const folder = join(homedir(), ".config", "obsidian");
     if (!existsSync(folder)) return null;
+    const wanted = process.env.FOOTNOTES_LIVE_OBSIDIAN;
     const versions = readdirSync(folder)
         .filter((name) => /^obsidian-[\d.]+\.asar$/.test(name))
+        .filter((name) => wanted === undefined || name === `obsidian-${wanted}.asar`)
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    if (wanted !== undefined && versions.length === 0) throw new Error(`no obsidian-${wanted}.asar in ${folder}`);
     const newest = versions.at(-1);
     return newest === undefined ? null : join(folder, newest);
 }
