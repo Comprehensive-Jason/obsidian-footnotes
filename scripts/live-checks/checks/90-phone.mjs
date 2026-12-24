@@ -337,7 +337,7 @@ export const checks = [
             const table = `${carryLine}\n\n| plain cell | other cell |\n| --- | --- |\n| more | text |\n\n${carryDefinition}\n`;
             for (const how of ["toolbar", "menu"]) {
                 await open(t, { toolbar: ["editor:cut"], text: table });
-                await t.selectByHand(phrase);
+                await t.select(phrase);
                 await t.selectCell(".cm-table-widget th", "plain", "cell");
                 if (how === "toolbar") await t.toolbar("Cut");
                 else await t.tapSystem("Cut");

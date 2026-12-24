@@ -215,8 +215,9 @@ how many undos bring the note back. `checks/` holds one file per theme.
   It runs with Obsidian 1.16's native interface off, because Android draws
   that toolbar, its menus, and its toasts outside the page a script can
   read. How the plugin looks with it on needs a real phone.
-  On 1.16.2 the settings check fails because the emulator itself crashes
-  there, on Obsidian's own Appearance page too (2026-12-24).
+  The emulator itself sometimes crashes while it draws Obsidian 1.16.2's
+  settings, Obsidian's own Appearance page included (2026-12-24): run the
+  check again.
 - The report is `reports/live-checks/report.html` (`live-checks-phone` for
   the phone): what failed and why, then the pictures worth a look, with a
   line on what each should show.
