@@ -170,6 +170,24 @@ export const checks = [
         },
     },
     {
+        name: "with the section heading on, a whole table and a whole list inside a quote move out, and the quote keeps both references",
+        settings: { enablePopupEditor: false, enableFootnoteSectionHeading: true },
+        async run(t) {
+            await t.note("> Words here.\n>\n> | a | b |\n> | - | - |\n> | 1 | 2 |\n>\n> ## Head\n>\n> - one\n> - two\n\nLast line.\n");
+            await t.select("| a | b |\n> | - | - |\n> | 1 | 2 |");
+            await t.press("numbered");
+            await t.expectHas("> Words here.\n>\n> [^1]\n>\n> ## Head\n", "[^1]: | a | b |\n    | - | - |\n    | 1 | 2 |");
+            await t.select("- one\n> - two");
+            await t.press("numbered");
+            await t.expectHas("> ## Head\n>\n> [^2]\n\nLast line.\n", "[^2]: - one\n    - two");
+            const { notes } = await t.reading();
+            assert.equal(notes.length, 2);
+            assert.match(notes[0].html, /<table/);
+            assert.match(notes[1].html, /<li[^>]*>.*one.*<li[^>]*>.*two/s);
+            for (const note of notes) assert.doesNotMatch(note.html, /<blockquote/);
+        },
+    },
+    {
         name: "a paragraph and the fence under it render as both",
         settings: { enablePopupEditor: false },
         async run(t) {

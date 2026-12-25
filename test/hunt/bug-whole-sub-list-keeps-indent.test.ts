@@ -99,15 +99,15 @@ describe("unchanged by the fix", () => {
 
 });
 
-// Converted down the same whole-block path before, as "-" / "  [^1]". Now
-// refused like the first sub-items under such an item are
-// (spec-whole-items-move-into-footnote): no text above can hold the
-// reference. A rare shape, left to the refusal.
-describe("refused with the list notice, the note unchanged", () => {
+// No text above can hold the reference here, so the whole sub-list converts
+// where it stands. It was refused from 2026-10-17 until Jason's ruling of
+// 2026-12-24: a selection of a full block always converts (pin
+// bug-whole-block-in-quote-or-item-refused).
+describe("converted in place", () => {
     it("a sub-list under an item holding no text", async () => {
         const lines = ["-", "  - s1", "  - s2", "- B"];
-        expect(await pressOver(lines, { line: 1, ch: 0 }, { line: 2, ch: 6 })).toEqual(lines);
-        expect(messages()).toEqual([PartOfListNotice]);
+        expect(await pressOver(lines, { line: 1, ch: 0 }, { line: 2, ch: 6 })).toEqual(["-", "  [^1]", "- B", "", "[^1]: - s1", "    - s2"]);
+        expect(messages()).toEqual([]);
     });
 });
 

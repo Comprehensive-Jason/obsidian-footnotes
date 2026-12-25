@@ -812,8 +812,11 @@ describe("generated lines", () => {
     // every result, recorded on master at 59b2743, just before the rule from the
     // hillclimb of 2026-11-06 went in. A change under either setting changes it,
     // and the failure says which setting moved but not which line.
+    // After was recorded again on 2026-12-24: "2026." selected in "- 2026."
+    // and in "> 2026." converts, where both were refused (a whole block in a
+    // quote or an item converts, Jason's ruling). No other line changed.
     it.each([
-        ["after", "eb22abf7321d03acea6d4e2a6dfd77d5df57291621a38621f8716846ca1ac2ff"],
+        ["after", "3fb456871724b9624b22f80d4e3776edb303db2a81948e52a1eb6e1e9ea5e69a"],
         ["none", "16e87d121f688710f469550aad7ae0447832d4e95b9224949f92c42f7f6500ae"],
     ] as const)("under %s, presses, lints, and selections stay as recorded from master", async (placement, digest) => {
         const results = createHash("sha256");

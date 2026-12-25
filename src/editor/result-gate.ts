@@ -338,6 +338,26 @@ function changedRuns(a: readonly string[], b: readonly string[], anchorA: (i: nu
     return runs;
 }
 
+/**
+ * The selections the action turned into footnotes: the lines each ran over
+ * in the note before (`selectedBefore`), and the line its reference stands
+ * on in the note after (`selectedAfter`). `selections` holds the ones that
+ * span lines.
+ */
+function selectionsIn(created: readonly CreatedFootnote[]) {
+    const selections: { replaced: NoteRange; line: number }[] = [];
+    const selectedBefore = new Set<number>();
+    const selectedAfter = new Set<number>();
+    for (const footnote of created) {
+        if (footnote.kind !== "footnote" || footnote.replaced === undefined || footnote.references.length === 0) continue;
+        const { from, to } = footnote.replaced;
+        for (let line = from.line; line <= to.line; line++) selectedBefore.add(line);
+        selectedAfter.add(footnote.references[0].line);
+        if (from.line !== to.line) selections.push({ replaced: footnote.replaced, line: footnote.references[0].line });
+    }
+    return { selections, selectedBefore, selectedAfter };
+}
+
 /** The marks editWindows puts at the end of a line holding a renamed footnote: the one for the note before, then the one for the note after. */
 const RenamedMarks = ["\u0000before", "\u0000after"] as const;
 
@@ -401,7 +421,7 @@ export function useEditWindows(on: boolean): void {
  * "[text]" in the note may read differently, and the stretch is the whole
  * note.
  */
-function editWindows(oldSide: Side, newSide: Side, renamed: ReadonlyMap<string, string>): void {
+function editWindows(oldSide: Side, newSide: Side, renamed: ReadonlyMap<string, string>, created: readonly CreatedFootnote[]): void {
     if (!windowsOn) return;
     // the lines holding a footnote called one of `names`: its live
     // references and its definitions' labels
@@ -429,8 +449,16 @@ function editWindows(oldSide: Side, newSide: Side, renamed: ReadonlyMap<string, 
         const whole = wholeOwnLines(side);
         return whole.size === 0 ? lines : lines.map((line, i) => (whole.has(i) ? line + mark : line));
     };
-    const a = ownMarked(oldSide, marked(oldSide, new Set(renamed.keys()), RenamedMarks[0]), "\u0000removed");
-    const b = ownMarked(newSide, marked(newSide, new Set(renamed.values()), RenamedMarks[1]), "\u0000inserted");
+    // So are the lines a selection ran over, and the line its reference
+    // stands on: what the selection took is gone. Unmarked, a paragraph it
+    // took lined up with a copy of it further down, and the lines after the
+    // one were compared with the lines after the other (pin
+    // bug-selection-with-its-text-repeated-below-refused).
+    const { selectedBefore, selectedAfter } = selectionsIn(created);
+    const selectedMarked = (lines: readonly string[], selected: ReadonlySet<number>, mark: string) =>
+        selected.size === 0 ? lines : lines.map((line, i) => (selected.has(i) ? line + mark : line));
+    const a = selectedMarked(ownMarked(oldSide, marked(oldSide, new Set(renamed.keys()), RenamedMarks[0]), "\u0000removed"), selectedBefore, "\u0000selected before");
+    const b = selectedMarked(ownMarked(newSide, marked(newSide, new Set(renamed.values()), RenamedMarks[1]), "\u0000inserted"), selectedAfter, "\u0000selected after");
     const labelsAlike = oldSide.reading.linkLabels.size === newSide.reading.linkLabels.size && [...oldSide.reading.linkLabels].every((label) => newSide.reading.linkLabels.has(label));
     if (!labelsAlike) {
         oldSide.windows = [{ from: 0, to: a.length }];
@@ -824,6 +852,14 @@ function blankLine(side: Side, i: number): boolean {
     return (side.lines[i] ?? "").trim() === "" && !/(?:^| )\^?(?:code|math|html|yaml)(?: |$)/.test(side.reading.lineBlocks[i] ?? "");
 }
 
+/** Whether line `i` holds nothing but the ">" marks of the quotes it sits in, and no part of a code, math, or HTML block, where such a line is text of the block. */
+function blankInQuote(side: Side, i: number): boolean {
+    return /^[ \t]*>[ \t>]*$/.test(side.lines[i] ?? "") && !/(?:^| )\^?(?:code|math|html|yaml)(?: |$)/.test(side.reading.lineBlocks[i] ?? "");
+}
+
+/** How many quotes hold a line, from its blocks. */
+const quotesIn = (blocks: string): number => blocks.split(" ").filter((kind) => /^\^?blockquote$/.test(kind)).length;
+
 /**
  * Check 6: the reference `text` the action wrote at `at` reads, in `after`,
  * as the reference `name`, and as no definition's label. Returns the reason
@@ -1087,7 +1123,7 @@ export function judgeEdit(
         mapsNames,
     );
 
-    editWindows(oldSide, newSide, renamed);
+    editWindows(oldSide, newSide, renamed, created);
 
     // 3, asked first: frontmatter the note did not have before. A note
     // that opens with a bare "---" reads it as a horizontal rule until a
@@ -1313,6 +1349,11 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         if (blankLine(oldSide, i) && blankLine(newSide, j)) return true;
         const was = oldSide.reading.lineBlocks[i] ?? "";
         const is = newSide.reading.lineBlocks[j] ?? "";
+        // A line holding only ">" marks is a quote's blank line. Like any
+        // blank line, it counts as part of a list only while items follow
+        // it, so the quotes it sits in are all there is to compare (pin
+        // bug-selection-with-its-text-repeated-below-refused).
+        if (blankInQuote(oldSide, i) && blankInQuote(newSide, j)) return quotesIn(was) === quotesIn(is);
         if (lenient[j]) return lazyLineReadsAlike(was, is);
         if (was === is) return sameCells(i, j);
         // Under a lazy label fix-lazy makes a definition, the rest of the
@@ -1375,6 +1416,7 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
     // was under it (hunt 2026-10-09 cycle 8, cluster V7, pin
     // bug-cut-first-line-of-item-with-more-under-it-refused).
     const takenWhole = wholeOwnLines(oldSide);
+    const writtenWhole = wholeOwnLines(newSide);
     const begunInUsersText = (i: number, was: string, is: string): boolean => {
         if (takenWhole.size === 0) return false;
         const kinds = was.split(" ");
@@ -1437,23 +1479,17 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
     // bug-selection-into-next-bullet-ending-alike-converts). On one line
     // too: "# F" selected in a note's own "# Footnotes" left "[^1]ootnotes",
     // and the old heading lined up with the section heading the press wrote.
-    const selections: { replaced: NoteRange; line: number }[] = [];
-    const selectedBefore = new Set<number>();
-    const selectedAfter = new Set<number>();
-    for (const footnote of created) {
-        if (footnote.kind !== "footnote" || footnote.replaced === undefined || footnote.references.length === 0) continue;
-        const { from, to } = footnote.replaced;
-        for (let line = from.line; line <= to.line; line++) selectedBefore.add(line);
-        selectedAfter.add(footnote.references[0].line);
-        if (from.line !== to.line) selections.push({ replaced: footnote.replaced, line: footnote.references[0].line });
-    }
+    const { selections, selectedBefore, selectedAfter } = selectionsIn(created);
     // each body line as the line-up keys it; a line a selection ran over,
     // or the line it left, carries a mark of its side's own, so it lines
-    // up with no line of the other side
-    const oldKey = (i: number) => lineKey(oldText(i)) + (selectedBefore.has(i) ? "\u0000selected before" : "");
-    const newKey = (j: number) => lineKey(newText(j)) + (selectedAfter.has(j) ? "\u0000selected after" : "");
-    // two body lines with the same text, neither of them a selection's
-    const sameText = (i: number, j: number) => !selectedBefore.has(i) && !selectedAfter.has(j) && oldText(i) === newText(j);
+    // up with no line of the other side. So does a line the user's own text
+    // takes up whole, which is gone, or new (as in editWindows).
+    const goneBefore = (i: number) => selectedBefore.has(i) || takenWhole.has(i);
+    const newAfter = (j: number) => selectedAfter.has(j) || writtenWhole.has(j);
+    const oldKey = (i: number) => lineKey(oldText(i)) + (goneBefore(i) ? "\u0000gone" : "");
+    const newKey = (j: number) => lineKey(newText(j)) + (newAfter(j) ? "\u0000new" : "");
+    // two body lines with the same text, both of them there before and after
+    const sameText = (i: number, j: number) => !goneBefore(i) && !newAfter(j) && oldText(i) === newText(j);
     // a line paired with one before whose words changed, footnotes aside,
     // with no footnote the action created on it
     const reworded = (i: number, j: number) => !createdLines.has(j) && wordsOn(oldSide, i) !== wordsOn(newSide, j);
@@ -1490,22 +1526,30 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         const unmarked = (line: number) => containersOf(blocks(line)).replace(/\^/g, "");
         return ownKind(blocks(last)) === "paragraph" && own(last + 1) === "paragraph" && unmarked(last) === unmarked(last + 1);
     };
-    // Whether line `was` started code or math in a quote, and line `is` holds
-    // nothing but footnotes in that same quote: "> ```" became "> [^1]". The
-    // quote stands and all of the code went, as when a whole block outside a
-    // quote does (onlyFootnotes; Jason's ruling, 2026-12-24, pin
-    // bug-selection-of-quoted-code-carries-quote-markers).
-    const referenceForQuotedCode = (was: number, is: number) => {
-        const wasBlocks = oldSide.reading.lineBlocks[was] ?? "";
-        const held = (blocks: string) => containersOf(blocks).replace(/\^/g, "");
-        const text = newSide.lines[is] ?? "";
-        const depth = quoteDepth(newSide.reading, is);
-        return (
-            depth > 0 &&
-            ["code", "math"].includes(ownKind(wasBlocks)) &&
-            held(wasBlocks) === held(newSide.reading.lineBlocks[is] ?? "") &&
-            onlyFootnotes(text.slice(quoteMarkersEnd(newSide.reading, is, text, depth)))
-        );
+    // Whether the lines `was` were a whole block inside a quote or a list
+    // item, and line `line` holds nothing but the reference in its place:
+    // "> ```" became "> [^1]", "- ## Head" became "- [^1]". What held the
+    // block stands and all of the block went, as when a whole block outside
+    // any does (onlyFootnotes; Jason's ruling, 2026-12-24: a selection of a
+    // full block always converts; pin
+    // bug-whole-block-in-quote-or-item-refused).
+    const referenceForHeldBlock = (was: readonly number[], line: number) => {
+        const kinds = (side: Side, i: number) => (side.reading.lineBlocks[i] ?? "").split(" ");
+        const unmarked = (kind: string | undefined) => (kind ?? "").replace("^", "");
+        const holders = containersOf(newSide.reading.lineBlocks[line] ?? "").split(" ").map(unmarked);
+        if (holders[0] === "" || !createdLines.has(line)) return false;
+        if (!onlyFootnotes((newSide.lines[line] ?? "").slice(newSide.reading.containerEnd(line)))) return false;
+        // whether line `i` before sat in the same quotes and items
+        const held = (i: number) => holders.every((holder, depth) => unmarked(kinds(oldSide, i)[depth]) === holder);
+        if (was.length === 0 || !was.every(held)) return false;
+        // the block right inside them, which has to start on the first line
+        // and be over after the last; a quote carries no mark for its start
+        const depth = holders.length;
+        const block = kinds(oldSide, was[0])[depth] ?? "";
+        const inBlock = (i: number) => held(i) && unmarked(kinds(oldSide, i)[depth]) === unmarked(block);
+        const below = was[was.length - 1] + 1;
+        const over = !inBlock(below) || kinds(oldSide, below)[depth].startsWith("^");
+        return over && (block === "blockquote" ? !inBlock(was[0] - 1) : block.startsWith("^") && block !== "^paragraph");
     };
     // two lines lined up with each other: they read alike, and a line whose
     // text changed (its footnotes) did not become a lazy label
@@ -1617,7 +1661,13 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
             for (let k = 0; k < pairs; k++) {
                 if (!usersText && reworded(was[k], is[k])) return refuse("other", 5, `line ${String(is[k])}: ${(newSide.lines[is[k]] ?? "").slice(0, 60)}`);
                 if (blankLine(oldSide, was[k]) || blankLine(newSide, is[k]) || lenient[is[k]]) continue;
-                if ((onlyFootnotes(newSide.lines[is[k]] ?? "") || referenceForQuotedCode(was[k], is[k])) && cutsCleanly(was)) continue;
+                // a line the action took out whole and one it wrote in whole
+                // are two different lines, with nothing to compare: the last
+                // items of a list moved into a footnote, and the section
+                // heading written where the note then ends (pin
+                // bug-selection-with-its-text-repeated-below-refused)
+                if (takenWhole.has(was[k]) && writtenWhole.has(is[k])) continue;
+                if ((onlyFootnotes(newSide.lines[is[k]] ?? "") || referenceForHeldBlock(was, is[k])) && cutsCleanly(was)) continue;
                 const wasBlocks = oldSide.reading.lineBlocks[was[k]] ?? "";
                 const isBlocks = newSide.reading.lineBlocks[is[k]] ?? "";
                 // A line the action wrote its reference on is not the user's

@@ -772,7 +772,11 @@ describe("creation-command invariants over random documents", () => {
     ): { from: EditorPosition; to: EditorPosition } | null {
         if (span === null || span.from.line !== span.to.line) return span;
         const line = lines[span.from.line];
-        if (line.slice(0, span.from.ch).trim() !== "" || line.slice(span.to.ch).trim() !== "") return span;
+        // The span starts the line, or starts at a marker inside the quotes
+        // and items before it: "- one" in "> - one" (Jason's ruling,
+        // 2026-12-24, pin bug-whole-block-in-quote-or-item-refused).
+        const atMarker = /^(?:\s|>|(?:[-*+]|\d{1,9}[.)])\s)*$/.test(line.slice(0, span.from.ch)) && span.from.ch < readNote(lines).containerEnd(span.from.line);
+        if ((line.slice(0, span.from.ch).trim() !== "" && !atMarker) || line.slice(span.to.ch).trim() !== "") return span;
         // Only a line that really starts a list item, or really is quote
         // text, counts; a line inside code or a lazy line that only looks
         // like one is left alone. The reading lists the blocks each line
