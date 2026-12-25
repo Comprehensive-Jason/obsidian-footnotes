@@ -39,7 +39,10 @@ import { readNote } from "../../src/parsing/note-reading";
 // list-run report. An item above the run that has sub-items takes the
 // reference at the end of its own text, not of its last sub-item, which
 // would make it the sub-item's footnote. A list inside a quote or a callout
-// stays refused: its items' "> " markers cannot move into a footnote.
+// stayed refused, since its items' "> " markers could not be left behind;
+// they can since 2026-12-24, and the items move (Jason's ruling, pins
+// bug-whole-block-in-quote-or-item-refused and
+// spec-whole-blocks-of-quote-from-left-margin).
 //
 // Origin: new behaviour; every test that converts below was refused at
 // bbd022c (the commit this run started from). Run list-run, 2026-10-17.
@@ -215,7 +218,6 @@ describe("refused with the list notice, the note unchanged", () => {
         ["the run starts after the first item's marker", ["Reasons:", "- A", "- B", "- C", "- D"], { line: 2, ch: 2 }, { line: 3, ch: 3 }],
         ["items of two lists, the second starting where the first ends", ["Reasons:", "- A", "- B", "1. C", "2. D"], { line: 2, ch: 0 }, { line: 3, ch: 4 }],
         ["the last sub-item and the next item of the list around it", ["- A", "  - s1", "  - s2", "- B", "- C"], { line: 2, ch: 0 }, { line: 3, ch: 3 }],
-        ["a list in a quote", ["> Reasons:", "> - A", "> - B", "> - C"], { line: 2, ch: 0 }, { line: 3, ch: 5 }],
         ["part of one item with the whole next one (the q31-partial ruling)", ["- a point", "- b point", "- c"], { line: 0, ch: 3 }, { line: 1, ch: 9 }],
     ])("%s", async (_what, lines, anchor, head) => {
         expect(await pressOver(lines, anchor, head)).toEqual(lines);

@@ -23,6 +23,11 @@
 // the refusal and its notice; what the selection did before is described
 // above.
 //
+// Narrowed (Jason's ruling, 2026-12-24): complete blocks of a quote convert
+// from the left margin too, and only part of a paragraph is refused. So all
+// the body lines of a callout, one whole paragraph, now convert (pin
+// spec-whole-blocks-of-quote-from-left-margin).
+//
 // Hunt 2026-10-09, cycle 8, lens presses and selections. Source: rulings
 // Q25, Q27 (quote lines), and Q31.
 // Origin: pre-existing (red at 34d5377 and 3a47f7a).
@@ -91,8 +96,10 @@ describe("some but not all of a quote's lines, each whole", () => {
         await refusedAsPartOfQuote(QUOTE, { line: 3, ch: 0 }, { line: 4, ch: 8 });
     });
 
-    it("every body line of a callout, its title not selected: refused the same", async () => {
-        await refusedAsPartOfQuote(["> [!note] Field notes", "> The tide rose at six.", "> Oysters closed.", "", "After."], { line: 1, ch: 0 }, { line: 2, ch: 17 });
+    it("every body line of a callout, its title not selected: a whole paragraph, so it converts", async () => {
+        const doc = await select(["> [!note] Field notes", "> The tide rose at six.", "> Oysters closed.", "", "After."], { line: 1, ch: 0 }, { line: 2, ch: 17 });
+        expect(doc.lines.slice(0, 4)).toEqual(["> [!note] Field notes", "> [^1]", "", "After."]);
+        expect(doc.lines.slice(-2)).toEqual(["[^1]: The tide rose at six.", "    Oysters closed."]);
     });
 
     it("two of a callout's three body lines: refused the same", async () => {

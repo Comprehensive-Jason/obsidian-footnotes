@@ -427,6 +427,11 @@ export function selectionPressHandled(
     // table shreds it (Jason's ruling, 2026-09-04). Protected text and a
     // table the selection holds whole travel into the footnote (2026-08-19;
     // sheet 05, 2026-09-09).
+    //
+    // Complete blocks of a quote selected from the left margin convert like
+    // the same selection started after the quote's ">" marks (Jason's
+    // ruling, 2026-12-24, pin spec-whole-blocks-of-quote-from-left-margin).
+    trimmed.from = startAfterQuoteMarkers(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) ?? trimmed.from;
     const table = tableVerdict(ctx, trimmed.from, trimmed.to) === "whole";
     const selected = selectedNotice(ctx, trimmed.from, trimmed.to);
     // Part of a list, items taken but not all of the list, is refused
@@ -875,30 +880,72 @@ function movedItems(reading: NoteReading, lines: readonly string[], from: Editor
 }
 
 /**
+ * How many quotes hold both line `above` and line `below`, two lines with
+ * nothing outside those quotes between them. A quote in one list item is
+ * not the quote in the next item, so the count stops at an item that
+ * starts on `below`.
+ */
+function quotesShared(reading: NoteReading, above: number, below: number): number {
+    const upper = (reading.lineBlocks[above] ?? "").split(" ").map((block) => block.replace("^", ""));
+    const lower = (reading.lineBlocks[below] ?? "").split(" ");
+    let same = 0;
+    while (same < lower.length && lower[same] === upper[same]) same++;
+    return lower.slice(0, same).filter((block) => block === "blockquote").length;
+}
+
+/**
+ * How many quotes hold every line from `first` to `last` and go on above or
+ * below them; 0 when there are none, or when the lines leave one of those
+ * quotes.
+ */
+function quotesGoingOn(reading: NoteReading, first: number, last: number): number {
+    const goingOn = Math.max(quotesShared(reading, first - 1, first), quotesShared(reading, first, last + 1));
+    for (let line = first + 1; line <= last; line++) if (quotesShared(reading, line - 1, line) < goingOn) return 0;
+    return goingOn;
+}
+
+/**
+ * Where a selection from the left margin to the end of line `to.line`
+ * starts once the ">" marks of the quotes that go on above or below it are
+ * left out, or null when it should stay as it is.
+ *
+ * It takes complete blocks of those quotes: one starts on its first line,
+ * and none goes on under its last. Part of a paragraph stays as it is and
+ * is refused (someWholeQuoteLines, ruling Q33), and so does a callout's
+ * title with only some of what the callout holds. Quotes the selection
+ * takes whole keep their marks.
+ */
+function startAfterQuoteMarkers(reading: NoteReading, lines: readonly string[], from: EditorPosition, to: EditorPosition): EditorPosition | null {
+    const first = lines[from.line] ?? "";
+    if (first.slice(0, from.ch).trim() !== "" || (lines[to.line] ?? "").slice(to.ch).trim() !== "") return null;
+    const goingOn = quotesGoingOn(reading, from.line, to.line);
+    if (goingOn === 0) return null;
+    // the block each of the two lines belongs to, innermost, with "^" where it starts
+    const own = (line: number) => (reading.lineBlocks[line] ?? "").split(" ").pop() ?? "";
+    if (!own(from.line).startsWith("^") || (reading.lineBlocks[from.line] ?? "").includes("calloutTitle")) return null;
+    const below = own(to.line + 1);
+    if (!/^(?:\^.*|blockquote|list|list\.ordered|listItem|)$/.test(below)) return null;
+    const markers = quoteMarkersEnd(reading, from.line, first, goingOn);
+    // a bullet between the marks: the line starts the item that holds the quote
+    if (first.slice(0, markers).split(">").length - 1 < goingOn) return null;
+    return { line: from.line, ch: first.length - first.slice(markers).trimStart().length };
+}
+
+/**
  * Whether the selection from `from` to `to` spans lines and takes some
  * but not all of one quote's lines, each whole: it starts at or before a
  * quote line's marker, ends at the end of a line, stays inside the quote,
  * and the quote goes on above it or below it (ruling Q33). A callout is a
  * quote whose first line is its title, so its body lines alone count too.
  *
- * The quote is the innermost one the first line sits in: line `line` sits
- * in it when its blocks (NoteReading.lineBlocks) hold at least as many
- * quotes. Two quotes never touch without a blank line between them, since
- * a quote line under a quote carries it on, so the line above or below
- * sitting in a quote that deep means the quote goes on.
+ * Complete blocks of the quote never get here from the left margin: their
+ * selection was moved past the quote's marks (startAfterQuoteMarkers).
  */
 function someWholeQuoteLines(reading: NoteReading, lines: readonly string[], from: EditorPosition, to: EditorPosition): boolean {
     if (from.line === to.line) return false;
-    // how many quotes line `line` sits in
-    const depthOf = (line: number) => (reading.lineBlocks[line] ?? "").split(" ").filter((block) => block === "blockquote").length;
-    const depth = depthOf(from.line);
-    if (depth === 0) return false;
     if ((lines[from.line] ?? "").slice(0, from.ch).trim() !== "" || from.ch >= reading.blockSyntaxEnd(from.line)) return false;
     if ((lines[to.line] ?? "").slice(to.ch).trim() !== "") return false;
-    for (let line = from.line + 1; line <= to.line; line++) {
-        if (depthOf(line) < depth) return false;
-    }
-    return (from.line > 0 && depthOf(from.line - 1) >= depth) || depthOf(to.line + 1) >= depth;
+    return quotesGoingOn(reading, from.line, to.line) > 0;
 }
 
 /**
@@ -986,8 +1033,8 @@ function spanTouchesFootnote(reading: NoteReading, line: number, from: number, t
 }
 
 /**
- * How the selection stands to any table: "none" when neither edge is on a
- * table row, "whole" when it holds one table edge to edge, "cuts" when it
+ * How the selection stands to any table: "none" when neither edge cuts
+ * into one, "whole" when it is one table edge to edge, "cuts" when it
  * takes only PART of a table. A whole table is taken with its indent and
  * the spaces after its last row; a selection that cuts one is refused by
  * the result gate, told as cutting through the table (selectedNotice). It
@@ -997,7 +1044,7 @@ function spanTouchesFootnote(reading: NoteReading, line: number, from: number, t
  *
  * An edge landing on a table row cuts, unless both edges sit inside the
  * same cell of the same row, because text within one cell converts fine.
- * A table held whole passes: with both edges out in the prose around it
+ * A table held whole passes: with other text around it in the selection
  * ("none"), or with the edges exactly on its first and last rows ("whole";
  * Jason's ruling, sheet 05, 2026-09-09; it used to be refused on the
  * belief that a table cannot begin on the label line, and Obsidian renders
@@ -1020,15 +1067,15 @@ function tableVerdict(
         // 2026-09-13).
         const first = ctx.lines[from.line];
         const last = ctx.lines[to.line];
-        const wholeTable =
-            rows[from.line] &&
-            rows[to.line] &&
-            first.slice(ctx.reading().containerEnd(from.line), from.ch).trim() === "" &&
-            to.ch >= last.trimEnd().length &&
-            !rows[from.line - 1] &&
-            !rows[to.line + 1] &&
-            rows.slice(from.line, to.line + 1).every(Boolean);
-        return wholeTable ? "whole" : "cuts";
+        // An edge that stands at a table's own start or end leaves none of
+        // the table behind, whatever else the selection takes. It counted as
+        // a cut, so the last items of a list with a whole table under them
+        // skipped the check for part of a list (Jason's ruling, 2026-12-24,
+        // pin spec-whole-blocks-of-quote-from-left-margin).
+        const startsClean = !rows[from.line] || (!rows[from.line - 1] && first.slice(ctx.reading().containerEnd(from.line), from.ch).trim() === "");
+        const endsClean = !rows[to.line] || (!rows[to.line + 1] && to.ch >= last.trimEnd().length);
+        if (!startsClean || !endsClean) return "cuts";
+        return rows.slice(from.line, to.line + 1).every(Boolean) ? "whole" : "none";
     }
     // The row of dashes under the header is not cell text, whichever cell
     // it sits in: converting it ends the table (Kimi sweep 2026-09-13).

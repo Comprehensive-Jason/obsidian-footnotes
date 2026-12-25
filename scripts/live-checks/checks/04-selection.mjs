@@ -177,7 +177,8 @@ export const checks = [
             await t.select("| a | b |\n> | - | - |\n> | 1 | 2 |");
             await t.press("numbered");
             await t.expectHas("> Words here.\n>\n> [^1]\n>\n> ## Head\n", "[^1]: | a | b |\n    | - | - |\n    | 1 | 2 |");
-            await t.select("- one\n> - two");
+            // from the left margin, "> " and all: the mark stays behind
+            await t.select("> - one\n> - two");
             await t.press("numbered");
             await t.expectHas("> ## Head\n>\n> [^2]\n\nLast line.\n", "[^2]: - one\n    - two");
             const { notes } = await t.reading();
