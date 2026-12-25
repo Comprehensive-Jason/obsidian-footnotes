@@ -56,7 +56,6 @@
   },
   "knip": {
     "entry": [
-      "scripts/generate-corpora.ts",
       "scripts/oracle/plugin-facts.ts",
       "scripts/oracle/inapp-*.js",
       "scripts/live-checks/checks/*.mjs",

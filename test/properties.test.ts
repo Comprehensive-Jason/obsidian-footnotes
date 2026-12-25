@@ -50,8 +50,8 @@ fc.configureGlobal({ numRuns: Number(process.env.FC_NUM_RUNS ?? 200) });
 const SOAK_TIMEOUT = Math.max(30_000, Number(process.env.FC_NUM_RUNS ?? 200) * 60);
 const soakIt = (name: string, fn: () => void | Promise<void>) => { it(name, fn, SOAK_TIMEOUT); };
 
-// The document generator lives in ./arbitraries.ts so the sample-corpus
-// script can render the same docs in Obsidian for human review.
+// The document generator lives in ./arbitraries.ts, so other test files can
+// use the same random notes.
 
 const optionsArb: fc.Arbitrary<LintOptions> = fc.record({
     fixPunctuation: fc.boolean(),

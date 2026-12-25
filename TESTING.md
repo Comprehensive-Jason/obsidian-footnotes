@@ -61,7 +61,7 @@ The suite has five kinds of files:
   that parses each document with micromark (GFM footnotes + math) before
   and after linting and requires identical footnote structure. Failures
   shrink to a minimal counterexample automatically. The document generator
-  lives in `test/arbitraries.ts`, shared with the sample-corpus script.
+  lives in `test/arbitraries.ts`, shared by every test file that needs random notes.
 - **Command-press properties** (`test/command-properties.test.ts`) — the
   same generator drives the four real creation commands (autonum, named,
   inline, paste) against a transaction-applying fake editor at random

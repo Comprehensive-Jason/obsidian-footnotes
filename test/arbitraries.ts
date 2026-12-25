@@ -9,9 +9,8 @@ import { PREFIXES } from "./helpers/prefixes";
 // indented code, blockquoted definitions, dividers, frontmatter, and
 // every EOL flavor.
 //
-// Lives in its own module (not properties.test.ts) so non-test tooling -
-// e.g. the sample-corpus script that renders generated docs in Obsidian
-// for human review - can consume the same generator the properties use.
+// Lives in its own module (not properties.test.ts) so every test file that
+// needs random notes uses the same generator.
 
 const NAMES = ["1", "2", "9", "42", "note", "Note", "a$1", "ch-2", "x"];
 const WORDS = ["alpha", "bravo", "charlie", "中文", "word"];

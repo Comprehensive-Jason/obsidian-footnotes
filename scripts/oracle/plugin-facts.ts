@@ -7,8 +7,7 @@
 // (NoteReading.referencesOn, since step 3 of the runtime swap,
 // 2026-10-03), and protected text, so a disagreement found here is a
 // disagreement in the shipped plugin.
-// run-oracle.mjs bundles this file with esbuild for Node, the way
-// scripts/generate-corpora.ts is run.
+// run-oracle.mjs bundles this file with esbuild for Node.
 
 import { normalizeEol } from "../../src/parsing/line-edits";
 import { readNote } from "../../src/parsing/note-reading";
