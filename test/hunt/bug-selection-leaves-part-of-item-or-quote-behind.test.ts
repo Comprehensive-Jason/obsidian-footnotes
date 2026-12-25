@@ -4,7 +4,7 @@ import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { PartOfListNotice, PartOfQuoteNotice } from "../../src/commands/selection-footnote";
+import { PartOfListNotice, PartOfQuoteNotice, SelectionFormattingNotice } from "../../src/commands/selection-footnote";
 import { DEFAULT_SETTINGS } from "../../src/settings";
 
 // Bugs found by the second Gemini Neon review of 2026-12-24.
@@ -21,6 +21,11 @@ import { DEFAULT_SETTINGS } from "../../src/settings";
 // - Text of a quote selected with the first part of a quote inside it cut
 //   that inner quote, though the same lines from the left margin, or with a
 //   heading first, were refused. In beta.11 too.
+//
+// A third look found two more, both in beta.11 too: the first of these when
+// the selection starts on a line of the item typed at the left margin (a
+// "lazy" line, which Obsidian still counts as the item's), and a selection
+// of the checkbox alone, or from its middle, which took the box away.
 
 type Pos = [line: number, ch: number];
 
@@ -43,6 +48,10 @@ describe("from a quote inside an item into the rest of the item", () => {
         ["another quote", ["10. item", "    > Quote 1.", "", "    > Quote 2."], [1, 6], [3, 14], ["10. item", "    > [^1]", "", "[^1]: Quote 1.", "", "    > Quote 2."]],
         ["a list", ["- item", "  > Quote 1.", "", "  - a", "  - b"], [1, 4], [4, 5], ["- item", "  > [^1]", "", "[^1]: Quote 1.", "", "    - a", "    - b"]],
         ["a quote on the bullet's line", ["10. > Quote 1.", "", "    After."], [0, 6], [2, 10], ["10. > [^1]", "", "[^1]: Quote 1.", "", "    After."]],
+        ["from a lazy line of the quote, a code block", ["10. item", "    > Quote 1.", "lazy line", "", "    " + F, "    code", "    " + F], [2, 0], [6, 7], ["10. item", "    > Quote 1.", "[^1]", "", "[^1]: lazy line", "", "    " + F, "    code", "    " + F]],
+        ["from a lazy line of the quote, a paragraph", ["10. item", "    > Quote 1.", "lazy line", "", "    After."], [2, 0], [4, 10], ["10. item", "    > Quote 1.", "[^1]", "", "[^1]: lazy line", "", "    After."]],
+        ["from a lazy line of the item, a code block", ["10. item", "lazy line", "", "    " + F, "    code", "    " + F], [1, 0], [5, 7], ["10. item", "[^1]", "", "[^1]: lazy line", "", "    " + F, "    code", "    " + F]],
+        ["from a lazy line in nested items, back to the outer one", ["- outer", "  1. inner", "lazy line", "", "  " + F, "  code", "  " + F], [2, 0], [6, 5], ["- outer", "  1. inner", "[^1]", "", "[^1]: lazy line", "", "    " + F, "    code", "    " + F]],
         ["in a quote", ["> 10. item", ">     > Quote 1.", ">", ">     After."], [1, 8], [3, 12], ["> 10. item", ">     > [^1]", "", "[^1]: Quote 1.", "", "    After."]],
     ])("%s loses the item's indent", async (_, lines, from, to, after) => {
         expect(await convert(lines, from, to)).toEqual(after);
@@ -71,6 +80,18 @@ describe("a task selected from its checkbox through some of its words", () => {
         ["in a quote", ["> - [x] first second"], [0, 4], [0, 13], "> - [x] [^1] second"],
     ])("%s keeps its box", async (_, lines, from, to, after) => {
         expect(await convert(lines, from, to)).toEqual([after, "", "[^1]: first"]);
+    });
+});
+
+describe("a task's checkbox without its text", () => {
+    it.each<[string, string, number, number]>([
+        ["the box", "- [ ] first second", 2, 5],
+        ["a ticked box in a quote", "> 1. [x] first second", 5, 8],
+        ["the end of the box", "- [x] first second", 4, 5],
+        ["from inside the box into the text", "- [x] first second", 3, 11],
+    ])("%s: refused", async (_, line, from, to) => {
+        expect(await convert([line], [0, from], [0, to])).toEqual([line]);
+        expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 });
 

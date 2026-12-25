@@ -479,7 +479,10 @@ export function selectionPressHandled(
     // text, so the gate passes it, and the footnote's text was a quote of
     // its own (Fable review 2026-11-11, pin
     // bug-selection-in-quote-carries-quote-markers).
-    if (selected === null && startsInLaterQuoteMarker(ctx.reading(), ctx.lines, trimmed.from)) {
+    // A task's box taken alone, or from its middle, would be gone, and the
+    // task a plain bullet (third review of 2026-12-24, pin
+    // bug-selection-leaves-part-of-item-or-quote-behind).
+    if (selected === null && (startsInLaterQuoteMarker(ctx.reading(), ctx.lines, trimmed.from) || startsInTaskBox(ctx.reading(), ctx.lines, trimmed.from))) {
         showNotice(SelectionFormattingNotice, 8000);
         return true;
     }
@@ -1196,6 +1199,12 @@ function cutsLaterQuote(reading: NoteReading, lines: readonly string[], from: Ed
     );
 }
 
+/** Whether `from` sits in a task's checkbox, from its "[" up to its "]". */
+function startsInTaskBox(reading: NoteReading, lines: readonly string[], from: EditorPosition): boolean {
+    const syntax = (lines[from.line] ?? "").slice(0, reading.containerEnd(from.line)).trimEnd();
+    return from.ch >= syntax.length - 3 && from.ch < syntax.length && /(?:^|[ \t>])(?:[-*+]|\d{1,9}[.)])[ \t]+\[.\]$/.test(syntax);
+}
+
 /**
  * The text between `from` and `to`, as rangeText gives it but without what
  * the quotes and list items the selection starts inside put in front of
@@ -1226,7 +1235,7 @@ function textInsideContainers(lines: readonly string[], reading: NoteReading, fr
     // spaces stand before it; in the middle of a line, where its item's text begins
     const before = first.slice(quoteMarkersEnd(reading, from.line, first, quotes), from.ch);
     const startsLine = /^[ \t]*$/.test(before);
-    let startColumn = startsLine ? columnsOf(before) : indent;
+    let startColumn = startsLine ? Math.max(columnsOf(before), itemTextColumn(reading, lines, from.line, inside)) : indent;
     let shift = startsLine ? Math.min(startColumn, ownIndent(reading, lines, from.line, quotes)) : startColumn;
     // How many of them every line so far has stayed inside. A line that
     // leaves one ends it for the lines below as well: a quote further down
@@ -1245,7 +1254,7 @@ function textInsideContainers(lines: readonly string[], reading: NoteReading, fr
         // that item's indent behind. With it kept, a code block four columns
         // in showed its fences as text in the footnote (review of
         // 2026-12-24, pin bug-selection-leaves-part-of-item-or-quote-behind).
-        if (goingOn < wasIn) startColumn = inside[goingOn - 1] === "listItem" ? itemIndentInQuotes(first, quotesOn) : 0;
+        if (goingOn < wasIn) startColumn = itemTextColumn(reading, lines, from.line, inside.slice(0, goingOn));
         // a block right inside them that starts here sets its own shift
         const block = (reading.lineBlocks[line] ?? "").split(" ")[goingOn] ?? "";
         if (goingOn < wasIn || block.startsWith("^") || (block === "blockquote" && !sameBlocks(reading, line - 1, line, goingOn + 1))) {
@@ -1310,9 +1319,20 @@ function itemIndent(before: string): number {
     return columnsOf(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/.exec(afterQuotes)?.[0] ?? "");
 }
 
-/** The same for an item inside the outermost `quotes` quotes, read off `text`, a line where another quote follows the item's marker or indent. */
-function itemIndentInQuotes(text: string, quotes: number): number {
-    return itemIndent(text.split(">").slice(0, quotes + 1).join(">"));
+/**
+ * How many columns in from its quotes the text of a list item begins, or 0
+ * when the innermost of `inside` is no list item. `inside` is the outermost
+ * blocks that `line` sits in. It is read off the line the item starts on:
+ * `line` itself may stand at the left margin, as a paragraph's later lines
+ * can (a "lazy" line).
+ */
+function itemTextColumn(reading: NoteReading, lines: readonly string[], line: number, inside: readonly string[]): number {
+    const depth = inside.length - 1;
+    if (inside[depth] !== "listItem") return 0;
+    let start = line;
+    while (start > 0 && (reading.lineBlocks[start] ?? "").split(" ")[depth] !== "^listItem") start--;
+    const quotes = inside.filter((block) => block === "blockquote").length;
+    return itemIndent((lines[start] ?? "").split(">").slice(0, quotes + 1).join(">"));
 }
 
 /** The column in `text` where an indent of `columns` columns that begins at `start` ends, or where the spaces and tabs run out. A tab that reaches past it goes whole, as each line indented with tabs has it. */
