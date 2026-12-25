@@ -40,6 +40,7 @@ import { escapedAt } from "../parsing/footnote-grammar";
 import { labelShapedLines, lazyDefinitionLabelLines } from "../parsing/label-shapes";
 import { drawnLinkShapes, spacesGoWithFootnoteBefore } from "../parsing/landing";
 import { Definition, NoteReading, readNote } from "../parsing/note-reading";
+import { quoteDepth, quoteMarkersEnd } from "../parsing/quote-markers";
 
 /** A place in a note: a line and a column, both counted from 0. */
 export interface NotePosition {
@@ -633,7 +634,11 @@ const ProtectedKinds = new Set(["code", "math", "html", "htmlComment", "percentC
  * text of GLOSSARY.md: code, math, comments, frontmatter, and HTML. Blank
  * lines inside a span do not count, and nor do the spaces at either end of
  * a line, which a definition's continuation indent adds when a merge folds
- * a copy into indented lines:
+ * a copy into indented lines. The markers of the quotes a line sits in do
+ * not count either: they are not the code's own text, so code that moves
+ * out of its quote without them reads the same, and code that keeps one as
+ * text does not (Jason's ruling, 2026-12-24, pin
+ * bug-selection-past-quote-paragraph-keeps-quote-markers). And
  * the reading counts the blank line under a definition that ends in a "%%"
  * line as part of that comment only when lines follow it, which changes
  * nothing a reader sees (pin bug-protected-text-alike-blank-lines). A "%%"
@@ -650,7 +655,7 @@ function protectedTexts(side: Side): string[] {
         const parts: string[] = [];
         for (let line = span.startLine; line <= span.endLine && line < side.lines.length; line++) {
             const text = side.lines[line].replace(/\r$/, "");
-            const from = line === span.startLine ? startCh : 0;
+            const from = line === span.startLine ? startCh : quoteMarkersEnd(side.reading, line, text, quoteDepth(side.reading, line));
             const to = line === span.endLine ? span.to - lineStart(side, line) : text.length;
             parts.push(text.slice(from, to));
         }

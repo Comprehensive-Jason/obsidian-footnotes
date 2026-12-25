@@ -18,6 +18,7 @@ import { simulateChanges } from "../editor/insertion-liveness";
 import { readCell } from "../parsing/cell-reading";
 import { cellFootnotes, cellImageStarts, footnotesOn, imageStartsOn } from "../parsing/landing";
 import { NoteReading, readNote } from "../parsing/note-reading";
+import { quoteDepth, quoteMarkersEnd } from "../parsing/quote-markers";
 import { GateReason, GateVerdict, judgeEdit } from "../editor/result-gate";
 import {
     autonumFootnoteId,
@@ -487,20 +488,16 @@ export function selectionPressHandled(
     if (blockId !== -1 && keepsMarker && trimmed.to.ch > blockId && comparePositions(trimmed.from, { line: trimmed.to.line, ch: blockId }) < 0) {
         trimmed.to = { line: trimmed.to.line, ch: blockId };
     }
-    // Over several lines of one paragraph, a selection that starts in the
-    // text takes the words without the "> " that each later line of a
-    // quote or callout starts with: those are the quote's markers, not the
-    // user's text, and kept they drew a quote box around half a sentence
-    // in the footnote (Fable review 2026-11-11, pin
-    // bug-selection-in-quote-carries-quote-markers). A selection that
-    // takes the first line's "> " too takes the quote whole, markers and
-    // all (bug-block-first-line-on-label).
-    const text =
-        trimmed.from.line !== trimmed.to.line &&
-        ctx.reading().blockSyntaxEnd(trimmed.from.line) <= trimmed.from.ch &&
-        carriesOnParagraph(ctx.reading(), trimmed.from.line, trimmed.to.line)
-            ? paragraphText(ctx.lines, ctx.reading(), trimmed.from, trimmed.to)
-            : rangeText(ctx.lines, trimmed.from, trimmed.to);
+    // Over several lines, a selection that starts in the text takes the
+    // words without the "> " that each later line of its quote or callout
+    // starts with: those are the quote's markers, not the user's text, and
+    // kept they drew a quote box around half of the footnote (Fable review
+    // 2026-11-11, pin bug-selection-in-quote-carries-quote-markers; past
+    // the first paragraph too, Jason's ruling 2026-12-24, pin
+    // bug-selection-past-quote-paragraph-keeps-quote-markers). A selection
+    // that takes the first line's "> " too takes the quote whole, markers
+    // and all (bug-block-first-line-on-label).
+    const text = textInsideQuotes(ctx.lines, ctx.reading(), trimmed.from, trimmed.to);
     const notices = selectionNotices(selected);
     // The new reference sits snug against the text in front of the
     // selection, so the run of whitespace before it is replaced along with
@@ -1042,20 +1039,42 @@ function startsInLaterQuoteMarker(reading: NoteReading, lines: readonly string[]
 }
 
 /**
- * The text between `from` and `to` in one paragraph, as rangeText gives it
- * but without the quote markers ("> ", "> > ") in front of each later
- * line. A list item's indent stays: in the footnote it is only more
- * indentation, which draws nothing.
+ * The text between `from` and `to`, as rangeText gives it but without the
+ * markers ("> ", "> > ") of the quotes the selection starts inside, on each
+ * later line those quotes go on over. It starts inside a quote when it
+ * leaves that quote's marker out on its first line. A quote whose marker it
+ * takes, or that starts further down, is part of the text and keeps its
+ * markers, and so does a ">" that code holds. A list item's indent stays:
+ * in the footnote it is only more indentation, which draws nothing.
  */
-function paragraphText(lines: readonly string[], reading: NoteReading, from: EditorPosition, to: EditorPosition): string {
-    const parts = [(lines[from.line] ?? "").slice(from.ch)];
+function textInsideQuotes(lines: readonly string[], reading: NoteReading, from: EditorPosition, to: EditorPosition): string {
+    if (from.line === to.line) return rangeText(lines, from, to);
+    const first = lines[from.line] ?? "";
+    let quotes = quoteDepth(reading, from.line);
+    while (quotes > 0 && quoteMarkersEnd(reading, from.line, first, quotes) > from.ch) quotes--;
+    // The blocks around the selection's start, outermost first, that every
+    // line so far has stayed inside. A line that leaves one ends it for the
+    // lines below as well: a quote further down is another quote.
+    let around = blocksOf(reading, from.line);
+    const parts = [first.slice(from.ch)];
     for (let line = from.line + 1; line <= to.line; line++) {
         const whole = lines[line] ?? "";
         const end = line === to.line ? to.ch : whole.length;
-        const syntax = reading.blockSyntaxEnd(line);
-        parts.push(whole.slice(0, syntax).includes(">") ? whole.slice(Math.min(syntax, end), end) : whole.slice(0, end));
+        const here = blocksOf(reading, line);
+        const left = around.findIndex((block, i) => here[i] !== block);
+        if (left !== -1) around = around.slice(0, left);
+        const goingOn = Math.min(quotes, around.filter((block) => block === "blockquote").length);
+        parts.push(whole.slice(Math.min(quoteMarkersEnd(reading, line, whole, goingOn), end), end));
     }
     return parts.join("\n");
+}
+
+/** The quotes and lists that `line` sits in, outermost first. The reading's "^", which marks a block that starts on the line, is taken off, and so is the block the line's own text is in. */
+function blocksOf(reading: NoteReading, line: number): string[] {
+    return (reading.lineBlocks[line] ?? "")
+        .split(" ")
+        .map((block) => block.replace("^", ""))
+        .filter((block) => ["blockquote", "list", "listItem"].includes(block));
 }
 
 /** The text between `from` and `to`, lines joined with "\n". This is a stand-in for the editor's own getRange that also works against the fake editor the tests use. */

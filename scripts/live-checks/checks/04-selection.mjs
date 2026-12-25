@@ -141,6 +141,21 @@ export const checks = [
         },
     },
     {
+        name: "a quote's words and the code under them move without the quote's marks, and one undo brings them back",
+        settings: { enablePopupEditor: false },
+        async run(t) {
+            const quoted = "A line.\n\n> Words here:\n> ```\n> > code\n> ```\n>\n> Last words.\n";
+            await t.note(quoted);
+            await t.select("Words here:\n> ```\n> > code\n> ```\n>\n> Last words.");
+            await t.press("numbered");
+            await t.expectHas("A line.\n\n> [^1]\n", "[^1]: Words here:\n    ```\n    > code\n    ```\n    \n    Last words.");
+            const { notes } = await t.reading();
+            assert.equal(notes.length, 1);
+            assert.match(notes[0].html, /<p[^>]*>Words here:.*<pre[^>]*>.*<code[^>]*>&gt; code.*<p[^>]*>Last words\./s);
+            assert.doesNotMatch(notes[0].html, /<blockquote/);
+        },
+    },
+    {
         name: "a paragraph and the fence under it render as both",
         settings: { enablePopupEditor: false },
         async run(t) {

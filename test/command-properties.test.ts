@@ -797,20 +797,31 @@ describe("creation-command invariants over random documents", () => {
         return { from: { line: span.from.line, ch: span.from.ch + marker[0].length }, to: span.to };
     }
 
-    /** The LF-joined text of `[from, to)`. */
-    function spanText(
-        lines: string[],
-        from: EditorPosition,
-        to: EditorPosition,
-    ): string {
-        if (from.line === to.line) {
-            return lines[from.line].slice(from.ch, to.ch);
-        }
-        return [
-            lines[from.line].slice(from.ch),
-            ...lines.slice(from.line + 1, to.line),
-            lines[to.line].slice(0, to.ch),
-        ].join("\n");
+    /**
+     * The text of `[from, to)`, one entry per line, as a conversion moves
+     * it: a selection that starts past its line's quote markers takes the
+     * later lines without the markers of those quotes, for as long as the
+     * quotes go on (Jason's ruling, 2026-12-24, pin
+     * bug-selection-past-quote-paragraph-keeps-quote-markers).
+     */
+    function spanLines(lines: string[], from: EditorPosition, to: EditorPosition): string[] {
+        if (from.line === to.line) return [lines[from.line].slice(from.ch, to.ch)];
+        const blocks = readNote(lines).lineBlocks;
+        const depth = (line: number) => (blocks[line].match(/blockquote/g) ?? []).length;
+        const before = lines[from.line].slice(0, from.ch);
+        // the markers in front of the selection: only list markers and spaces can stand between them
+        const markers = /^(?:\s|>|[-*+]\s|\d+[.)]\s)*/.exec(before)?.[0] ?? "";
+        let quotes = Math.min(depth(from.line), markers.split(">").length - 1);
+        return lines.slice(from.line, to.line + 1).map((whole, i) => {
+            if (i === 0) return whole.slice(from.ch);
+            const line = from.line + i;
+            const upTo = line === to.line ? whole.slice(0, to.ch) : whole;
+            quotes = Math.min(quotes, depth(line));
+            let text = upTo;
+            // a lazy line leaves some of the markers out, so it may run out of them
+            for (let quote = 0; quote < quotes; quote++) text = text.replace(/^[ \t]*> ?/, "");
+            return text;
+        });
     }
 
     // The heading the press writes says nothing about whether the selection
@@ -900,7 +911,7 @@ describe("creation-command invariants over random documents", () => {
                                     ? opensFence
                                         ? `    ${firstLine}`
                                         : firstLine
-                                    : `    ${lines[i]}`;
+                                    : `    ${spanLines(lines, trimmed.from, trimmed.to)[i - trimmed.from.line]}`;
                             expect(
                                 doc.lines.join("\n"),
                                 `contained protected line lost: ${JSON.stringify(lines[i])}`,
@@ -939,7 +950,7 @@ describe("creation-command invariants over random documents", () => {
                         attachStart(lines[trimmed.from.line], trimmed.from.ch),
                     );
                     const suffix = lines[trimmed.to.line].slice(trimmed.to.ch);
-                    const selText = spanText(lines, trimmed.from, trimmed.to);
+                    const selText = spanLines(lines, trimmed.from, trimmed.to).join("\n");
                     const removedLines = trimmed.to.line - trimmed.from.line;
                     const shiftWindow =
                         doc.lines.length - lines.length + removedLines;
