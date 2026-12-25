@@ -127,16 +127,29 @@ export class Driver {
     /** Writes a note and opens it, in Live Preview unless told otherwise. */
     async note(text, { mode = "live", name = `Note ${++this.noteNumber}`, newPane = false } = {}) {
         const path = `${name}.md`;
-        await this.page.eval(async (path, text, mode, newPane) => {
-            const old = app.vault.getAbstractFileByPath(path);
-            if (old) await app.vault.delete(old);
-            const file = await app.vault.create(path, text);
+        // On the Android emulator, about one new note in 75 lands on disk
+        // empty, with the plugin on or off (300 notes measured, 2026-12-24).
+        // Such a note is thrown away and written again, and said so. A note
+        // that holds anything at all is never replaced: that is a result.
+        for (let attempt = 1; ; attempt++) {
+            const empty = await this.page.eval(async (path, text) => {
+                const old = app.vault.getAbstractFileByPath(path);
+                if (old) await app.vault.delete(old);
+                await app.vault.create(path, text);
+                return text !== "" && (await app.vault.adapter.read(path)) === "";
+            }, path, text);
+            if (!empty) break;
+            if (attempt === 3) throw new Error(`${path} was written three times and came out empty each time`);
+            console.log(`  (${path} was written empty by Obsidian; writing it again)`);
+        }
+        await this.page.eval(async (path, mode, newPane) => {
+            const file = app.vault.getAbstractFileByPath(path);
             if (newPane) window.__live.leaf = app.workspace.getLeaf("split", "vertical");
             const { leaf } = window.__live;
             await leaf.openFile(file, { state: { mode: "source", source: mode === "source" } });
             app.workspace.setActiveLeaf(leaf, { focus: true });
             leaf.view.editor.focus();
-        }, path, text, mode, newPane);
+        }, path, mode, newPane);
         await this.page.until("the note to open", (path, text) =>
             window.__live.view().file?.path === path && window.__live.view().editor.getValue() === text && window.__live.view().data === text,
         [path, text]);
