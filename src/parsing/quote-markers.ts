@@ -24,3 +24,23 @@ export function quoteMarkersEnd(reading: NoteReading, line: number, text: string
     }
     return end;
 }
+
+/**
+ * Whether lines `first` to `last` all sit in the very same quotes, lists,
+ * and items: the outermost `count` blocks of line `first`. Two quotes with a
+ * blank line between them look alike, and so do two items of a list, so the
+ * lines are followed one by one: a line that leaves one of those blocks, or
+ * starts another in its place, ends it. (Two that looked alike were taken
+ * for one: review of 2026-12-24, pin
+ * bug-selection-crosses-into-another-quote-or-item.)
+ */
+export function sameBlocks(reading: NoteReading, first: number, last: number, count: number): boolean {
+    const blocksOn = (line: number) => (reading.lineBlocks[line] ?? "").split(" ");
+    const held = blocksOn(first).slice(0, count).map((block) => block.replace("^", ""));
+    if (held.length < count) return false;
+    for (let line = first + 1; line <= last; line++) {
+        const here = blocksOn(line);
+        if (held.some((block, depth) => here[depth] !== block)) return false;
+    }
+    return true;
+}

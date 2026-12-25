@@ -40,7 +40,7 @@ import { escapedAt } from "../parsing/footnote-grammar";
 import { labelShapedLines, lazyDefinitionLabelLines } from "../parsing/label-shapes";
 import { drawnLinkShapes, spacesGoWithFootnoteBefore } from "../parsing/landing";
 import { Definition, NoteReading, readNote } from "../parsing/note-reading";
-import { quoteDepth, quoteMarkersEnd } from "../parsing/quote-markers";
+import { quoteDepth, quoteMarkersEnd, sameBlocks } from "../parsing/quote-markers";
 
 /** A place in a note: a line and a column, both counted from 0. */
 export interface NotePosition {
@@ -1515,11 +1515,27 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
     // down to a paragraph's first line was refused, though that line looks
     // whole in the editor (Jason, the "Fenced code and $ math" sheet, 2026-11-06; pin
     // bug-selection-from-block-into-paragraph-first-line-refused).
-    const cutsCleanly = (was: readonly number[]) => {
+    const cutsCleanly = (was: readonly number[], line: number) => {
         const blocks = (line: number) => oldSide.reading.lineBlocks[line] ?? "";
         const own = (line: number) => blocks(line).split(" ").pop() ?? "";
         const last = was[was.length - 1];
         if (was.length === 0 || !own(was[0]).startsWith("^")) return false;
+        // What stays below may not have lost the quote or the item that held
+        // it: with "  - sub 1" and "- item 2" taken out, item 2's own
+        // sub-item would go under item 1 (review of 2026-12-24, pin
+        // bug-selection-crosses-into-another-quote-or-item).
+        let next = last + 1;
+        while (next < oldSide.lines.length && blankLine(oldSide, next)) next++;
+        const holders = containersOf(blocks(next)).split(" ").filter((kind) => kind !== "");
+        // the quotes and items whose marks still stand in front of the reference
+        const kept = containersOf(newSide.reading.lineBlocks[line] ?? "").split(" ").filter((kind) => kind !== "").length;
+        for (let count = 1; count <= holders.length && !holders[count - 1].startsWith("^"); count++) {
+            // the line where that quote, list, or item starts, or one above
+            // the lines taken out
+            let start = next;
+            while (start >= was[0] && start > 0 && sameBlocks(oldSide.reading, start - 1, start, count)) start--;
+            if (start <= last && (start > was[0] || (start === was[0] && count > kept))) return false;
+        }
         // a blank line inside a quote or a list item has only those as its blocks
         const blankBelow = blocks(last + 1) === containersOf(blocks(last + 1));
         if (last + 1 >= oldSide.lines.length || blankBelow || own(last + 1).startsWith("^")) return true;
@@ -1539,17 +1555,21 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         const holders = containersOf(newSide.reading.lineBlocks[line] ?? "").split(" ").map(unmarked);
         if (holders[0] === "" || !createdLines.has(line)) return false;
         if (!onlyFootnotes((newSide.lines[line] ?? "").slice(newSide.reading.containerEnd(line)))) return false;
-        // whether line `i` before sat in the same quotes and items
-        const held = (i: number) => holders.every((holder, depth) => unmarked(kinds(oldSide, i)[depth]) === holder);
-        if (was.length === 0 || !was.every(held)) return false;
-        // the block right inside them, which has to start on the first line
-        // and be over after the last; a quote carries no mark for its start
+        // every line the block stood on sat in those same quotes and items
         const depth = holders.length;
-        const block = kinds(oldSide, was[0])[depth] ?? "";
-        const inBlock = (i: number) => held(i) && unmarked(kinds(oldSide, i)[depth]) === unmarked(block);
-        const below = was[was.length - 1] + 1;
-        const over = !inBlock(below) || kinds(oldSide, below)[depth].startsWith("^");
-        return over && (block === "blockquote" ? !inBlock(was[0] - 1) : block.startsWith("^") && block !== "^paragraph");
+        const first = was[0];
+        const last = was[was.length - 1];
+        if (was.length === 0 || holders.some((holder, i) => unmarked(kinds(oldSide, first)[i]) !== holder)) return false;
+        if (!sameBlocks(oldSide.reading, first, last, depth)) return false;
+        // The block right inside them has to start on the first line; a
+        // quote carries no mark for its start. A callout's title is no block
+        // of its own: without it the callout is a plain quote.
+        const block = kinds(oldSide, first)[depth] ?? "";
+        const starts = block === "blockquote" ? first === 0 || !sameBlocks(oldSide.reading, first - 1, first, depth + 1) : block.startsWith("^") && block !== "^paragraph" && block !== "^calloutTitle";
+        // And the one on the last line has to end there. Part of a paragraph
+        // may stay behind (cutsCleanly).
+        const goesOn = sameBlocks(oldSide.reading, last, last + 1, depth + 1) && unmarked(kinds(oldSide, last)[depth]) !== "paragraph";
+        return starts && !goesOn;
     };
     // two lines lined up with each other: they read alike, and a line whose
     // text changed (its footnotes) did not become a lazy label
@@ -1568,7 +1588,36 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         const verdict = lineUp(oldBodyOf(oldSide.windows[k]), newBodyOf(newSide.windows[k]));
         if (verdict !== null) return verdict;
     }
-    return joinedListsVerdict();
+    return joinedListsVerdict() ?? joinedAcrossSelectionVerdict();
+
+    // Two quotes, or two items, that become one because a selection took
+    // the end of the first and the start of the second. Each line left
+    // still reads as a line of a quote, so the line-up sees nothing. So the
+    // line the reference is on, and the one above it, may not share more
+    // quotes, lists, and items with the text under it than they did before
+    // (found by random notes, 2026-12-24, pin
+    // bug-selection-crosses-into-another-quote-or-item).
+    function joinedAcrossSelectionVerdict(): GateVerdict | null {
+        const textUnder = (side: Side, line: number) => {
+            let next = line + 1;
+            while (next < side.lines.length && blankLine(side, next)) next++;
+            return next;
+        };
+        for (const footnote of created) {
+            if (footnote.kind !== "footnote" || footnote.replaced === undefined || footnote.references.length === 0) continue;
+            const { from, to } = footnote.replaced;
+            const line = footnote.references[0].line;
+            const under = textUnder(newSide, line);
+            const underBefore = textUnder(oldSide, to.line);
+            const holders = containersOf(newSide.reading.lineBlocks[under] ?? "").split(" ").filter((kind) => kind !== "").length;
+            for (let up = 0; up <= 1 && line - up >= 0 && from.line - up >= 0; up++) {
+                for (let count = 1; count <= holders; count++) {
+                    if (sameBlocks(newSide.reading, line - up, under, count) && !sameBlocks(oldSide.reading, from.line - up, underBefore, count)) return formatting(line);
+                }
+            }
+        }
+        return null;
+    }
 
     // Two lists that become one. A line's blocks do not say which list it
     // is in, so a line that carries on a list reads the same in either:
@@ -1658,16 +1707,27 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
             const notUsers = (side: Side) => (line: number) => !lineInRanges(side.usersText, line);
             if (becameLazy(was.filter(notUsers(oldSide)), is.filter(notUsers(newSide)))) return formatting(is.find((line) => lazyLines(newSide).has(line)) ?? is[0]);
             const pairs = usersText || was.length !== is.length ? Math.min(1, was.length, is.length) : was.length;
-            for (let k = 0; k < pairs; k++) {
+            // how many of the pairs are left to compare
+            let left = pairs;
+            for (let k = 0; left > 0 && k < Math.min(was.length, is.length); k++) {
                 if (!usersText && reworded(was[k], is[k])) return refuse("other", 5, `line ${String(is[k])}: ${(newSide.lines[is[k]] ?? "").slice(0, 60)}`);
-                if (blankLine(oldSide, was[k]) || blankLine(newSide, is[k]) || lenient[is[k]]) continue;
+                if (blankLine(oldSide, was[k]) || blankLine(newSide, is[k]) || lenient[is[k]]) {
+                    left--;
+                    continue;
+                }
                 // a line the action took out whole and one it wrote in whole
                 // are two different lines, with nothing to compare: the last
                 // items of a list moved into a footnote, and the section
                 // heading written where the note then ends (pin
                 // bug-selection-with-its-text-repeated-below-refused)
-                if (takenWhole.has(was[k]) && writtenWhole.has(is[k])) continue;
-                if ((onlyFootnotes(newSide.lines[is[k]] ?? "") || referenceForHeldBlock(was, is[k])) && cutsCleanly(was)) continue;
+                // The pair under them is looked at in their place (pin
+                // bug-selection-crosses-into-another-quote-or-item).
+                if (takenWhole.has(was[k]) && writtenWhole.has(is[k])) {
+                    if (!usersText) left--;
+                    continue;
+                }
+                left--;
+                if ((onlyFootnotes(newSide.lines[is[k]] ?? "") || referenceForHeldBlock(was, is[k])) && cutsCleanly(was, is[k])) continue;
                 const wasBlocks = oldSide.reading.lineBlocks[was[k]] ?? "";
                 const isBlocks = newSide.reading.lineBlocks[is[k]] ?? "";
                 // A line the action wrote its reference on is not the user's
@@ -1713,7 +1773,10 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
                 const joined = newSide.reading.lineBlocks[selection.line] ?? "";
                 const unmarked = (blocks: string) => containersOf(blocks).replace(/\^/g, "");
                 const startsBlock = lastBlocks.split(" ").some((kind) => kind.startsWith("^") && kind !== "^paragraph");
-                if (ownKind(lastBlocks) !== ownKind(joined) || unmarked(lastBlocks) !== unmarked(joined) || startsBlock) return formatting(selection.line);
+                // words of the next quote may not join this one's either, as
+                // those of the next item may not
+                const sameHolders = sameBlocks(oldSide.reading, selection.replaced.from.line, selection.replaced.to.line, containersOf(lastBlocks).split(" ").filter((kind) => kind !== "").length);
+                if (ownKind(lastBlocks) !== ownKind(joined) || unmarked(lastBlocks) !== unmarked(joined) || startsBlock || !sameHolders) return formatting(selection.line);
             }
             // A selection of whole lines may not stop above a setext
             // heading's underline (a "===" or "---" line), the only way a

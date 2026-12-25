@@ -18,7 +18,7 @@ import { simulateChanges } from "../editor/insertion-liveness";
 import { readCell } from "../parsing/cell-reading";
 import { cellFootnotes, cellImageStarts, footnotesOn, imageStartsOn } from "../parsing/landing";
 import { NoteReading, readNote } from "../parsing/note-reading";
-import { quoteDepth, quoteMarkersEnd } from "../parsing/quote-markers";
+import { quoteDepth, quoteMarkersEnd, sameBlocks } from "../parsing/quote-markers";
 import { GateReason, GateVerdict, judgeEdit } from "../editor/result-gate";
 import {
     autonumFootnoteId,
@@ -432,6 +432,14 @@ export function selectionPressHandled(
     // the same selection started after the quote's ">" marks (Jason's
     // ruling, 2026-12-24, pin spec-whole-blocks-of-quote-from-left-margin).
     trimmed.from = startAfterQuoteMarkers(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) ?? trimmed.from;
+    // A task's checkbox stays with its bullet, as it does when the task is
+    // one line: without the bullet, "[ ]" is plain text in the footnote, and
+    // a table after it stopped being one (pin
+    // bug-whole-table-selected-loses-or-keeps-marker).
+    const box = /(?:^|[ \t>])(?:[-*+]|\d{1,9}[.)])[ \t]+$/.test(ctx.lines[trimmed.from.line].slice(0, trimmed.from.ch)) ? /^\[.\][ \t]+/.exec(ctx.lines[trimmed.from.line].slice(trimmed.from.ch)) : null;
+    if (box !== null && trimmed.from.line !== trimmed.to.line && trimmed.from.ch + box[0].length <= ctx.reading().containerEnd(trimmed.from.line)) {
+        trimmed.from = { line: trimmed.from.line, ch: trimmed.from.ch + box[0].length };
+    }
     const table = tableVerdict(ctx, trimmed.from, trimmed.to) === "whole";
     const selected = selectedNotice(ctx, trimmed.from, trimmed.to);
     // Part of a list, items taken but not all of the list, is refused
@@ -456,8 +464,9 @@ export function selectionPressHandled(
             return true;
         }
     }
-    // Some of a quote's lines, each whole, are refused too (ruling Q33).
-    if (selected === null && someWholeQuoteLines(ctx.reading(), ctx.lines, trimmed.from, trimmed.to)) {
+    // Some of a quote's lines, each whole, are refused too (ruling Q33), and
+    // so is a callout's title without the callout around it.
+    if (selected === null && (someWholeQuoteLines(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) || cutsCalloutTitle(ctx.reading(), ctx.lines, trimmed.from, trimmed.to))) {
         showNotice(PartOfQuoteNotice, 8000);
         return true;
     }
@@ -526,7 +535,7 @@ export function selectionPressHandled(
     // (Claude sweep 2026-09-13).
     const replaceFrom =
         table
-            ? { line: trimmed.from.line, ch: trimmed.from.ch < ctx.reading().containerEnd(trimmed.from.line) ? 0 : ctx.reading().containerEnd(trimmed.from.line) }
+            ? { line: trimmed.from.line, ch: tableStart(ctx.reading(), ctx.lines, trimmed.from) }
             : {
                   line: trimmed.from.line,
                   ch: absorbLeadingSpace(firstLine, trimmed.from.ch, ctx.reading().blockSyntaxEnd(trimmed.from.line), command !== "inline", {
@@ -763,16 +772,16 @@ function partOfList(reading: NoteReading, lines: readonly string[], from: Editor
     return listsOn(to.line).some((_, depth) => tookMarker[depth] && depth < below.length && !below[depth].startsWith("^"));
 }
 
-/** Whether `line` holds nothing but the markers of the quotes it sits in. */
-function blankInQuotes(reading: NoteReading, lines: readonly string[], line: number): boolean {
+/** Whether `line` holds nothing but the markers of the outermost `quotes` quotes. The empty line of a quote inside those is that quote's, not a blank line. */
+function blankInQuotes(reading: NoteReading, lines: readonly string[], line: number, quotes: number): boolean {
     const text = lines[line] ?? "";
-    return text.slice(quoteMarkersEnd(reading, line, text, quoteDepth(reading, line))).trim() === "";
+    return text.slice(quoteMarkersEnd(reading, line, text, quotes)).trim() === "";
 }
 
 /** The first line after `line` that is not blank, or the number of lines when there is none. */
 function nextTextLine(reading: NoteReading, lines: readonly string[], line: number): number {
     let next = line + 1;
-    while (next < lines.length && blankInQuotes(reading, lines, next)) next++;
+    while (next < lines.length && blankInQuotes(reading, lines, next, quoteDepth(reading, line))) next++;
     return next;
 }
 
@@ -786,11 +795,9 @@ function wholeHeldList(reading: NoteReading, lines: readonly string[], from: Edi
     const { inside } = startOf(reading, lines, from);
     const blockOn = (line: number) => (reading.lineBlocks[line] ?? "").split(" ")[inside.length] ?? "";
     if (inside.length === 0 || !/^\^list(?:\.|$)/.test(blockOn(from.line))) return false;
-    for (let line = from.line + 1; line <= to.line; line++) {
-        const here = containersOn(reading, line);
-        if (inside.some((block, i) => here[i] !== block)) return false;
-    }
-    return !/^list(?:\.|$)/.test(blockOn(nextTextLine(reading, lines, to.line)));
+    if (!sameBlocks(reading, from.line, to.line, inside.length)) return false;
+    const next = nextTextLine(reading, lines, to.line);
+    return !(sameBlocks(reading, to.line, next, inside.length) && /^list(?:\.|$)/.test(blockOn(next)));
 }
 
 /**
@@ -826,19 +833,23 @@ function movedItems(reading: NoteReading, lines: readonly string[], from: Editor
     // with "^" where it starts (as in partOfList)
     const listsOn = (line: number) => blocksOn(line).filter((block) => /^\^?list(?:\.|$)/.test(block));
     const itemsOn = (line: number) => blocksOn(line).filter((block) => /^\^?listItem$/.test(block));
-    const blank = (line: number) => blankInQuotes(reading, lines, line);
+    const quotes = startOf(reading, lines, from).inside.filter((block) => block === "blockquote").length;
+    const blank = (line: number) => blankInQuotes(reading, lines, line, quotes);
     // the depth of the list whose item starts where the selection does
     const depth = itemsOn(from.line).indexOf("^listItem");
     // in front of it, only indentation and the markers of the quotes the list is in
     if (depth === -1 || !/^[\s>]*$/.test((lines[from.line] ?? "").slice(0, from.ch))) return null;
-    if (startOf(reading, lines, from).inside.filter((block) => block === "blockquote").length !== quoteDepth(reading, from.line)) return null;
+    if (quotes !== quoteDepth(reading, from.line)) return null;
     for (let line = from.line + 1; line <= to.line; line++) {
         const lists = listsOn(line);
         if (lists.length <= depth || lists[depth].startsWith("^")) return null;
     }
     // the first line after the run that is not a blank line between items
     const next = nextTextLine(reading, lines, to.line);
-    const listGoesOn = listsOn(next).length > depth && !listsOn(next)[depth].startsWith("^");
+    const unmarked = blocksOn(from.line).map((block) => block.replace(/^\^/, ""));
+    let seen = 0;
+    const listAt = unmarked.findIndex((block) => /^list(?:\.|$)/.test(block) && seen++ === depth);
+    const listGoesOn = next < lines.length && sameBlocks(reading, to.line, next, listAt + 1);
     const startsList = listsOn(from.line)[depth].startsWith("^");
     // The run has to end where an item does. A whole list ends with it as
     // well; partOfList lets only a sub-list's through to here, since a
@@ -847,14 +858,14 @@ function movedItems(reading: NoteReading, lines: readonly string[], from: Editor
     // The line whose end takes the reference: the last line of the item
     // above's own text, or the paragraph right above the list. It has to
     // sit in what the run's first line sits in, down to the item above or
-    // down to the list, and be a line of a paragraph.
-    const unmarked = blocksOn(from.line).map((block) => block.replace(/^\^/, ""));
-    let lists = 0;
-    const listAt = unmarked.findIndex((block) => /^list(?:\.|$)/.test(block) && lists++ === depth);
+    // down to the list, and be a line of a paragraph. The quote or the item
+    // around them has to be the same one all the way: a paragraph in the
+    // quote above introduces nothing in this one.
     const wanted = [...unmarked.slice(0, startsList ? listAt : listAt + 2), "paragraph"].join(" ");
     let above = from.line - 1;
     while (above >= 0 && (blank(above) || (!startsList && listsOn(above).length > depth + 1))) above--;
     if (above < 0 || blocksOn(above).map((block) => block.replace(/^\^/, "")).join(" ") !== wanted) return null;
+    if (!sameBlocks(reading, above, from.line - 1, startsList ? listAt : listAt + 1)) return null;
     // in front of a block id, which counts only at the line's end
     // (docs/obsidian-reading-rules.md D4; ruling Q32)
     const blockId = lines[above].search(TrailingBlockId);
@@ -893,14 +904,10 @@ function quotesShared(reading: NoteReading, above: number, below: number): numbe
     return lower.slice(0, same).filter((block) => block === "blockquote").length;
 }
 
-/**
- * How many quotes hold every line from `first` to `last` and go on above or
- * below them; 0 when there are none, or when the lines leave one of those
- * quotes.
- */
+/** How many quotes hold every line from `first` to `last` and go on above or below them. */
 function quotesGoingOn(reading: NoteReading, first: number, last: number): number {
-    const goingOn = Math.max(quotesShared(reading, first - 1, first), quotesShared(reading, first, last + 1));
-    for (let line = first + 1; line <= last; line++) if (quotesShared(reading, line - 1, line) < goingOn) return 0;
+    let goingOn = Math.max(quotesShared(reading, first - 1, first), quotesShared(reading, first, last + 1));
+    for (let line = first + 1; line <= last; line++) goingOn = Math.min(goingOn, quotesShared(reading, line - 1, line));
     return goingOn;
 }
 
@@ -922,7 +929,10 @@ function startAfterQuoteMarkers(reading: NoteReading, lines: readonly string[], 
     if (goingOn === 0) return null;
     // the block each of the two lines belongs to, innermost, with "^" where it starts
     const own = (line: number) => (reading.lineBlocks[line] ?? "").split(" ").pop() ?? "";
-    if (!own(from.line).startsWith("^") || (reading.lineBlocks[from.line] ?? "").includes("calloutTitle")) return null;
+    if (!own(from.line).startsWith("^")) return null;
+    // the title of a callout that goes on, or of one that starts on the last line
+    if (quoteDepth(reading, from.line) === goingOn && (reading.lineBlocks[from.line] ?? "").includes("calloutTitle")) return null;
+    if (quotesShared(reading, to.line, to.line + 1) > goingOn) return null;
     const below = own(to.line + 1);
     if (!/^(?:\^.*|blockquote|list|list\.ordered|listItem|)$/.test(below)) return null;
     const markers = quoteMarkersEnd(reading, from.line, first, goingOn);
@@ -946,6 +956,30 @@ function someWholeQuoteLines(reading: NoteReading, lines: readonly string[], fro
     if ((lines[from.line] ?? "").slice(0, from.ch).trim() !== "" || from.ch >= reading.blockSyntaxEnd(from.line)) return false;
     if ((lines[to.line] ?? "").slice(to.ch).trim() !== "") return false;
     return quotesGoingOn(reading, from.line, to.line) > 0;
+}
+
+/**
+ * Whether the selection from `from` to `to` spans lines and takes a
+ * callout's title but leaves some of the callout: its first ">", or lines
+ * under the selection. What is left would be a plain quote, and the title's
+ * "[!note]" plain text in the footnote (review of 2026-12-24, pin
+ * bug-selection-crosses-into-another-quote-or-item).
+ */
+function cutsCalloutTitle(reading: NoteReading, lines: readonly string[], from: EditorPosition, to: EditorPosition): boolean {
+    if (from.line === to.line) return false;
+    for (let line = from.line; line <= to.line; line++) {
+        // how many blocks hold the title, the last of them the callout's quote
+        const holders = (reading.lineBlocks[line] ?? "").split(" ").indexOf("^calloutTitle");
+        if (holders === -1) continue;
+        if (line === from.line) {
+            // starting in the title's own text takes only words of it
+            if (from.ch >= reading.containerEnd(line)) continue;
+            if (startOf(reading, lines, from).inside.length >= holders) return true;
+        }
+        // a selection that ends inside a line is the result gate's to judge
+        if ((lines[to.line] ?? "").slice(to.ch).trim() === "" && sameBlocks(reading, line, to.line + 1, holders)) return true;
+    }
+    return false;
 }
 
 /**
@@ -1072,7 +1106,13 @@ function tableVerdict(
         // a cut, so the last items of a list with a whole table under them
         // skipped the check for part of a list (Jason's ruling, 2026-12-24,
         // pin spec-whole-blocks-of-quote-from-left-margin).
-        const startsClean = !rows[from.line] || (!rows[from.line - 1] && first.slice(ctx.reading().containerEnd(from.line), from.ch).trim() === "");
+        // A start among the marks in front of the table has to fall between
+        // two of them: "0." of "10." is part of one, and so is a task's box
+        // without its bullet (review of 2026-12-24, pin
+        // bug-whole-table-selected-loses-or-keeps-marker).
+        const containerEnd = ctx.reading().containerEnd(from.line);
+        const betweenMarks = from.ch >= containerEnd ? first.slice(containerEnd, from.ch).trim() === "" : WholeMarkers.test(first.slice(0, from.ch)) && WholeMarkers.test(first.slice(from.ch, containerEnd));
+        const startsClean = !rows[from.line] || (!rows[from.line - 1] && betweenMarks);
         const endsClean = !rows[to.line] || (!rows[to.line + 1] && to.ch >= last.trimEnd().length);
         if (!startsClean || !endsClean) return "cuts";
         return rows.slice(from.line, to.line + 1).every(Boolean) ? "whole" : "none";
@@ -1085,6 +1125,12 @@ function tableVerdict(
     )
         ? "none"
         : "cuts";
+}
+
+/** Where the reference that replaces a whole table selected from `from` goes on the table's first line: after the quotes and items the selection leaves standing, or at the line's start when there are none. */
+function tableStart(reading: NoteReading, lines: readonly string[], from: EditorPosition): number {
+    if (from.ch >= reading.containerEnd(from.line)) return reading.containerEnd(from.line);
+    return startOf(reading, lines, from).inside.length === 0 ? 0 : from.ch;
 }
 
 /** Runs spanTouchesFootnote over every line of a trimmed selection, so a selection spanning lines is checked the same way a single-line one is. */
@@ -1139,11 +1185,25 @@ function startsInLaterQuoteMarker(reading: NoteReading, lines: readonly string[]
  * every line but the first: code showed it, and a tab's worth of it kept
  * the closing fence from closing (pin
  * bug-selection-in-list-item-keeps-item-indent, 2026-12-24).
+ *
+ * An indented block leaves its own indent behind too, on every line and not
+ * only on the first: "  - one" over "  - two" is one list, and with the
+ * second line's spaces kept it was a list inside a list (review of
+ * 2026-12-24, pin bug-indented-block-selected-shifts-its-later-lines). Each
+ * block gives up at most what its own first line has, so code whose fence
+ * stands further left than the selection's start keeps every space.
  */
 function textInsideContainers(lines: readonly string[], reading: NoteReading, from: EditorPosition, to: EditorPosition): string {
     if (from.line === to.line) return rangeText(lines, from, to);
     const first = lines[from.line] ?? "";
     const { inside, indent } = startOf(reading, lines, from);
+    const quotes = inside.filter((block) => block === "blockquote").length;
+    // how many columns in from its quotes the selection starts, when only
+    // spaces stand before it; in the middle of a line, where its item's text begins
+    const before = first.slice(quoteMarkersEnd(reading, from.line, first, quotes), from.ch);
+    const startsLine = /^[ \t]*$/.test(before);
+    const startColumn = startsLine ? columnsOf(before) : indent;
+    let shift = startsLine ? Math.min(startColumn, ownIndent(reading, lines, from.line, quotes)) : startColumn;
     // How many of them every line so far has stayed inside. A line that
     // leaves one ends it for the lines below as well: a quote further down
     // is another quote.
@@ -1156,10 +1216,30 @@ function textInsideContainers(lines: readonly string[], reading: NoteReading, fr
         while (inside.slice(0, goingOn).some((block, i) => here[i] !== block)) goingOn--;
         const quotesOn = inside.slice(0, goingOn).filter((block) => block === "blockquote").length;
         const markers = quoteMarkersEnd(reading, line, whole, quotesOn);
-        const start = goingOn === inside.length ? indentEnd(whole.slice(0, reading.containerEnd(line)), markers, indent) : markers;
+        let start = markers;
+        if (goingOn === inside.length) {
+            // a block right inside them that starts here sets its own shift
+            const block = (reading.lineBlocks[line] ?? "").split(" ")[inside.length] ?? "";
+            if (block.startsWith("^") || (block === "blockquote" && !sameBlocks(reading, line - 1, line, inside.length + 1))) {
+                shift = Math.min(startColumn, ownIndent(reading, lines, line, quotes));
+            }
+            start = indentEnd(whole.slice(0, reading.containerEnd(line)), markers, shift);
+            // past the item's own indent only spaces go: a tab there can be text
+            while (whole[start] === " " && columnsOf(whole.slice(markers, start)) < shift) start++;
+        }
         parts.push(whole.slice(Math.min(start, end), end));
     }
     return parts.join("\n");
+}
+
+/** How many columns of indent, counted from its `quotes` quotes, the block that starts on `line` can lose without its text changing. In indented code and HTML, the spaces past the indent of the item it sits in are text. */
+function ownIndent(reading: NoteReading, lines: readonly string[], line: number, quotes: number): number {
+    const text = lines[line] ?? "";
+    const markers = quoteMarkersEnd(reading, line, text, quotes);
+    const block = (reading.lineBlocks[line] ?? "").split(" ").pop() ?? "";
+    const spacesAreText = block === "^html" || (block === "^code" && !/^(?:`{3}|~{3})/.test(text.slice(markers).trimStart()));
+    const upTo = spacesAreText ? Math.max(markers, reading.containerEnd(line)) : text.length;
+    return columnsOf(/^[ \t]*/.exec(text.slice(markers, upTo))?.[0] ?? "");
 }
 
 /**
@@ -1178,8 +1258,11 @@ function startOf(reading: NoteReading, lines: readonly string[], from: EditorPos
     return { inside, indent: inside[inside.length - 1] === "listItem" ? itemIndent(first.slice(0, Math.min(from.ch, syntaxEnd))) : 0 };
 }
 
+/** A text made of nothing but whole markers of quotes and list items, a task's checkbox with its bullet, and the spaces around them. */
+const WholeMarkers = /^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[.\])?(?=[ \t]|$)))*[ \t]*$/;
+
 /** The markers of quotes and list items at the start of a text, a task's checkbox and a callout's "[!note]" left out. */
-const TakenMarkers = /^(?:[ \t]*(?:>|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t])))*/;
+const TakenMarkers = /^(?:[ \t]*(?:>|[-*+](?=[ \t]|$)|\d{1,9}[.)](?=[ \t]|$)))*/;
 
 /** The quotes, lists, and list items that `line` sits in, outermost first, without the reading's "^", which marks one that starts on the line. */
 function containersOn(reading: NoteReading, line: number): string[] {

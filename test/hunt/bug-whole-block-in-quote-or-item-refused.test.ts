@@ -47,6 +47,7 @@ describe.each([true, false])("a whole block inside a quote or a list item, with 
         ["a quote in a quote", ["> Intro.", ">", "> > One.", "> > Two."], { line: 2, ch: 2 }, ["> Intro.", ">", "> [^1]"], ["[^1]: > One.", "    > Two."]],
         ["code right after a bullet", ["- ```", "  code", "  ```"], { line: 0, ch: 2 }, ["- [^1]"], ["[^1]: ", "    ```", "    code", "    ```"]],
         ["a heading right after a bullet", ["- ## Head"], { line: 0, ch: 2 }, ["- [^1]"], ["[^1]: ## Head"]],
+        ["a list whose first bullet has its text on the next line, in an item", ["- ## Head", "  -", "    one", "    two"], { line: 1, ch: 2 }, ["- ## Head", "  [^1]"], ["[^1]: -", "      one", "      two"]],
         ["code in a quote in a list item", ["- > ```", "  > code", "  > ```"], { line: 0, ch: 4 }, ["- > [^1]"], ["[^1]: ", "    ```", "    code", "    ```"]],
     ])("%s converts", async (_, lines, from, left, definition) => {
         const { after } = await convert(lines, from, end(lines), heading);

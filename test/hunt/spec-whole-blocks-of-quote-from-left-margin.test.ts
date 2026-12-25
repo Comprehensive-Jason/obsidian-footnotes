@@ -14,7 +14,8 @@ import { DEFAULT_SETTINGS } from "../../src/settings";
 // after the ">" marks: the quote stays and holds the reference. It was
 // refused under ruling Q33 (2026-10-09), which still holds for part of a
 // paragraph. One heading or one inner quote selected this way did convert,
-// but left "[^1]" with no ">" in front, which cut the quote in two.
+// but left "[^1]" with no ">" in front. Obsidian still draws that inside the
+// quote, though the text no longer says so.
 //
 // (2) The last items of a list with a whole table under them are part of a
 // list, and refused as that. Outside a quote they converted, and in one the
@@ -60,6 +61,19 @@ describe.each([true, false])("whole blocks of a quote from the left margin, with
             }
             expect(after).toEqual([...item, ...quoted(["Intro.", "", "[^1]", "", "End."], mark), "", ...section, ...definition]);
         }
+    });
+
+    // Both found by the Gemini Neon review of 2026-12-24.
+    it("a whole callout inside the quote converts", async () => {
+        const after = await select(quoted(["Intro.", "", "> [!tip] Inner", "> Body.", "", "End."]), 2, 3, heading);
+        expect(after).toEqual([...quoted(["Intro.", "", "[^1]", "", "End."]), "", ...section, "[^1]: > [!tip] Inner", "    > Body."]);
+    });
+
+    it.each<[string, string[], number, number, string[], string[]]>([
+        ["an inner quote to the outer one's text, another inner quote below", ["> > inner 1", ">", "> outer 2", "> > inner 3"], 0, 2, ["> [^1]", "> > inner 3"], ["[^1]: > inner 1", "    ", "    outer 2"]],
+        ["an inner quote's last paragraph to the outer one's text", ["> > inner 0", "> >", "> > inner 1", ">", "> outer"], 2, 4, ["> > inner 0", "> >", "> [^1]"], ["[^1]: > inner 1", "    ", "    outer"]],
+    ])("%s: the outer quote's marks stay", async (_, lines, first, last, left, definition) => {
+        expect(await select(lines, first, last, heading)).toEqual([...left, "", ...section, ...definition]);
     });
 
     it("a callout's whole body converts, and its title stays", async () => {
