@@ -125,6 +125,22 @@ export const checks = [
         },
     },
     {
+        name: "with the section heading on, a quote's code selected from its text is refused, and taken with its marks it moves whole",
+        settings: { enablePopupEditor: false, enableFootnoteSectionHeading: true },
+        async run(t) {
+            const quoted = "A line.\n\n> ```\n> code\n> ```\n";
+            await t.note(quoted);
+            await t.select("```\n> code\n> ```");
+            await t.press("numbered");
+            await t.expectNotice("No footnote was created: it would break the line's formatting. Select the whole line, or only its text.");
+            await t.expectText(quoted);
+            await t.forgetNotices();
+            await t.select("> ```\n> code\n> ```");
+            await t.press("numbered");
+            await t.expectHas("A line.\n\n[^1]\n", "# Footnotes\n\n[^1]: > ```\n    > code\n    > ```");
+        },
+    },
+    {
         name: "a paragraph and the fence under it render as both",
         settings: { enablePopupEditor: false },
         async run(t) {

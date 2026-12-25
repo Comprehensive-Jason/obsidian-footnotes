@@ -5,6 +5,7 @@ import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
 
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
+import { SelectionFormattingNotice } from "../../src/commands/selection-footnote";
 import { readNote } from "../../src/parsing/note-reading";
 
 // BUG (command-press property, the day the generator learned to emit a
@@ -16,48 +17,56 @@ import { readNote } from "../../src/parsing/note-reading";
 // glued to it as a lazy continuation. buildDefinitionAppend now takes the
 // selection span to avoid: a heading the selection swallows is no slot,
 // and the unclosed-region walk-up never stops inside the span either.
+//
+// The first version of this test selected through the paragraph's first
+// letter only, "Footnotes" to "L", which left "# [^1]orem ipsum ...": the
+// paragraph had become a heading. With the setting off that selection was
+// always refused, and since 2026-12-24 it is with the setting on too (pin
+// bug-selection-of-quoted-code-carries-quote-markers). So the test now
+// selects through the paragraph's end, and the old selection is pinned as
+// refused.
+
+const lines = ["^[an inline note]", "", "# Footnotes", "", "Lorem ipsum dolor sit amet, consectetur adipiscing elit."];
+
+/** Selects from the start of the heading's text to column `ch` of the paragraph, presses the numbered key, and returns the note after. */
+async function convertTo(ch: number): Promise<string[]> {
+    const doc = fakeEditor([...lines], {
+        cursor: { line: 2, ch: 1 },
+        selection: { anchor: { line: 2, ch: 1 }, head: { line: 4, ch } },
+        edits: true,
+        wholeDoc: true,
+    });
+    await insertAutonumFootnote(
+        fakePlugin(
+            {
+                insertAtEndOfWord: false,
+                expandSelectionToWholeWords: false,
+                enablePopupEditor: false,
+                enableFootnotePrefix: false,
+                enableFootnoteSectionHeading: true,
+                footnoteSectionHeading: "# Footnotes",
+                enableRemoveBlankLastLines: false,
+            },
+            doc,
+        ),
+    );
+    return doc.lines;
+}
 
 describe("a selection that swallows the section heading", () => {
     beforeEach(resetNotices);
 
     it("appends the definition at the bottom instead of inside the selection", async () => {
-        const lines = [
-            "^[an inline note]",
-            "",
-            "# Footnotes",
-            "",
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
-        ];
-        const doc = fakeEditor(lines, {
-            cursor: { line: 2, ch: 1 },
-            selection: { anchor: { line: 2, ch: 1 }, head: { line: 4, ch: 1 } },
-            edits: true,
-            wholeDoc: true,
-        });
-        await insertAutonumFootnote(
-            fakePlugin(
-                {
-                    insertAtEndOfWord: false,
-                    expandSelectionToWholeWords: false,
-                    enablePopupEditor: false,
-                    enableFootnotePrefix: false,
-                    enableFootnoteSectionHeading: true,
-                    footnoteSectionHeading: "# Footnotes",
-                    enableRemoveBlankLastLines: false,
-                },
-                doc,
-            ),
-        );
+        const after = await convertTo(lines[4].length);
         expect(messages()).toEqual([]);
-        const tail = doc.lines.findIndex((l) => l.includes("orem ipsum"));
-        const label = doc.lines.findIndex((l) => l.startsWith("[^1]: "));
-        expect(tail).toBeGreaterThan(-1);
-        expect(label).toBeGreaterThan(tail);
-        // the definition is a real block, with the swallowed heading text as its body
-        const block = readNote(doc.lines).blocks.find((b) => b.name === "1");
-        expect(block?.start).toBe(label);
-        expect(doc.lines[label]).toBe("[^1]: Footnotes");
-        // and a fresh heading was slotted above it, since the old one is gone
-        expect(doc.lines[label - 2]).toBe("# Footnotes");
+        // a fresh heading is written above the definition, since the old one
+        // is gone, and the definition holds the swallowed text
+        expect(after).toEqual(["^[an inline note]", "", "# [^1]", "", "# Footnotes", "", "[^1]: Footnotes", "    ", `    ${lines[4]}`]);
+        expect(readNote(after).blocks.find((b) => b.name === "1")).toMatchObject({ start: 6, end: 8 });
+    });
+
+    it("is refused when it would leave the rest of the paragraph as a heading", async () => {
+        expect(await convertTo(1)).toEqual(lines);
+        expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 });

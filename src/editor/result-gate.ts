@@ -1419,26 +1419,28 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         if (footnote.kind === "footnote") for (const at of footnote.references) createdLines.add(at.line);
         else for (const at of footnote.at) for (let line = at.line; line <= at.line + footnote.text.split("\n").length - 1; line++) createdLines.add(line);
     }
-    // A selection the action turned into a footnote, when it spans lines:
-    // the lines it ran over before the edit, and the line its reference
-    // stands on after it, which is all that is left of them. The line-up
+    // A selection the action turned into a footnote: the lines it ran over
+    // before the edit, and the line its reference stands on after it, which
+    // is all that is left of them. `selections` holds those that span lines,
+    // whose last line leaves its rest on another line. The line-up
     // pairs them with each other and with no other line. Paired by their
     // text without footnotes, they lined up by chance: "- First point"
     // over "- Second point", with " point" and "- Second" selected, leaves
     // "- First[^1] point", the first bullet's own text, so it was taken
     // for the first bullet with a reference added, and the second bullet
     // for a line deleted whole (run q25-bullet, 2026-10-09, pin
-    // bug-selection-into-next-bullet-ending-alike-converts).
+    // bug-selection-into-next-bullet-ending-alike-converts). On one line
+    // too: "# F" selected in a note's own "# Footnotes" left "[^1]ootnotes",
+    // and the old heading lined up with the section heading the press wrote.
     const selections: { replaced: NoteRange; line: number }[] = [];
     const selectedBefore = new Set<number>();
     const selectedAfter = new Set<number>();
     for (const footnote of created) {
         if (footnote.kind !== "footnote" || footnote.replaced === undefined || footnote.references.length === 0) continue;
         const { from, to } = footnote.replaced;
-        if (from.line === to.line) continue;
-        selections.push({ replaced: footnote.replaced, line: footnote.references[0].line });
         for (let line = from.line; line <= to.line; line++) selectedBefore.add(line);
         selectedAfter.add(footnote.references[0].line);
+        if (from.line !== to.line) selections.push({ replaced: footnote.replaced, line: footnote.references[0].line });
     }
     // each body line as the line-up keys it; a line a selection ran over,
     // or the line it left, carries a mark of its side's own, so it lines
@@ -1593,7 +1595,15 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
                 if (blankLine(oldSide, was[k]) || blankLine(newSide, is[k]) || lenient[is[k]] || (onlyFootnotes(newSide.lines[is[k]] ?? "") && cutsCleanly(was))) continue;
                 const wasBlocks = oldSide.reading.lineBlocks[was[k]] ?? "";
                 const isBlocks = newSide.reading.lineBlocks[is[k]] ?? "";
-                if (usersText ? containersOf(wasBlocks) !== containersOf(isBlocks) : !sameKind(wasBlocks, isBlocks) || !sameCells(was[k], is[k])) return formatting(is[k]);
+                // A line the action wrote its reference on is not the user's
+                // own text, whatever text sits next to it, so it is compared
+                // in full. The section heading a press writes, declared as
+                // text from outside the note, falls in the same stretch in a
+                // short note, and with it code selected in a quote passed
+                // here: its ">" marks went into the footnote's code (pin
+                // bug-selection-of-quoted-code-carries-quote-markers).
+                const lenientHere = usersText && !(createdLines.has(is[k]) && notUsers(newSide)(is[k]));
+                if (lenientHere ? containersOf(wasBlocks) !== containersOf(isBlocks) : !sameKind(wasBlocks, isBlocks) || !sameCells(was[k], is[k])) return formatting(is[k]);
             }
             // Lines a selection runs into one: what is left of its last
             // line now ends the line the selection began on, and must read
@@ -1617,13 +1627,18 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
             // lines' text before, and the guess missed it when the leftover
             // happened to end the first line too (pin
             // bug-selection-into-next-bullet-ending-alike-converts).
-            const selection = is.length === 1 ? selections.find((one) => one.line === is[0] && was.includes(one.replaced.to.line)) : undefined;
+            //
+            // The line it left need not be the only new one here: the section
+            // heading a press writes can fall in the same stretch. Asked only
+            // of a line alone, "## Results" selected through "Resu" left
+            // "[^1]lts" as plain text once that heading was written with it.
+            const selection = selections.find((one) => is.includes(one.line) && was.includes(one.replaced.to.line));
             if (selection !== undefined && (oldSide.lines[selection.replaced.to.line] ?? "").slice(selection.replaced.to.ch).trim() !== "") {
                 const lastBlocks = oldSide.reading.lineBlocks[selection.replaced.to.line] ?? "";
-                const joined = newSide.reading.lineBlocks[is[0]] ?? "";
+                const joined = newSide.reading.lineBlocks[selection.line] ?? "";
                 const unmarked = (blocks: string) => containersOf(blocks).replace(/\^/g, "");
                 const startsBlock = lastBlocks.split(" ").some((kind) => kind.startsWith("^") && kind !== "^paragraph");
-                if (ownKind(lastBlocks) !== ownKind(joined) || unmarked(lastBlocks) !== unmarked(joined) || startsBlock) return formatting(is[0]);
+                if (ownKind(lastBlocks) !== ownKind(joined) || unmarked(lastBlocks) !== unmarked(joined) || startsBlock) return formatting(selection.line);
             }
             // A selection of whole lines may not stop above a setext
             // heading's underline (a "===" or "---" line), the only way a
@@ -1633,7 +1648,7 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
             // a heading through "first", with "===" under it, converted
             // (review of the "Fenced code and $$ math" fix, 2026-11-10; pin
             // bug-selection-from-block-into-paragraph-first-line-refused).
-            if (selection !== undefined && /^heading\d$/.test((oldSide.reading.lineBlocks[selection.replaced.to.line + 1] ?? "").split(" ").pop() ?? "")) return formatting(is[0]);
+            if (selection !== undefined && /^heading\d$/.test((oldSide.reading.lineBlocks[selection.replaced.to.line + 1] ?? "").split(" ").pop() ?? "")) return formatting(selection.line);
             // A line the edit adds may join the paragraph next to it, as a
             // reference written on the blank line under a paragraph does;
             // what it does to the lines around it is judged on those lines

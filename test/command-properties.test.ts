@@ -813,6 +813,24 @@ describe("creation-command invariants over random documents", () => {
         ].join("\n");
     }
 
+    // The heading the press writes says nothing about whether the selection
+    // can be converted. Three ways to break a line passed with the setting
+    // on alone (2026-12-24, pin
+    // bug-selection-of-quoted-code-carries-quote-markers).
+    soakIt("the section heading setting never decides whether a selection converts", async () => {
+        await fc.assert(
+            fc.asyncProperty(selectionPressArb, async ({ lines, span, selection, settings }) => {
+                const press = async (enableFootnoteSectionHeading: boolean) => {
+                    resetNotices();
+                    const doc = pressEditor(lines, span.from, selection);
+                    await COMMANDS.autonum(fakePlugin(doc, { ...settings, enableFootnoteSectionHeading }));
+                    return doc.lines.join("\n") === lines.join("\n") ? noticeCalls.map((args) => args[0]) : "converted";
+                };
+                expect(await press(true)).toEqual(await press(false));
+            }),
+        );
+    });
+
     soakIt("converting a selection moves EXACTLY the selected text", async () => {
         await fc.assert(
             fc.asyncProperty(
