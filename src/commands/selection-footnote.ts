@@ -432,12 +432,13 @@ export function selectionPressHandled(
     // the same selection started after the quote's ">" marks (Jason's
     // ruling, 2026-12-24, pin spec-whole-blocks-of-quote-from-left-margin).
     trimmed.from = startAfterQuoteMarkers(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) ?? trimmed.from;
-    // A task's checkbox stays with its bullet, as it does when the task is
-    // one line: without the bullet, "[ ]" is plain text in the footnote, and
-    // a table after it stopped being one (pin
-    // bug-whole-table-selected-loses-or-keeps-marker).
+    // A task's checkbox stays with its bullet, as it does when the task's
+    // line is selected whole: without the bullet, "[ ]" is plain text in the
+    // footnote, and a table after it stopped being one (pins
+    // bug-whole-table-selected-loses-or-keeps-marker and
+    // bug-selection-leaves-part-of-item-or-quote-behind).
     const box = /(?:^|[ \t>])(?:[-*+]|\d{1,9}[.)])[ \t]+$/.test(ctx.lines[trimmed.from.line].slice(0, trimmed.from.ch)) ? /^\[.\][ \t]+/.exec(ctx.lines[trimmed.from.line].slice(trimmed.from.ch)) : null;
-    if (box !== null && trimmed.from.line !== trimmed.to.line && trimmed.from.ch + box[0].length <= ctx.reading().containerEnd(trimmed.from.line)) {
+    if (box !== null && (trimmed.from.line !== trimmed.to.line || trimmed.to.ch > trimmed.from.ch + box[0].length) && trimmed.from.ch + box[0].length <= ctx.reading().containerEnd(trimmed.from.line)) {
         trimmed.from = { line: trimmed.from.line, ch: trimmed.from.ch + box[0].length };
     }
     const table = tableVerdict(ctx, trimmed.from, trimmed.to) === "whole";
@@ -465,8 +466,9 @@ export function selectionPressHandled(
         }
     }
     // Some of a quote's lines, each whole, are refused too (ruling Q33), and
-    // so is a callout's title without the callout around it.
-    if (selected === null && (someWholeQuoteLines(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) || cutsCalloutTitle(ctx.reading(), ctx.lines, trimmed.from, trimmed.to))) {
+    // so is a callout's title without the callout around it, or the first
+    // part of a quote that starts inside the selection.
+    if (selected === null && (someWholeQuoteLines(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) || cutsCalloutTitle(ctx.reading(), ctx.lines, trimmed.from, trimmed.to) || cutsLaterQuote(ctx.reading(), ctx.lines, trimmed.from, trimmed.to))) {
         showNotice(PartOfQuoteNotice, 8000);
         return true;
     }
@@ -778,10 +780,14 @@ function blankInQuotes(reading: NoteReading, lines: readonly string[], line: num
     return text.slice(quoteMarkersEnd(reading, line, text, quotes)).trim() === "";
 }
 
-/** The first line after `line` that is not blank, or the number of lines when there is none. */
-function nextTextLine(reading: NoteReading, lines: readonly string[], line: number): number {
+/**
+ * The first line after `line` that is not blank, or the number of lines when
+ * there is none. Blank means blank in the outermost `quotes` quotes: all that
+ * `line` sits in, unless told otherwise.
+ */
+function nextTextLine(reading: NoteReading, lines: readonly string[], line: number, quotes = quoteDepth(reading, line)): number {
     let next = line + 1;
-    while (next < lines.length && blankInQuotes(reading, lines, next, quoteDepth(reading, line))) next++;
+    while (next < lines.length && blankInQuotes(reading, lines, next, quotes)) next++;
     return next;
 }
 
@@ -844,8 +850,11 @@ function movedItems(reading: NoteReading, lines: readonly string[], from: Editor
         const lists = listsOn(line);
         if (lists.length <= depth || lists[depth].startsWith("^")) return null;
     }
-    // the first line after the run that is not a blank line between items
-    const next = nextTextLine(reading, lines, to.line);
+    // The first line after the run that is not a blank line between items.
+    // The empty line of a quote inside the last item is no such line: it is
+    // part of that item, and was deleted with the run (review of 2026-12-24,
+    // pin bug-selection-leaves-part-of-item-or-quote-behind).
+    const next = nextTextLine(reading, lines, to.line, quotes);
     const unmarked = blocksOn(from.line).map((block) => block.replace(/^\^/, ""));
     let seen = 0;
     const listAt = unmarked.findIndex((block) => /^list(?:\.|$)/.test(block) && seen++ === depth);
@@ -1173,6 +1182,21 @@ function startsInLaterQuoteMarker(reading: NoteReading, lines: readonly string[]
 }
 
 /**
+ * Whether the selection from `from` to the end of line `to.line` takes only
+ * the first part of a quote that starts inside it: more of that quote's text
+ * is left below. The quote would be cut in two, half of it in the footnote
+ * (review of 2026-12-24, pin
+ * bug-selection-leaves-part-of-item-or-quote-behind).
+ */
+function cutsLaterQuote(reading: NoteReading, lines: readonly string[], from: EditorPosition, to: EditorPosition): boolean {
+    if (from.line === to.line || (lines[to.line] ?? "").slice(to.ch).trim() !== "") return false;
+    const next = nextTextLine(reading, lines, to.line);
+    return containersOn(reading, to.line).some(
+        (block, i) => block === "blockquote" && !sameBlocks(reading, from.line, to.line, i + 1) && sameBlocks(reading, to.line, next, i + 1),
+    );
+}
+
+/**
  * The text between `from` and `to`, as rangeText gives it but without what
  * the quotes and list items the selection starts inside put in front of
  * each later line: a quote's marker ("> ") and an item's indent. They go
@@ -1202,7 +1226,7 @@ function textInsideContainers(lines: readonly string[], reading: NoteReading, fr
     // spaces stand before it; in the middle of a line, where its item's text begins
     const before = first.slice(quoteMarkersEnd(reading, from.line, first, quotes), from.ch);
     const startsLine = /^[ \t]*$/.test(before);
-    const startColumn = startsLine ? columnsOf(before) : indent;
+    let startColumn = startsLine ? columnsOf(before) : indent;
     let shift = startsLine ? Math.min(startColumn, ownIndent(reading, lines, from.line, quotes)) : startColumn;
     // How many of them every line so far has stayed inside. A line that
     // leaves one ends it for the lines below as well: a quote further down
@@ -1213,20 +1237,23 @@ function textInsideContainers(lines: readonly string[], reading: NoteReading, fr
         const whole = lines[line] ?? "";
         const end = line === to.line ? to.ch : whole.length;
         const here = containersOn(reading, line);
+        const wasIn = goingOn;
         while (inside.slice(0, goingOn).some((block, i) => here[i] !== block)) goingOn--;
         const quotesOn = inside.slice(0, goingOn).filter((block) => block === "blockquote").length;
         const markers = quoteMarkersEnd(reading, line, whole, quotesOn);
-        let start = markers;
-        if (goingOn === inside.length) {
-            // a block right inside them that starts here sets its own shift
-            const block = (reading.lineBlocks[line] ?? "").split(" ")[inside.length] ?? "";
-            if (block.startsWith("^") || (block === "blockquote" && !sameBlocks(reading, line - 1, line, inside.length + 1))) {
-                shift = Math.min(startColumn, ownIndent(reading, lines, line, quotes));
-            }
-            start = indentEnd(whole.slice(0, reading.containerEnd(line)), markers, shift);
-            // past the item's own indent only spaces go: a tab there can be text
-            while (whole[start] === " " && columnsOf(whole.slice(markers, start)) < shift) start++;
+        // Out of a quote and back in the item around it, the lines leave
+        // that item's indent behind. With it kept, a code block four columns
+        // in showed its fences as text in the footnote (review of
+        // 2026-12-24, pin bug-selection-leaves-part-of-item-or-quote-behind).
+        if (goingOn < wasIn) startColumn = inside[goingOn - 1] === "listItem" ? itemIndentInQuotes(first, quotesOn) : 0;
+        // a block right inside them that starts here sets its own shift
+        const block = (reading.lineBlocks[line] ?? "").split(" ")[goingOn] ?? "";
+        if (goingOn < wasIn || block.startsWith("^") || (block === "blockquote" && !sameBlocks(reading, line - 1, line, goingOn + 1))) {
+            shift = Math.min(startColumn, ownIndent(reading, lines, line, quotesOn));
         }
+        let start = indentEnd(whole.slice(0, reading.containerEnd(line)), markers, shift);
+        // past the item's own indent only spaces go: a tab there can be text
+        while (whole[start] === " " && columnsOf(whole.slice(markers, start)) < shift) start++;
         parts.push(whole.slice(Math.min(start, end), end));
     }
     return parts.join("\n");
@@ -1281,6 +1308,11 @@ function containersOn(reading: NoteReading, line: number): string[] {
 function itemIndent(before: string): number {
     const afterQuotes = before.replace(/^.*> ?/, "");
     return columnsOf(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/.exec(afterQuotes)?.[0] ?? "");
+}
+
+/** The same for an item inside the outermost `quotes` quotes, read off `text`, a line where another quote follows the item's marker or indent. */
+function itemIndentInQuotes(text: string, quotes: number): number {
+    return itemIndent(text.split(">").slice(0, quotes + 1).join(">"));
 }
 
 /** The column in `text` where an indent of `columns` columns that begins at `start` ends, or where the spaces and tabs run out. A tab that reaches past it goes whole, as each line indented with tabs has it. */
