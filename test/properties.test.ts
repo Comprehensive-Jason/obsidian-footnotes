@@ -1,5 +1,5 @@
 import { readNote } from "../src/parsing/note-reading";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
 import { mathFromMarkdown } from "mdast-util-math";
@@ -48,7 +48,7 @@ fc.configureGlobal({ numRuns: Number(process.env.FC_NUM_RUNS ?? 200) });
 // hangs, not for 5000 double-parses (the oracle "failed" a soak purely by
 // exceeding it); scale the ceiling with the run count
 const SOAK_TIMEOUT = Math.max(30_000, Number(process.env.FC_NUM_RUNS ?? 200) * 60);
-const soakIt = (name: string, fn: () => void) => { it(name, fn, SOAK_TIMEOUT); };
+const soakIt = (name: string, fn: () => void | Promise<void>) => { it(name, fn, SOAK_TIMEOUT); };
 
 // The document generator lives in ./arbitraries.ts so the sample-corpus
 // script can render the same docs in Obsidian for human review.
@@ -325,8 +325,8 @@ describe("differential oracle over random documents", () => {
         expect(parsersDisagree("pay $5 today[^1].\n\n[^1]: alpha")).toBe(false);
     });
 
-    soakIt("remark sees the same footnote structure before and after lint (deletions off)", () => {
-        fc.assert(
+    soakIt("remark sees the same footnote structure before and after lint (deletions off)", async () => {
+        await fc.assert(
             fc.property(oracleDocArb, keepingOptionsArb, (doc, options) => {
                 const before = footnoteShape(doc);
                 const after = footnoteShape(lintFootnotes(doc, options));
@@ -339,8 +339,8 @@ describe("differential oracle over random documents", () => {
 // ---------- transform invariants ----------
 
 describe("lint invariants over random documents", () => {
-    soakIt("lint is idempotent for every document and option combo", () => {
-        fc.assert(
+    soakIt("lint is idempotent for every document and option combo", async () => {
+        await fc.assert(
             fc.property(docArb, optionsArb, (doc, options) => {
                 const once = lintFootnotes(doc, options);
                 expect(lintFootnotes(once, options)).toBe(once);
@@ -348,16 +348,16 @@ describe("lint invariants over random documents", () => {
         );
     });
 
-    soakIt("lint never writes NUL bytes (mask leakage)", () => {
-        fc.assert(
+    soakIt("lint never writes NUL bytes (mask leakage)", async () => {
+        await fc.assert(
             fc.property(docArb, optionsArb, (doc, options) => {
                 expect(lintFootnotes(doc, options)).not.toContain("\0");
             }),
         );
     });
 
-    soakIt("protected line contents survive lint as a multiset", () => {
-        fc.assert(
+    soakIt("protected line contents survive lint as a multiset", async () => {
+        await fc.assert(
             fc.property(docArb, definitionKeepingOptionsArb, (doc, options) => {
                 const out = lintFootnotes(doc, options);
                 const linesIn = normalizeEol(doc).text.split("\n");
@@ -376,8 +376,8 @@ describe("lint invariants over random documents", () => {
         );
     });
 
-    soakIt("definitions and references are conserved while every deletion is off", () => {
-        fc.assert(
+    soakIt("definitions and references are conserved while every deletion is off", async () => {
+        await fc.assert(
             fc.property(docArb, keepingOptionsArb, (doc, options) => {
                 const out = lintFootnotes(doc, options);
                 // the hidden-definition fix (on by default) turns lazy labels
@@ -391,8 +391,8 @@ describe("lint invariants over random documents", () => {
         );
     });
 
-    soakIt("fixLazyDefinitions on its own is idempotent", () => {
-        fc.assert(
+    soakIt("fixLazyDefinitions on its own is idempotent", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const once = fixLazyDefinitions(doc);
                 expect(fixLazyDefinitions(once)).toBe(once);
@@ -400,8 +400,8 @@ describe("lint invariants over random documents", () => {
         );
     });
 
-    soakIt("every occurrence's raw slice is exactly its bracket text", () => {
-        fc.assert(
+    soakIt("every occurrence's raw slice is exactly its bracket text", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 // the masked-twin/raw-line dance (bug-masked-name-identity)
                 // must never report a position whose raw slice is not the
@@ -422,8 +422,8 @@ describe("lint invariants over random documents", () => {
 // ---------- scanner invariants ----------
 
 describe("scanner invariants over random documents", () => {
-    soakIt("masking preserves every line's length", () => {
-        fc.assert(
+    soakIt("masking preserves every line's length", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const lines = normalizeEol(doc).text.split("\n");
                 const masked = [...readNote(lines).maskedLines()];
@@ -434,8 +434,8 @@ describe("scanner invariants over random documents", () => {
         );
     });
 
-    soakIt("maskedLineAt agrees with the full masked twin on every line", () => {
-        fc.assert(
+    soakIt("maskedLineAt agrees with the full masked twin on every line", async () => {
+        await fc.assert(
             fc.property(docArb, fc.nat(1000), (doc, pick) => {
                 const lines = normalizeEol(doc).text.split("\n");
                 if (lines.length === 0) return;
@@ -448,8 +448,8 @@ describe("scanner invariants over random documents", () => {
         );
     });
 
-    soakIt("the masked twin only ever blots to NUL, never rewrites a character", () => {
-        fc.assert(
+    soakIt("the masked twin only ever blots to NUL, never rewrites a character", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 // positions line up with the raw line (the masked-twin
                 // contract): every character is either its raw self or a
@@ -491,8 +491,8 @@ function applyChanges(before: string, changes: { from: number; to: number; text:
 }
 
 describe("write-back invariants over random documents", () => {
-    soakIt("lineDiffChanges produces ordered, non-overlapping edits that apply to the linted text", () => {
-        fc.assert(
+    soakIt("lineDiffChanges produces ordered, non-overlapping edits that apply to the linted text", async () => {
+        await fc.assert(
             fc.property(docArb, optionsArb, (doc, options) => {
                 const after = lintFootnotes(doc, options);
                 const changes = lineDiffChanges(doc, after);
@@ -504,8 +504,8 @@ describe("write-back invariants over random documents", () => {
         );
     });
 
-    soakIt("mapFoldLines keeps every fold in range and non-inverted", () => {
-        fc.assert(
+    soakIt("mapFoldLines keeps every fold in range and non-inverted", async () => {
+        await fc.assert(
             fc.property(docArb, optionsArb, fc.nat(50), fc.nat(50), (doc, options, fromPick, spanPick) => {
                 const after = lintFootnotes(doc, options);
                 const beforeLines = doc.split("\n").length;
@@ -528,8 +528,8 @@ describe("write-back invariants over random documents", () => {
     // real CodeMirror state: the note comes out as the lint wrote it, and a
     // caret that followed its definition sits on the same line of text, inside
     // that line (Jason's ruling, 2026-11-05, pin spec-caret-in-swapped-definition).
-    soakIt("the write-back keeps the text, and a caret that follows a definition stays on its own line of text", () => {
-        fc.assert(
+    soakIt("the write-back keeps the text, and a caret that follows a definition stays on its own line of text", async () => {
+        await fc.assert(
             fc.property(docArb, optionsArb, fc.nat(100_000), (raw, options, pick) => {
                 // the editor holds a note with plain line breaks whatever the file has
                 const doc = normalizeEol(raw).text;
@@ -557,8 +557,8 @@ describe("write-back invariants over random documents", () => {
 // the full pipeline.
 
 describe("single-rule invariants over random documents", () => {
-    soakIt("footnoteAfterPunctuation on its own is idempotent", () => {
-        fc.assert(
+    soakIt("footnoteAfterPunctuation on its own is idempotent", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const once = footnoteAfterPunctuation(doc);
                 expect(footnoteAfterPunctuation(once)).toBe(once);
@@ -566,8 +566,8 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("mergeDuplicateFootnoteDefinitions on its own is idempotent", () => {
-        fc.assert(
+    soakIt("mergeDuplicateFootnoteDefinitions on its own is idempotent", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const once = mergeDuplicateFootnoteDefinitions(doc);
                 expect(mergeDuplicateFootnoteDefinitions(once)).toBe(once);
@@ -575,8 +575,8 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("removeOrphanedFootnoteReferences on its own is idempotent, for every prefix", () => {
-        fc.assert(
+    soakIt("removeOrphanedFootnoteReferences on its own is idempotent, for every prefix", async () => {
+        await fc.assert(
             fc.property(docArb, fc.constantFrom("", ...PREFIXES), (doc, prefix) => {
                 const once = removeOrphanedFootnoteReferences(doc, prefix);
                 expect(removeOrphanedFootnoteReferences(once, prefix)).toBe(once);
@@ -584,8 +584,8 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("removeOrphanedFootnoteDefinitions on its own is idempotent", () => {
-        fc.assert(
+    soakIt("removeOrphanedFootnoteDefinitions on its own is idempotent", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const once = removeOrphanedFootnoteDefinitions(doc);
                 expect(removeOrphanedFootnoteDefinitions(once)).toBe(once);
@@ -593,8 +593,8 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("moveFootnoteDefinitionsToBottom on its own is idempotent, for every heading", () => {
-        fc.assert(
+    soakIt("moveFootnoteDefinitionsToBottom on its own is idempotent, for every heading", async () => {
+        await fc.assert(
             fc.property(
                 docArb,
                 fc.constantFrom("", "# Footnotes", "---\n## Footnotes"),
@@ -606,8 +606,8 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("applyFootnotePrefix on its own is idempotent, for every valid prefix", () => {
-        fc.assert(
+    soakIt("applyFootnotePrefix on its own is idempotent, for every valid prefix", async () => {
+        await fc.assert(
             fc.property(docArb, fc.constantFrom(...PREFIXES), (doc, prefix) => {
                 const once = applyFootnotePrefix(doc, prefix);
                 expect(applyFootnotePrefix(once, prefix)).toBe(once);
@@ -615,8 +615,8 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("reindexFootnotes on its own is idempotent, for every option combo", () => {
-        fc.assert(
+    soakIt("reindexFootnotes on its own is idempotent, for every option combo", async () => {
+        await fc.assert(
             fc.property(
                 docArb,
                 fc.record({
@@ -633,7 +633,7 @@ describe("single-rule invariants over random documents", () => {
         );
     });
 
-    soakIt("an orphaned name is deleted whole or left whole (never half)", () => {
+    soakIt("an orphaned name is deleted whole or left whole (never half)", async () => {
         // The rule judges each orphaned NAME on its own since 2026-09-16
         // (Kimi hunt cycle 4): a name whose cut would change how a kept
         // line is read stays, every one of its references, while the safe
@@ -651,7 +651,7 @@ describe("single-rule invariants over random documents", () => {
             }
             return counts;
         };
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, fc.constantFrom("", ...PREFIXES), (doc, prefix) => {
                 const out = removeOrphanedFootnoteReferences(doc, prefix);
                 if (out === doc) return; // every cut refused: nothing deleted
@@ -672,12 +672,12 @@ describe("single-rule invariants over random documents", () => {
     // exists so that a cut never changes how a kept line is read; the most
     // visible reading a line has is whether it STARTS a definition. Lines
     // are never removed by this rule, so the indices align across the cut.
-    soakIt("orphan-reference deletion never changes which lines start a definition", () => {
+    soakIt("orphan-reference deletion never changes which lines start a definition", async () => {
         const countStarts = (text: string): number => {
             const lines = normalizeEol(text).text.split("\n");
             return readNote(lines).labelLines.filter(Boolean).length;
         };
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, fc.constantFrom("", ...PREFIXES), (doc, prefix) => {
                 const out = removeOrphanedFootnoteReferences(doc, prefix);
                 expect(countStarts(out)).toBe(countStarts(doc));
@@ -688,7 +688,7 @@ describe("single-rule invariants over random documents", () => {
     // added 2026-09-16, hunt cycle 5: the punctuation rule may MOVE a
     // reference across punctuation, but it may never invent, drop, or rename
     // one - the names on each line, as a multiset, are conserved.
-    soakIt("the punctuation rule conserves each line's reference names as a multiset", () => {
+    soakIt("the punctuation rule conserves each line's reference names as a multiset", async () => {
         const namesOn = (text: string): string[] => {
             const lines = normalizeEol(text).text.split("\n");
             const out: string[] = [];
@@ -699,7 +699,7 @@ describe("single-rule invariants over random documents", () => {
             }
             return out.sort();
         };
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 expect(namesOn(footnoteAfterPunctuation(doc))).toEqual(namesOn(doc));
             }),
@@ -727,8 +727,8 @@ const clipboardArb = fc.oneof(
 );
 
 describe("editor helper invariants", () => {
-    soakIt("sanitized clipboard text always forms a closed inline footnote", () => {
-        fc.assert(
+    soakIt("sanitized clipboard text always forms a closed inline footnote", async () => {
+        await fc.assert(
             fc.property(clipboardArb, (raw) => {
                 const content = sanitizeInlineFootnoteContent(raw);
                 if (content === "") return;
@@ -743,8 +743,8 @@ describe("editor helper invariants", () => {
         );
     });
 
-    soakIt("endOfWordOffset stays in range and never splits a surrogate pair", () => {
-        fc.assert(
+    soakIt("endOfWordOffset stays in range and never splits a surrogate pair", async () => {
+        await fc.assert(
             fc.property(
                 fc.string({ maxLength: 30, unit: "grapheme" }),
                 fc.nat(40),
@@ -829,8 +829,8 @@ const interruptedDocArb = fc
     });
 
 describe("interrupted-definition invariants over random documents", () => {
-    soakIt("lint is idempotent over interrupted-definition documents", () => {
-        fc.assert(
+    soakIt("lint is idempotent over interrupted-definition documents", async () => {
+        await fc.assert(
             fc.property(interruptedDocArb, optionsArb, (doc, options) => {
                 const once = lintFootnotes(doc, options);
                 expect(lintFootnotes(once, options)).toBe(once);
@@ -838,8 +838,8 @@ describe("interrupted-definition invariants over random documents", () => {
         );
     });
 
-    soakIt("the interrupter's protected lines survive lint as a multiset", () => {
-        fc.assert(
+    soakIt("the interrupter's protected lines survive lint as a multiset", async () => {
+        await fc.assert(
             fc.property(interruptedDocArb, definitionKeepingOptionsArb, (doc, options) => {
                 const out = lintFootnotes(doc, options);
                 const linesIn = normalizeEol(doc).text.split("\n");
@@ -861,11 +861,11 @@ describe("interrupted-definition invariants over random documents", () => {
         );
     });
 
-    soakIt("a %% block comment's lines are never fully blotted in the masked twin", () => {
+    soakIt("a %% block comment's lines are never fully blotted in the masked twin", async () => {
         // sheet 11: references inside a %% block are LIVE (they bind their
         // definitions and take numbers), so the block's lines stay out of
         // the protected mask even though their text is hidden
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const lines = normalizeEol(doc).text.split("\n");
                 const scan = readNote(lines);
@@ -894,8 +894,8 @@ describe("interrupted-definition invariants over random documents", () => {
 // (whole-block moves collapse runs of them).
 
 describe("definition-body conservation over random documents", () => {
-    soakIt("a column-0 definition's reference-free body lines stay in the note, in order", () => {
-        fc.assert(
+    soakIt("a column-0 definition's reference-free body lines stay in the note, in order", async () => {
+        await fc.assert(
             fc.property(docArb, keepingOptionsArb, (doc, options) => {
                 const text = normalizeEol(doc).text;
                 const lines = text.split("\n");
@@ -926,8 +926,8 @@ describe("definition-body conservation over random documents", () => {
         );
     });
 
-    soakIt("a quoted definition's reference-free lines stay in the note, in order", () => {
-        fc.assert(
+    soakIt("a quoted definition's reference-free lines stay in the note, in order", async () => {
+        await fc.assert(
             fc.property(docArb, keepingOptionsArb, (doc, options) => {
                 const text = normalizeEol(doc).text;
                 const lines = text.split("\n");
@@ -967,8 +967,8 @@ describe("definition-body conservation over random documents", () => {
 // ---------- scan and alert invariants (GLM hunt cycle 12 additions) ----------
 
 describe("scanner and alert invariants", () => {
-    soakIt("every column-0 definition start is a block's first line, and every block starts on a start", () => {
-        fc.assert(
+    soakIt("every column-0 definition start is a block's first line, and every block starts on a start", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const lines = normalizeEol(doc).text.split("\n");
                 const starts = readNote(lines).labelLines;
@@ -995,8 +995,8 @@ describe("scanner and alert invariants", () => {
         );
     });
 
-    soakIt("every alert names a footnote that really occurs in the note", () => {
-        fc.assert(
+    soakIt("every alert names a footnote that really occurs in the note", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const text = normalizeEol(doc).text;
                 const lines = text.split("\n");
@@ -1038,8 +1038,8 @@ describe("scanner and alert invariants", () => {
     // note change no fact about the lines before them. A state variable
     // that leaked past the blank-line branch (as several have) would fail
     // here the moment the generator leaves blanks at the end of a block.
-    soakIt("appending blank lines at the end changes no scan fact about the existing lines", () => {
-        fc.assert(
+    soakIt("appending blank lines at the end changes no scan fact about the existing lines", async () => {
+        await fc.assert(
             fc.property(docArb, fc.nat(3), (doc, extra) => {
                 const before = normalizeEol(doc).text.split("\n");
                 const after = [...before, ...Array.from({ length: extra }, () => "")];
@@ -1073,7 +1073,7 @@ describe("scanner and alert invariants", () => {
     // plain 1..k slots the pass hands out - a rename that reached a named
     // footnote, or a numbered name minted past the slot count, breaks a
     // footnote's pairing with its definition.
-    soakIt("reindex conserves the non-numeric names and numbers the rest within 1..k", () => {
+    soakIt("reindex conserves the non-numeric names and numbers the rest within 1..k", async () => {
         const nameSets = (text: string): { named: Set<string>; numbered: Set<string> } => {
             const lines = normalizeEol(text).text.split("\n");
             const reading = readNote(lines);
@@ -1090,7 +1090,7 @@ describe("scanner and alert invariants", () => {
             for (const { name } of reading.definitions) (/^\d+$/.test(name) ? numbered : named).add(name.toLowerCase());
             return { named, numbered };
         };
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const before = nameSets(doc);
                 const after = nameSets(reindexFootnotes(doc, { renumberNamedFootnotes: false }));

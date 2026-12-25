@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { deleteFootnoteEverywhere } from "../../src/commands/delete-footnote";
@@ -152,8 +152,8 @@ describe("properties over container-heavy label shapes", () => {
     // own line or holds the footnote. An underline that is only paragraph
     // text (no block starts on it) may go with its label, so this check
     // leaves such lines out.
-    it("Delete footnote everywhere keeps every line that starts a block of its own, other than the label's line and lines holding the footnote", { timeout: 600_000 }, () => {
-        fc.assert(
+    it("Delete footnote everywhere keeps every line that starts a block of its own, other than the label's line and lines holding the footnote", { timeout: 600_000 }, async () => {
+        await fc.assert(
             fc.property(shapeArb, ({ lines, name }) => {
                 const reading = readNote(lines);
                 const plan = deleteFootnoteEverywhere(lines.join("\n"), name) as { kind: string; markdown?: string };

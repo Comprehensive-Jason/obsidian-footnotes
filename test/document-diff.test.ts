@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { lineDiffChanges } from "../src/editor/document-diff";
@@ -68,10 +68,10 @@ describe("lineDiffChanges", () => {
         expect(changes.every((c) => c.from >= "a[^1]\n".length)).toBe(true);
     });
 
-    it("reproduces the after text for any pair of documents", () => {
+    it("reproduces the after text for any pair of documents", async () => {
         const lineArb = fc.constantFrom("", "a", "b[^1]", "[^1]: one", "[^2]: two", "    cont", "# H", "tail");
         const docArb = fc.array(lineArb, { maxLength: 12 }).map((lines) => lines.join("\n"));
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, docArb, (before, after) => {
                 const changes = lineDiffChanges(before, after);
                 expect(apply(before, changes)).toBe(after);

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { docArb } from "./arbitraries";
@@ -211,8 +211,8 @@ function liveNames(markdown: string): string[] {
 describe("delete property", () => {
     fc.configureGlobal({ numRuns: Number(process.env.FC_NUM_RUNS ?? 200) });
 
-    it("is total, and after a deletion no live reference or definition of the name remains, and deleting again finds nothing", () => {
-        fc.assert(
+    it("is total, and after a deletion no live reference or definition of the name remains, and deleting again finds nothing", async () => {
+        await fc.assert(
             fc.property(docArb, fc.nat(1000), (raw, pick) => {
                 const names = [...new Set(liveNames(raw))];
                 if (names.length === 0) {

@@ -1,6 +1,6 @@
 import { readNote } from "../src/parsing/note-reading";
 import { judgeEdit } from "../src/editor/result-gate";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { docArb } from "./arbitraries";
@@ -78,7 +78,7 @@ describe("fixLazyDefinitions inserts the blank line a hidden definition needs", 
         expect(fixLazyDefinitions(inline)).toBe(inline);
     });
 
-    it("never leaves a lazy label behind, and only ever inserts blank or bare-quote lines", { timeout: 30_000 }, () => {
+    it("never leaves a lazy label behind, and only ever inserts blank or bare-quote lines", { timeout: 30_000 }, async () => {
         const isInsertable = (line: string) => /^ {0,3}(?:>[ \t]?)*$/.test(line) && line.trimEnd() === line;
         // the protected lines of a note, as a sorted list of their text: the
         // swallow guard's own measure of "the blank line would change how
@@ -88,7 +88,7 @@ describe("fixLazyDefinitions inserts the blank line a hidden definition needs", 
             const reading = readNote(lines);
             return lines.filter((_, i) => reading.protectedLines[i]).sort().join("\u0000");
         };
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const fixed = fixLazyDefinitions(doc);
                 // A lazy label may only be left behind when the blank line

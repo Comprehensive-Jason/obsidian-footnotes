@@ -18,7 +18,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { noticeCalls } from "../test/mocks/obsidian";
 import { docArb } from "../test/arbitraries";
@@ -330,7 +330,7 @@ async function main() {
     const docsDir = path.join(vaultRoot, "Property Corpus 2026-08-12 v2");
     fs.rmSync(docsDir, { recursive: true, force: true });
     fs.mkdirSync(docsDir, { recursive: true });
-    const docs = fc.sample(docArb, { seed, numRuns: 100 });
+    const docs = await fc.sample(docArb, { seed, numRuns: 100 });
     docs.forEach((doc, i) => {
         fs.writeFileSync(
             path.join(docsDir, `Sample ${String(i + 1).padStart(3, "0")}.md`),
@@ -357,7 +357,7 @@ Review prompts:
     fs.mkdirSync(entryDir, { recursive: true });
     let written = 0;
     for (const [k, kind] of KINDS.entries()) {
-        const scenarios = fc.sample(scenarioArb, {
+        const scenarios = await fc.sample(scenarioArb, {
             seed: seed + k + 1,
             numRuns: 10,
         });

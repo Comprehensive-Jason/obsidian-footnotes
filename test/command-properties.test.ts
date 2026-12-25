@@ -2,7 +2,7 @@ import { readNote } from "../src/parsing/note-reading";
 import { underlinedDefinitionLabelNames } from "../src/linting/rules/remove-orphaned-references";
 import { lazyDefinitionLabelNames } from "../src/linting/rules/remove-orphaned-references";
 import { Editor, EditorChange, EditorPosition } from "obsidian";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { docArb } from "./arbitraries";
@@ -296,7 +296,7 @@ const typedBodyArb = fc.oneof(
 describe("creation-command invariants over random documents", () => {
     soakIt("a press never throws and never loses a protected line", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 const protectedBefore = readNote(lines).protectedLines;
                 const doc = await press(lines, cursor, command, settings);
                 // multiset conservation, like the lint property: protected
@@ -320,7 +320,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("a press with the caret on a protected line edits nothing", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 if (!readNote(lines).protectedLines[cursor.line]) return;
                 const doc = await press(lines, cursor, command, settings);
                 // the CURSOR may still move: a protected math/comment
@@ -339,7 +339,7 @@ describe("creation-command invariants over random documents", () => {
     // instead, so those lines are left to it.
     soakIt("a press with the caret in a line's block syntax edits nothing", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 const reading = readNote(lines);
                 if (cursor.ch >= reading.blockSyntaxEnd(cursor.line) || reading.definitionAt(cursor.line) !== null) return;
                 const doc = await press(lines, cursor, command, settings);
@@ -350,7 +350,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("raw-shape deltas stay inside each command's contract", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 const shapesBefore = rawShapeCount(lines);
                 // a caret strictly inside an existing raw shape (an escaped
                 // "\[^80]" is lifeless text no guard owns) lets the
@@ -385,7 +385,7 @@ describe("creation-command invariants over random documents", () => {
         // created dead by the press itself (the escaped-"[^N]" and
         // "^"-swallowed insertion bugs this suite caught)
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 const namesBefore = rawNamesFolded(lines);
                 const doc = await press(lines, cursor, command, settings);
                 const after = doc.lines.join("\n");
@@ -407,7 +407,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("the FULL NAMED FLOW: plant, type a name, re-press, type the definition", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 pressArb,
                 typedNameArb,
                 typedBodyArb,
@@ -529,7 +529,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("the FULL INLINE FLOW: plant, type the body, re-press hops out (or warns while empty)", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 pressArb,
                 typedBodyArb,
                 async ({ lines, cursor, settings }, body) => {
@@ -572,7 +572,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("paste survives ARBITRARY clipboard content end to end", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 pressArb,
                 // multi-line, tabbed, CJK, padded clipboards too - bare
                 // fc.string never produces a newline (review D7)
@@ -844,7 +844,7 @@ describe("creation-command invariants over random documents", () => {
     // bug-selection-of-quoted-code-carries-quote-markers).
     soakIt("the section heading setting never decides whether a selection converts", async () => {
         await fc.assert(
-            fc.asyncProperty(selectionPressArb, async ({ lines, span, selection, settings }) => {
+            fc.property(selectionPressArb, async ({ lines, span, selection, settings }) => {
                 const press = async (enableFootnoteSectionHeading: boolean) => {
                     resetNotices();
                     const doc = pressEditor(lines, span.from, selection);
@@ -858,7 +858,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("converting a selection moves EXACTLY the selected text", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 selectionPressArb,
                 fc.constantFrom<CommandName>("autonum", "inline"),
                 async ({ lines, span, selection, settings }, command) => {
@@ -1041,7 +1041,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("on a selection, paste REDIRECTS and named DEFERS to its modal - neither edits", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 selectionPressArb,
                 fc.constantFrom<CommandName>("named", "paste"),
                 async ({ lines, span, selection, settings }, command) => {
@@ -1076,7 +1076,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("multiple selection ranges warn and edit nothing (all four keys)", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 pressArb,
                 fc.nat(1000),
                 fc.nat(1000),
@@ -1112,7 +1112,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("the autonum press mints exactly the next free number (2026-09-16 hunt)", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 if (command !== "autonum") return;
                 const shapesBefore = rawShapeCount(lines);
                 const defsBefore = definitionNamesFolded(lines);
@@ -1139,7 +1139,7 @@ describe("creation-command invariants over random documents", () => {
 
     soakIt("two consecutive presses never nest footnote brackets", async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 pressArb,
                 fc.constantFrom<CommandName>("autonum", "named", "inline", "paste"),
                 async ({ lines, cursor, command, settings }, secondCommand) => {
@@ -1205,7 +1205,7 @@ const ALLOWED_MULTI_DELTAS: Record<CommandName, number[]> = {
 describe("multi-caret press invariants over random documents", () => {
     soakIt("the FULL MULTI-CARET NAMED flow: plant, type the name once, re-press creates the ONE shared definition (2026-09-16 hunt)", async () => {
         await fc.assert(
-            fc.asyncProperty(multiPressArb, typedNameArb, async ({ lines, carets, settings }, name) => {
+            fc.property(multiPressArb, typedNameArb, async ({ lines, carets, settings }, name) => {
                 sharedFakePlugin(
                     {
                         ...settings,
@@ -1418,7 +1418,7 @@ describe("multi-caret press invariants over random documents", () => {
         .filter((press): press is NonNullable<typeof press> => press !== null);
     soakIt("a two-caret press never adds a nested footnote inside a quoted definition", async () => {
         await fc.assert(
-            fc.asyncProperty(quotedInteriorPressArb, async (press) => {
+            fc.property(quotedInteriorPressArb, async (press) => {
                 const { lines, carets, settings } = press;
                 const before = nestedQuotedNames(lines);
                 const doc = fakeMultiEditor(lines, {
@@ -1435,7 +1435,7 @@ describe("multi-caret press invariants over random documents", () => {
 
     soakIt("a two-caret press never throws, edits atomically, and stays in the shape envelope", async () => {
         await fc.assert(
-            fc.asyncProperty(multiPressArb, async ({ lines, carets, command, settings }) => {
+            fc.property(multiPressArb, async ({ lines, carets, command, settings }) => {
                 const shapesBefore = rawShapeCount(lines);
                 // a caret strictly inside an existing raw shape (an escaped
                 // "\[^80]" is lifeless text no guard owns) lets the
@@ -1497,8 +1497,8 @@ const renameArb = fc
     }));
 
 describe("rename invariants over random documents", () => {
-    soakIt("planFootnoteRename never throws, and a 'renamed' plan conserves protected lines and the footnote census", () => {
-        fc.assert(
+    soakIt("planFootnoteRename never throws, and a 'renamed' plan conserves protected lines and the footnote census", async () => {
+        await fc.assert(
             fc.property(renameArb, ({ lines, namePick, newName }) => {
                 const doc = fakeMultiEditor(lines, { wholeDoc: true });
                 const ctx = docContext(doc);
@@ -1545,8 +1545,8 @@ const plainWordArb = fc
     .map(([word, pick]) => ({ word, at: 1 + (pick % Math.max(1, word.length - 1)) }));
 
 describe("the selection word model over plain words", () => {
-    soakIt("startOfWordOffset and endOfWordForSelection agree on one word's span", () => {
-        fc.assert(
+    soakIt("startOfWordOffset and endOfWordForSelection agree on one word's span", async () => {
+        await fc.assert(
             fc.property(plainWordArb, ({ word, at }) => {
                 // an offset strictly inside the word: the start walk reaches
                 // the word's first character, the end walk its last
@@ -1591,7 +1591,7 @@ const interruptedPressArb = fc
 describe("press invariants around interrupted definitions", () => {
     soakIt("a press never edits a protected line above the caret", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 // a definition appended above the caret shifts the lines
                 // under it, so the protected lines are compared as a
                 // multiset of their text, not by index (GLM's original
@@ -1612,7 +1612,7 @@ describe("press invariants around interrupted definitions", () => {
 
     soakIt("the definition a press appends starts a real definition in the after-scan", async () => {
         await fc.assert(
-            fc.asyncProperty(interruptedPressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(interruptedPressArb, async ({ lines, cursor, command, settings }) => {
                 const doc = await press(lines, cursor, command, settings);
                 const before = new Set<string>(lines);
                 const appended: number[] = [];
@@ -1689,7 +1689,7 @@ const quotedPressArb = fc
 describe("quoted-definition press invariants over random documents", () => {
     soakIt("no creation press edits inside a quoted definition", async () => {
         await fc.assert(
-            fc.asyncProperty(quotedPressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(quotedPressArb, async ({ lines, cursor, command, settings }) => {
                 const doc = await press(lines, cursor, command, settings);
                 expect(doc.lines.join("\n")).toBe(lines.join("\n"));
             }),
@@ -1710,7 +1710,7 @@ describe("quoted-definition press invariants over random documents", () => {
 describe("press definition-census invariants over random documents", () => {
     soakIt("a press adds at most one definition name, and a dropped one is reclassified, never deleted", async () => {
         await fc.assert(
-            fc.asyncProperty(pressArb, async ({ lines, cursor, command, settings }) => {
+            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
                 const before = definitionNamesFolded(lines);
                 const doc = await press(lines, cursor, command, settings);
                 const after = definitionNamesFolded(doc.lines);

@@ -1,6 +1,6 @@
 import { ChangeSet, Text } from "@codemirror/state";
 import { EditorChange, EditorPosition } from "obsidian";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { composeChanges, mapPosition, simulateChanges, simulatedAnchor } from "../src/editor/insertion-liveness";
@@ -66,8 +66,8 @@ function toEditorChanges(lines: string[], spans: Span[]): EditorChange[] {
 }
 
 describe("simulateChanges against a real CodeMirror ChangeSet", () => {
-    it("applies random non-overlapping change sets identically", () => {
-        fc.assert(
+    it("applies random non-overlapping change sets identically", async () => {
+        await fc.assert(
             fc.property(
                 docArb.chain((lines) => fc.tuple(fc.constant(lines), spansArb(lines.join("\n").length))),
                 ([lines, spans]) => {
@@ -84,8 +84,8 @@ describe("simulateChanges against a real CodeMirror ChangeSet", () => {
         );
     });
 
-    it("lands every change where CodeMirror maps its start", () => {
-        fc.assert(
+    it("lands every change where CodeMirror maps its start", async () => {
+        await fc.assert(
             fc.property(
                 docArb.chain((lines) => fc.tuple(fc.constant(lines), spansArb(lines.join("\n").length))),
                 ([lines, spans]) => {
@@ -156,8 +156,8 @@ describe("composeChanges and mapPosition against a real CodeMirror ChangeSet", (
             return fc.tuple(fc.constant(lines), fc.constant(first), fc.constant(middle.split("\n")), spansArb(middle.length));
         });
 
-    it("one composed change list lands exactly what the two steps land", () => {
-        fc.assert(
+    it("one composed change list lands exactly what the two steps land", async () => {
+        await fc.assert(
             fc.property(twoStepArb, ([lines, first, middle, second]) => {
                 const original = Text.of(lines);
                 const firstSet = ChangeSet.of(
@@ -183,8 +183,8 @@ describe("composeChanges and mapPosition against a real CodeMirror ChangeSet", (
         );
     });
 
-    it("maps a position the way CodeMirror's mapPos does, on either side", () => {
-        fc.assert(
+    it("maps a position the way CodeMirror's mapPos does, on either side", async () => {
+        await fc.assert(
             fc.property(
                 docArb.chain((lines) =>
                     fc.tuple(

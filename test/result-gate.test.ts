@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { docArb } from "./arbitraries";
@@ -45,8 +45,8 @@ describe("a note compared with itself", () => {
         // about 6,000 notes, each read once: a few seconds on a busy machine
     }, 60_000);
 
-    it("passes for every note the property generator makes", () => {
-        fc.assert(
+    it("passes for every note the property generator makes", async () => {
+        await fc.assert(
             fc.property(docArb, (doc) => {
                 const lines = doc.split("\n");
                 expect(judgeEdit(lines, [...lines], {})).toEqual({ pass: true });
@@ -397,10 +397,10 @@ describe("renames", () => {
 });
 
 describe("the stretches the gate looks at", () => {
-    it("never change a verdict but check 5's: the gate looking at the stretches an edit can have changed says what it says looking at the whole note", () => {
+    it("never change a verdict but check 5's: the gate looking at the stretches an edit can have changed says what it says looking at the whole note", async () => {
         const lineArb = fc.constantFrom("", "text", "more text[^1]", "[^1]: def", "    indented", "> quote", "- item", "# Heading", "===", "---", "$$", "```", "| a | b |", "| --- | --- |", "%%", "[^2]: two", "[ref]: http://u", "see [x][ref]", "[^]", "^[inline]");
         const editArb = fc.record({ at: fc.nat(), kind: fc.constantFrom("replace", "insert", "delete", "press"), line: lineArb });
-        fc.assert(
+        await fc.assert(
             fc.property(docArb, fc.array(editArb, { minLength: 1, maxLength: 3 }), (doc, edits) => {
                 const before = doc.split("\n");
                 const after = [...before];

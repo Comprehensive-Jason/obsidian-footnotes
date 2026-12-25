@@ -1,5 +1,5 @@
 import { EditorPosition } from "obsidian";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { docArb } from "./arbitraries";
@@ -202,13 +202,13 @@ describe("rename property", () => {
 
     it(
         "renameTargetAtCursor is total and truthful at ANY caret (the menu gate)",
-        () => {
+        async () => {
             // the right-click menu shows "Rename footnote" exactly when this
             // resolver returns a name - so at any caret in any document it
             // must never throw, never fire inside protected text, only name
             // footnotes the document really has, and always hand
             // planFootnoteRename something it can answer
-            fc.assert(
+            await fc.assert(
                 fc.property(
                     docArb,
                     fc.nat(1000),
@@ -287,8 +287,8 @@ describe("rename property", () => {
 
     it(
         "a successful rename maps the name everywhere and touches nothing else",
-        () => {
-            fc.assert(
+        async () => {
+            await fc.assert(
                 fc.property(
                     docArb,
                     fc.nat(1000),

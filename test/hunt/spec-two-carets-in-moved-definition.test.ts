@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { replaceMinimal } from "../../src/editor/write-back";
@@ -168,8 +168,8 @@ function definitionBlocks(text: string) {
 }
 
 describe("property: two carets in one definition and one on prose all land right", () => {
-    it("each caret in the definition keeps its place in the definition's text, the prose caret keeps its line and column", () => {
-        fc.assert(
+    it("each caret in the definition keeps its place in the definition's text, the prose caret keeps its line and column", async () => {
+        await fc.assert(
             fc.property(noteArb, fc.nat(), fc.nat(), fc.nat(), fc.nat(), fc.nat(), fc.nat(), ({ before, refOrder }, pickDef, pickLineA, pickChA, pickLineB, pickChB, pickProse) => {
                 const after = lintFootnotes(before, {});
                 const a = before.split("\n");

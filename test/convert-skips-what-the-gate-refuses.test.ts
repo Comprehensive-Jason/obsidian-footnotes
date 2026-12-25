@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { convertInlineFootnotesToNormal, convertInlineToNormalCommand, convertNormalFootnotesToInline, convertNormalToInlineCommand } from "../src/commands/convert-footnotes";
@@ -182,8 +182,8 @@ const inlineCount = (lines: string[]) => {
 };
 
 describe("never a half-applied footnote", () => {
-    it("normal to inline: each defined name is converted whole or left whole", () => {
-        fc.assert(
+    it("normal to inline: each defined name is converted whole or left whole", async () => {
+        await fc.assert(
             fc.property(noteArb, (note) => {
                 const result = convertNormalFootnotesToInline(note);
                 const before = footnoteCounts(note.split("\n"));
@@ -199,8 +199,8 @@ describe("never a half-applied footnote", () => {
         );
     }, PropertyTimeLimit);
 
-    it("inline to normal: a footnote converted has its reference and definition, the others stay inline, and it is one transaction", () => {
-        fc.assert(
+    it("inline to normal: a footnote converted has its reference and definition, the others stay inline, and it is one transaction", async () => {
+        await fc.assert(
             fc.property(noteArb, (note) => {
                 resetNotices();
                 const lines = note.split("\n");
