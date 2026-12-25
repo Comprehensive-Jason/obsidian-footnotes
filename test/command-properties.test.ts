@@ -824,6 +824,16 @@ describe("creation-command invariants over random documents", () => {
         });
     }
 
+    /**
+     * `text` as compared with what a selection starting on `line` moved: in
+     * a list item the item's indent stays behind on every line (pin
+     * bug-selection-in-list-item-keeps-item-indent, which checks how much of
+     * it), so there each line is compared without the spaces it begins with.
+     */
+    function lessItemIndent(lines: string[], line: number, text: string): string {
+        return /listItem/.test(readNote(lines).lineBlocks[line]) ? text.replace(/^[ \t]+/gm, "") : text;
+    }
+
     // The heading the press writes says nothing about whether the selection
     // can be converted. Three ways to break a line passed with the setting
     // on alone (2026-12-24, pin
@@ -879,10 +889,14 @@ describe("creation-command invariants over random documents", () => {
                     // (The inline key is single-line-only, so it can never
                     // legitimately move a protected line - a regression
                     // would fail the exact-conservation branch.)
+                    // A first line counts as whole from where its quotes
+                    // and list items end: code in a quote moves without
+                    // the quote's marks (Jason's ruling, 2026-12-24).
+                    const ownStart = (i: number) => readNote(lines).containerEnd(i);
                     const strictlyInside = (i: number) =>
                         trimmed !== null &&
                         (i > trimmed.from.line ||
-                            (i === trimmed.from.line && trimmed.from.ch === 0)) &&
+                            (i === trimmed.from.line && trimmed.from.ch <= ownStart(i))) &&
                         (i < trimmed.to.line ||
                             (i === trimmed.to.line &&
                                 trimmed.to.ch === lines[i].length));
@@ -913,9 +927,9 @@ describe("creation-command invariants over random documents", () => {
                                         : firstLine
                                     : `    ${spanLines(lines, trimmed.from, trimmed.to)[i - trimmed.from.line]}`;
                             expect(
-                                doc.lines.join("\n"),
+                                lessItemIndent(lines, trimmed.from.line, doc.lines.join("\n")),
                                 `contained protected line lost: ${JSON.stringify(lines[i])}`,
-                            ).toContain(carried);
+                            ).toContain(lessItemIndent(lines, trimmed.from.line, carried));
                             continue;
                         }
                         const left = counts.get(lines[i]) ?? 0;
@@ -992,7 +1006,9 @@ describe("creation-command invariants over random documents", () => {
                         const seeded = fenceFirst ? bodyOf(`\n${selText}`) : bodyOf(selText);
                         found =
                             reference !== null &&
-                            doc.lines.join("\n").includes(`[^${reference[1]}]: ${seeded}`);
+                            lessItemIndent(lines, trimmed.from.line, doc.lines.join("\n")).includes(
+                                lessItemIndent(lines, trimmed.from.line, `[^${reference[1]}]: ${seeded}`),
+                            );
                     }
                     // A run of whole list items moves out of its list, and
                     // the reference goes to the end of the text above it: the

@@ -18,7 +18,7 @@ import { simulateChanges } from "../editor/insertion-liveness";
 import { readCell } from "../parsing/cell-reading";
 import { cellFootnotes, cellImageStarts, footnotesOn, imageStartsOn } from "../parsing/landing";
 import { NoteReading, readNote } from "../parsing/note-reading";
-import { quoteDepth, quoteMarkersEnd } from "../parsing/quote-markers";
+import { quoteMarkersEnd } from "../parsing/quote-markers";
 import { GateReason, GateVerdict, judgeEdit } from "../editor/result-gate";
 import {
     autonumFootnoteId,
@@ -494,10 +494,11 @@ export function selectionPressHandled(
     // kept they drew a quote box around half of the footnote (Fable review
     // 2026-11-11, pin bug-selection-in-quote-carries-quote-markers; past
     // the first paragraph too, Jason's ruling 2026-12-24, pin
-    // bug-selection-past-quote-paragraph-keeps-quote-markers). A selection
-    // that takes the first line's "> " too takes the quote whole, markers
-    // and all (bug-block-first-line-on-label).
-    const text = textInsideQuotes(ctx.lines, ctx.reading(), trimmed.from, trimmed.to);
+    // bug-selection-past-quote-paragraph-keeps-quote-markers). A list item's
+    // indent stays behind the same way. A selection that takes the first
+    // line's "> " too takes the quote whole, markers and all
+    // (bug-block-first-line-on-label).
+    const text = textInsideContainers(ctx.lines, ctx.reading(), trimmed.from, trimmed.to);
     const notices = selectionNotices(selected);
     // The new reference sits snug against the text in front of the
     // selection, so the run of whitespace before it is replaced along with
@@ -1039,42 +1040,82 @@ function startsInLaterQuoteMarker(reading: NoteReading, lines: readonly string[]
 }
 
 /**
- * The text between `from` and `to`, as rangeText gives it but without the
- * markers ("> ", "> > ") of the quotes the selection starts inside, on each
- * later line those quotes go on over. It starts inside a quote when it
- * leaves that quote's marker out on its first line. A quote whose marker it
- * takes, or that starts further down, is part of the text and keeps its
- * markers, and so does a ">" that code holds. A list item's indent stays:
- * in the footnote it is only more indentation, which draws nothing.
+ * The text between `from` and `to`, as rangeText gives it but without what
+ * the quotes and list items the selection starts inside put in front of
+ * each later line: a quote's marker ("> ") and an item's indent. They go
+ * for as long as those quotes and items go on.
+ *
+ * The selection starts inside a quote or an item when it leaves that one's
+ * marker out on its first line. One whose marker it takes, or that starts
+ * further down, is part of the text and keeps its markers, and so does a
+ * ">" or an indent that belongs to code. An item's indent used to stay, on
+ * every line but the first: code showed it, and a tab's worth of it kept
+ * the closing fence from closing (pin
+ * bug-selection-in-list-item-keeps-item-indent, 2026-12-24).
  */
-function textInsideQuotes(lines: readonly string[], reading: NoteReading, from: EditorPosition, to: EditorPosition): string {
+function textInsideContainers(lines: readonly string[], reading: NoteReading, from: EditorPosition, to: EditorPosition): string {
     if (from.line === to.line) return rangeText(lines, from, to);
     const first = lines[from.line] ?? "";
-    let quotes = quoteDepth(reading, from.line);
-    while (quotes > 0 && quoteMarkersEnd(reading, from.line, first, quotes) > from.ch) quotes--;
-    // The blocks around the selection's start, outermost first, that every
-    // line so far has stayed inside. A line that leaves one ends it for the
-    // lines below as well: a quote further down is another quote.
-    let around = blocksOf(reading, from.line);
+    const syntaxEnd = Math.max(from.ch, reading.containerEnd(from.line));
+    // The containers it starts inside, outermost first: all the first line
+    // sits in, less those whose marker the selection takes. A list item goes
+    // with the list around it.
+    const inside = containersOn(reading, from.line);
+    const taken = TakenMarkers.exec(first.slice(from.ch, syntaxEnd))?.[0].match(/>|[-*+]|\d+[.)]/g)?.length ?? 0;
+    for (let marker = 0; marker < taken; marker++) if (inside.pop() === "listItem") inside.pop();
+    const indent = inside[inside.length - 1] === "listItem" ? itemIndent(first.slice(0, Math.min(from.ch, reading.containerEnd(from.line)))) : 0;
+    // How many of them every line so far has stayed inside. A line that
+    // leaves one ends it for the lines below as well: a quote further down
+    // is another quote.
+    let goingOn = inside.length;
     const parts = [first.slice(from.ch)];
     for (let line = from.line + 1; line <= to.line; line++) {
         const whole = lines[line] ?? "";
         const end = line === to.line ? to.ch : whole.length;
-        const here = blocksOf(reading, line);
-        const left = around.findIndex((block, i) => here[i] !== block);
-        if (left !== -1) around = around.slice(0, left);
-        const goingOn = Math.min(quotes, around.filter((block) => block === "blockquote").length);
-        parts.push(whole.slice(Math.min(quoteMarkersEnd(reading, line, whole, goingOn), end), end));
+        const here = containersOn(reading, line);
+        while (inside.slice(0, goingOn).some((block, i) => here[i] !== block)) goingOn--;
+        const quotesOn = inside.slice(0, goingOn).filter((block) => block === "blockquote").length;
+        const markers = quoteMarkersEnd(reading, line, whole, quotesOn);
+        const start = goingOn === inside.length ? indentEnd(whole.slice(0, reading.containerEnd(line)), markers, indent) : markers;
+        parts.push(whole.slice(Math.min(start, end), end));
     }
     return parts.join("\n");
 }
 
-/** The quotes and lists that `line` sits in, outermost first. The reading's "^", which marks a block that starts on the line, is taken off, and so is the block the line's own text is in. */
-function blocksOf(reading: NoteReading, line: number): string[] {
+/** The markers of quotes and list items at the start of a text, a task's checkbox and a callout's "[!note]" left out. */
+const TakenMarkers = /^(?:[ \t]*(?:>|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t])))*/;
+
+/** The quotes, lists, and list items that `line` sits in, outermost first, without the reading's "^", which marks one that starts on the line. */
+function containersOn(reading: NoteReading, line: number): string[] {
     return (reading.lineBlocks[line] ?? "")
         .split(" ")
         .map((block) => block.replace("^", ""))
-        .filter((block) => ["blockquote", "list", "listItem"].includes(block));
+        .filter((block) => ["blockquote", "list", "list.ordered", "listItem"].includes(block));
+}
+
+/**
+ * How many columns in from its quotes a list item's text begins, read off
+ * `before`, what stands in front of the text on one of the item's lines:
+ * the item's marker with the space after it, or its indent. A task's
+ * checkbox is no part of it: the item's other lines begin below the box.
+ */
+function itemIndent(before: string): number {
+    const afterQuotes = before.replace(/^.*> ?/, "");
+    return columnsOf(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*/.exec(afterQuotes)?.[0] ?? "");
+}
+
+/** The column in `text` where an indent of `columns` columns that begins at `start` ends, or where the spaces and tabs run out. A tab that reaches past it goes whole, as each line indented with tabs has it. */
+function indentEnd(text: string, start: number, columns: number): number {
+    let end = start;
+    while (/[ \t]/.test(text[end] ?? "") && columnsOf(text.slice(start, end)) < columns) end++;
+    return end;
+}
+
+/** How many columns `text` takes up, a tab reaching to the next multiple of four. */
+function columnsOf(text: string): number {
+    let columns = 0;
+    for (const char of text) columns += char === "\t" ? 4 - (columns % 4) : 1;
+    return columns;
 }
 
 /** The text between `from` and `to`, lines joined with "\n". This is a stand-in for the editor's own getRange that also works against the fake editor the tests use. */

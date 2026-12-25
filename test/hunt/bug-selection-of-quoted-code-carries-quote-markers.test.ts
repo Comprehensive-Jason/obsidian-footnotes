@@ -20,9 +20,10 @@ import { DEFAULT_SETTINGS } from "../../src/settings";
 // What happened: the note became "> [^1]", and the footnote's code block
 // read "> code" and "> ```", with nothing closing it.
 //
-// What should happen: the same as with the setting off, which refuses the
-// selection. Selected from the left margin, the quote moves into the
-// footnote whole, with either setting.
+// What should happen: the code moves without the marks and the quote keeps
+// the reference, with either setting (Jason's ruling, 2026-12-24; it was
+// refused for a day, as with the setting off). Selected from the left
+// margin, the quote moves into the footnote whole.
 //
 // Cause: the result gate judges a stretch of edited lines leniently when it
 // holds text the action writes from outside the note. The section heading
@@ -46,16 +47,29 @@ async function convertTo(lines: string[], from: { line: number; ch: number }, to
 }
 
 describe.each([true, false])("a selection of a quote's code, with the section heading setting %s", (heading) => {
+    const section = heading ? ["# Footnotes", ""] : [];
     it.each([
-        ["from just after the quote marker", ["Text.", "", "> ```", "> code", "> ```"], { line: 2, ch: 1 }],
-        ["from its first backtick", ["Text.", "", "> ```", "> code", "> ```"], { line: 2, ch: 2 }],
-        ["in a callout", ["> [!note] Title", "> ```", "> code", "> ```"], { line: 1, ch: 2 }],
-        ["in a quote inside a quote", ["Text.", "", "> > ```", "> > code", "> > ```"], { line: 2, ch: 4 }],
-        ["that is a math block", ["Text.", "", "> $$", "> x", "> $$"], { line: 2, ch: 2 }],
-    ])("%s is refused, and the note stays as it was", async (_, lines, from) => {
-        const { after, notices } = await convert(lines, from, heading);
+        ["from just after the quote marker", ["Text.", "", "> ```", "> code", "> ```"], { line: 2, ch: 1 }, ["Text.", "", "> [^1]"], ["[^1]: ", "    ```", "    code", "    ```"]],
+        ["from its first backtick", ["Text.", "", "> ```", "> code", "> ```"], { line: 2, ch: 2 }, ["Text.", "", "> [^1]"], ["[^1]: ", "    ```", "    code", "    ```"]],
+        ["in a callout", ["> [!note] Title", "> ```", "> code", "> ```"], { line: 1, ch: 2 }, ["> [!note] Title", "> [^1]"], ["[^1]: ", "    ```", "    code", "    ```"]],
+        ["in a quote inside a quote", ["Text.", "", "> > ```", "> > code", "> > ```"], { line: 2, ch: 4 }, ["Text.", "", "> > [^1]"], ["[^1]: ", "    ```", "    code", "    ```"]],
+        ["that is a math block", ["Text.", "", "> $$", "> x", "> $$"], { line: 2, ch: 2 }, ["Text.", "", "> [^1]"], ["[^1]: $$", "    x", "    $$"]],
+    ])("%s moves the code without the marks", async (_, lines, from, left, definition) => {
+        const { after } = await convert(lines, from, heading);
+        expect(after).toEqual([...left, "", ...section, ...definition]);
+    });
+
+    it("between two paragraphs leaves both in the quote", async () => {
+        const lines = ["> One.", ">", "> ```", "> code", "> ```", ">", "> Two."];
+        const { after } = await convertTo(lines, { line: 2, ch: 2 }, { line: 4, ch: 5 }, { enableFootnoteSectionHeading: heading });
+        expect(after).toEqual(["> One.", ">", "> [^1]", ">", "> Two.", "", ...section, "[^1]: ", "    ```", "    code", "    ```"]);
+    });
+
+    it("that takes only part of the code is refused", async () => {
+        const lines = ["Text.", "", "> ```", "> code", "> more", "> ```"];
+        const { after, notices } = await convertTo(lines, { line: 2, ch: 2 }, { line: 3, ch: 6 }, { enableFootnoteSectionHeading: heading });
         expect(after).toEqual(lines);
-        expect(notices).toEqual([SelectionFormattingNotice]);
+        expect(notices).toHaveLength(1);
     });
 
     it("from the left margin moves the quote whole", async () => {

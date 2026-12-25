@@ -1484,9 +1484,28 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
         const own = (line: number) => blocks(line).split(" ").pop() ?? "";
         const last = was[was.length - 1];
         if (was.length === 0 || !own(was[0]).startsWith("^")) return false;
-        if (last + 1 >= oldSide.lines.length || own(last + 1) === "" || own(last + 1).startsWith("^")) return true;
+        // a blank line inside a quote or a list item has only those as its blocks
+        const blankBelow = blocks(last + 1) === containersOf(blocks(last + 1));
+        if (last + 1 >= oldSide.lines.length || blankBelow || own(last + 1).startsWith("^")) return true;
         const unmarked = (line: number) => containersOf(blocks(line)).replace(/\^/g, "");
         return ownKind(blocks(last)) === "paragraph" && own(last + 1) === "paragraph" && unmarked(last) === unmarked(last + 1);
+    };
+    // Whether line `was` started code or math in a quote, and line `is` holds
+    // nothing but footnotes in that same quote: "> ```" became "> [^1]". The
+    // quote stands and all of the code went, as when a whole block outside a
+    // quote does (onlyFootnotes; Jason's ruling, 2026-12-24, pin
+    // bug-selection-of-quoted-code-carries-quote-markers).
+    const referenceForQuotedCode = (was: number, is: number) => {
+        const wasBlocks = oldSide.reading.lineBlocks[was] ?? "";
+        const held = (blocks: string) => containersOf(blocks).replace(/\^/g, "");
+        const text = newSide.lines[is] ?? "";
+        const depth = quoteDepth(newSide.reading, is);
+        return (
+            depth > 0 &&
+            ["code", "math"].includes(ownKind(wasBlocks)) &&
+            held(wasBlocks) === held(newSide.reading.lineBlocks[is] ?? "") &&
+            onlyFootnotes(text.slice(quoteMarkersEnd(newSide.reading, is, text, depth)))
+        );
     };
     // two lines lined up with each other: they read alike, and a line whose
     // text changed (its footnotes) did not become a lazy label
@@ -1597,7 +1616,8 @@ function blockShapeVerdict(oldSide: Side, newSide: Side, created: readonly Creat
             const pairs = usersText || was.length !== is.length ? Math.min(1, was.length, is.length) : was.length;
             for (let k = 0; k < pairs; k++) {
                 if (!usersText && reworded(was[k], is[k])) return refuse("other", 5, `line ${String(is[k])}: ${(newSide.lines[is[k]] ?? "").slice(0, 60)}`);
-                if (blankLine(oldSide, was[k]) || blankLine(newSide, is[k]) || lenient[is[k]] || (onlyFootnotes(newSide.lines[is[k]] ?? "") && cutsCleanly(was))) continue;
+                if (blankLine(oldSide, was[k]) || blankLine(newSide, is[k]) || lenient[is[k]]) continue;
+                if ((onlyFootnotes(newSide.lines[is[k]] ?? "") || referenceForQuotedCode(was[k], is[k])) && cutsCleanly(was)) continue;
                 const wasBlocks = oldSide.reading.lineBlocks[was[k]] ?? "";
                 const isBlocks = newSide.reading.lineBlocks[is[k]] ?? "";
                 // A line the action wrote its reference on is not the user's
