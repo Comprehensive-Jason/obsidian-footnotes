@@ -15,7 +15,7 @@ import { buildVault, PLUGIN_ID } from "./obsidian-app.mjs";
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const SDK = process.env.ANDROID_HOME ?? join(homedir(), "Android", "Sdk");
-const VAULT = "/storage/emulated/0/Documents/Live checks";
+export const VAULT = "/storage/emulated/0/Documents/Live checks";
 const KEYBOARD = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME";
 
 // The longest an emulator may live, in seconds. As with the desktop copies,

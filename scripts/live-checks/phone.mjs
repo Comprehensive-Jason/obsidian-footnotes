@@ -260,10 +260,17 @@ export class Phone extends Driver {
     /** Pastes one entry from the history Google's keyboard keeps of everything copied. */
     async pasteFromHistory(startsWith) {
         await this.keyboardUp();
-        await this.tapKeyboard("Open features menu");
-        // until the menu is open, its Clipboard button is a word suggestion,
-        // and a tap there types that word into the note
-        await sleep(700);
+        // Until the menu is open, its Clipboard button is a word suggestion,
+        // and a tap there types that word into the note. The tap that opens
+        // the menu is sometimes lost, so the screen is read after it, and it
+        // is made again, where the button is now, until the menu is there
+        // (2026-12-24: a fixed wait failed about one time in three).
+        const keyboardShows = async (label) => (await this.screenTexts()).find((n) => n.app.includes("inputmethod") && n.label === label);
+        for (let tries = 0; tries < 6 && !await keyboardShows("Clipboard"); tries++) {
+            const menu = await keyboardShows("Open features menu");
+            if (menu) await this.tap(menu);
+            await sleep(500);
+        }
         await this.tapKeyboard("Clipboard");
         await sleep(300);
         const seen = await this.screenTexts();

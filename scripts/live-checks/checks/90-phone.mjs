@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { sleep } from "../driver.mjs";
+import { VAULT } from "../phone-app.mjs";
 
 export const theme = "Phone";
 export const phone = true;
@@ -82,6 +83,31 @@ const popupLine = (t) => t.page.eval(() => {
         sideBySide: range.getClientRects()[0].left >= label.getBoundingClientRect().right - 1,
     };
 });
+
+/** A sync app's write: another app changes the note's file in the phone's storage, and Obsidian finds out by itself. */
+async function writeAsAnotherApp(t, path, text) {
+    const encoded = Buffer.from(text).toString("base64");
+    await t.adb.shell(`echo ${encoded} | base64 -d > '${VAULT}/${path}'`);
+}
+
+const readAsAnotherApp = async (t, path) => (await t.adb.call("shell", `cat '${VAULT}/${path}'`)).toString();
+
+const numbered = "Numbered footnote (insert / navigate)";
+
+/** Opens a note, presses the toolbar button on its "[^1]", and types at the end of the popup's text. */
+async function typeInPopup(t, text, words, toolbar = []) {
+    const path = await open(t, { toolbar: [`${PLUGIN}insert-autonumbered-footnote`, ...toolbar], text });
+    await t.caret("This note[^|1]");
+    await t.toolbar(numbered);
+    await t.popup();
+    await typeWords(t, words);
+    return path;
+}
+
+async function typeWords(t, words) {
+    await t.adb.shell(`input keyevent KEYCODE_MOVE_END; input text '${words.replaceAll(" ", "%s")}'`);
+    await t.page.until("the typed words in the popup", (words) => window.__live.popupText()?.includes(words), [words]);
+}
 
 export const checks = [
     {
@@ -445,6 +471,78 @@ export const checks = [
             }
             await t.expectHas("press on.[^1][^2][^3]", "[^1]: first\n[^2]: second\n[^3]: third");
             assert.deepEqual(await t.page.eval(() => window.__liveErrors.splice(0)), []);
+        },
+    },
+    {
+        name: "typing on in the popup after a sync app's change, then going to another note, keeps both",
+        settings: { enablePopupEditor: true },
+        async run(t) {
+            const other = "Another note[^1] with a first footnote.\n\n[^1]: its own definition\n";
+            const otherPath = await t.note(other);
+            const path = await typeInPopup(t, "This note[^1] has one.\n\n[^1]: this definition\n", " typed", ["switcher:open"]);
+            await writeAsAnotherApp(t, path, `Added elsewhere.\n\n${await readAsAnotherApp(t, path)}`);
+            await sleep(700);
+            await typeWords(t, " in the popup");
+            await t.toolbar("Open quick switcher");
+            await t.page.until("the quick switcher", () => document.activeElement?.matches(".prompt input"));
+            await t.adb.shell(`input text '${otherPath.replace(/\.md$/, "").replaceAll(" ", "%s")}'`);
+            await t.tapOn(".prompt .suggestion-item .suggestion-title", otherPath.replace(/\.md$/, ""));
+            await t.showsNote(otherPath);
+            await t.popupGone();
+            await sleep(2500);
+            assert.equal(await readAsAnotherApp(t, path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed in the popup\n");
+            assert.equal(await readAsAnotherApp(t, otherPath), other);
+        },
+    },
+    {
+        name: "leaving Obsidian for the home screen with the popup open, and a sync there meanwhile, loses nothing",
+        settings: { enablePopupEditor: true },
+        async run(t) {
+            const path = await typeInPopup(t, "This note[^1] has one.\n\n[^1]: this definition\n", " typed");
+            await t.adb.shell("input keyevent KEYCODE_HOME");
+            await sleep(3500);
+            const away = await readAsAnotherApp(t, path);
+            await writeAsAnotherApp(t, path, `Added elsewhere.\n\n${away}`);
+            await sleep(500);
+            await t.adb.shell("monkey -p md.obsidian -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1");
+            await sleep(2000);
+            assert.equal(away, "This note[^1] has one.\n\n[^1]: this definition typed\n", "the file while Obsidian was away");
+            if (await t.page.eval(() => !!window.__live.popup())) {
+                await t.toolbar(numbered);
+                await t.popupGone();
+            }
+            await sleep(2500);
+            assert.equal(await readAsAnotherApp(t, path), "Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed\n");
+            await t.expectText("Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed\n");
+        },
+    },
+    {
+        name: "in a note with Windows line endings the popup opens without the two-second wait",
+        settings: { enablePopupEditor: true },
+        async run(t) {
+            const path = await open(t, { toolbar: [`${PLUGIN}insert-autonumbered-footnote`], text: "This note[^1] has one.\n\n[^1]: one\n" });
+            await writeAsAnotherApp(t, path, "This note[^1] has one, from Windows.\r\n\r\n[^1]: one\r\n");
+            await t.page.until("the Windows line endings", () => window.__live.view().data.includes("\r\n"), [], undefined, 10_000);
+            await t.caret("This note[^|1]");
+            // timed inside the app, because the taps themselves take seconds here
+            await t.page.eval(() => {
+                window.__opened = null;
+                const run = app.commands.executeCommandById;
+                app.commands.executeCommandById = function (id, ...rest) {
+                    const began = performance.now();
+                    const look = () => window.__live.popup()?.querySelector(".cm-content") ? (window.__opened = performance.now() - began) : setTimeout(look, 10);
+                    app.commands.executeCommandById = run;
+                    look();
+                    return run.call(this, id, ...rest);
+                };
+            });
+            await t.toolbar(numbered);
+            await t.popup();
+            const took = Math.round(await t.page.until("the popup's editor", () => window.__opened));
+            t.measure("popup in a note with Windows line endings", took);
+            assert.ok(took < 1500, `opening took ${took} ms`);
+            await t.toolbar(numbered);
+            await t.popupGone();
         },
     },
     {

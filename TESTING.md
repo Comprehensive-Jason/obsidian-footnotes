@@ -205,8 +205,8 @@ how many undos bring the note back. `checks/` holds one file per theme.
   in memory). Six throwaway copies run side by side, each with its own
   vault, settings folder, screen, and clipboard, so nothing reaches a vault
   someone works in. Each is deleted at the end.
-- **On a phone** (`npm run test:live -- --phone`): about 20 checks in
-  about five minutes on an Android emulator, started read-only so the emulator's own state never
+- **On a phone** (`npm run test:live -- --phone`): about 25 checks in
+  about seven minutes on an Android emulator, started read-only so the emulator's own state never
   changes. Taps, long presses, selection handles, Android's Copy menu, and
   the clipboard history of Google's keyboard are the real ones. It needs
   the Android SDK, an emulator named in `PHONE_AVD` (default `s24-ultra`),
@@ -217,7 +217,9 @@ how many undos bring the note back. `checks/` holds one file per theme.
   read. How the plugin looks with it on needs a real phone.
   The emulator itself sometimes crashes while it draws Obsidian 1.16.2's
   settings, Obsidian's own Appearance page included (2026-12-24): run the
-  check again.
+  check again. The same goes for "the handles should reach the whole text":
+  on a busy machine about one drag of the selection handles in three
+  misses, with the plugin switched off as well (2026-12-24).
 - The report is `reports/live-checks/report.html` (`live-checks-phone` for
   the phone): what failed and why, then the pictures worth a look, with a
   line on what each should show.
