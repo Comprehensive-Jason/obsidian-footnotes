@@ -451,8 +451,8 @@
 </header>
 
 <div class="stats">
-  <div class="stat" style="--st: var(--commands)"><div class="n">61</div><div class="l">source files, 25,037 lines (about 40% of them comments)</div></div>
-  <div class="stat" style="--st: var(--scaffold)"><div class="n">853</div><div class="l">test files (522 of them are pinned bugs)</div></div>
+  <div class="stat" style="--st: var(--commands)"><div class="n">62</div><div class="l">source files, 25,087 lines (about 40% of them comments)</div></div>
+  <div class="stat" style="--st: var(--scaffold)"><div class="n">854</div><div class="l">test files (523 of them are pinned bugs)</div></div>
   <div class="stat" style="--st: var(--commands)"><div class="n">10</div><div class="l">commands you can bind to a key</div></div>
   <div class="stat" style="--st: var(--linting)"><div class="n">8</div><div class="l">lint rules, run in a fixed order, plus one sweep</div></div>
 </div>
@@ -490,7 +490,7 @@
   </div>
   <div class="gap"><span>calls</span></div>
   <div class="band l-commands">
-    <div><span class="name">commands/</span><span class="count">19 files · 9,731 lines</span></div>
+    <div><span class="name">commands/</span><span class="count">19 files · 9,750 lines</span></div>
     <div class="what">The press: claims, guards, jumps, create, the popup, rename, the prefix dialog. And the whole-note commands: delete everywhere, the two style conversions, and the copy, cut, and paste hooks that carry definitions along.</div>
     <div class="uses"><span class="lbl">leans on</span><span class="chip l-linting">linting</span><span class="chip l-editor">editor</span><span class="chip l-parsing">parsing</span></div>
   </div>
@@ -502,13 +502,13 @@
   </div>
   <div class="gap"><span>calls</span></div>
   <div class="band l-editor">
-    <div><span class="name">editor/</span><span class="count">12 files · 5,403 lines</span></div>
+    <div><span class="name">editor/</span><span class="count">12 files · 5,408 lines</span></div>
     <div class="what">Helpers between the note and the live editor: DocContext, caret motion, table cells, the insertion rehearsal, the shared write-back (a line diff that keeps folds, the caret, and other panes in place), notices, and the quarantine for undocumented Obsidian internals.</div>
     <div class="uses"><span class="lbl">leans on</span><span class="chip l-parsing">parsing</span></div>
   </div>
   <div class="gap"><span>calls</span></div>
   <div class="band l-parsing">
-    <div><span class="name">parsing/</span><span class="count">11 files · 3,851 lines</span></div>
+    <div><span class="name">parsing/</span><span class="count">12 files · 3,877 lines</span></div>
     <div class="what">The note reading (the shared remark-obsidian package, which holds Obsidian's parser, read in parts and remembered) with its masked twin, the footnote grammar, the landing walk, the label shapes, and the prefix reader. Pure text in, facts out.</div>
     <div class="uses"><span class="lbl">leans on</span><span class="chip l-obsidian">nothing</span></div>
   </div>
@@ -847,6 +847,7 @@
     landing.ts              where a reference lands after a word
     final-dot.ts            under Before, whose dot it is: the word's or the sentence's, by what the word looks like
     label-shapes.ts         label-shaped lines that are no definition (lazy labels)
+    quote-markers.ts        which "> " marks start a line because of the quotes it sits in
     line-edits.ts           line endings and cutting lines out
     definition-layout.ts    packing definitions together, with a blank line where a long one needs it
     cell-reading.ts         a table cell's text, read as a one-cell table
