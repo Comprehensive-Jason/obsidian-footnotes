@@ -34,16 +34,20 @@ function addition(base: string, next: string): { at: number; text: string } {
     return { at: start, text: next.slice(start, next.length - end) };
 }
 
-/** A note open in a tab, with the popup's embed on its footnote and "the definition" typed in the popup. */
-function closingPopup(opts: { shown?: string; onDisk?: string; failing?: boolean } = {}) {
+/** A note open in a tab, with the popup's embed on its footnote and `text` typed in the popup. */
+function closingPopup(opts: { text?: string; shown?: string; onDisk?: string; failing?: boolean } = {}) {
     const file = Object.assign(new TFile(), { path: "note.md" });
+    const typedNote = before + (opts.text ?? "the definition");
     let disk = opts.onDisk ?? before;
-    let shown = opts.shown ?? joined;
+    let shown = opts.shown ?? typedNote;
+    let tabFile = file;
+    let whileWriting = () => {};
     const view = { editor: { getValue: () => shown }, lastSavedData: before as string | null };
     const vault = {
         getAbstractFileByPath: () => file,
         process: (_: TFile, change: (data: string) => string) => {
             const changed = change(disk);
+            whileWriting();
             if (opts.failing) return Promise.reject(new Error("the disk is full"));
             disk = changed;
             return Promise.resolve(disk);
@@ -60,12 +64,19 @@ function closingPopup(opts: { shown?: string; onDisk?: string; failing?: boolean
         showEditor() {},
         writeData: () => Promise.reject(new Error("Obsidian's own write must not run")),
     };
-    confineEmbedWrites(embed, vault, "1", () => false, () => view);
+    confineEmbedWrites(embed, vault, "1", () => false, () => (tabFile === file ? view : null));
     return {
         view,
         disk: () => disk,
         shown: () => shown,
-        popupSaves: () => embed.writeData?.(file, joined, before),
+        popupSaves: () => embed.writeData?.(file, typedNote, before),
+        /** While the popup's write is under way, the tab goes to another note, which reads `text`. */
+        otherNoteMeanwhile(text: string) {
+            whileWriting = () => {
+                tabFile = Object.assign(new TFile(), { path: "other.md" });
+                view.lastSavedData = text;
+            };
+        },
         /** The tab reads the changed file while it holds unsaved typing. */
         tabReloads() {
             const base = view.lastSavedData ?? "";
@@ -92,6 +103,15 @@ describe("typing in the note just as the popup closes", () => {
         expect(popup.shown()).toBe(typed);
     });
 
+    it("leaves it there once when the popup's text starts with a space", async () => {
+        const popup = closingPopup({ text: " the definition", shown: "Alpha[^1] bravo echo\n\n[^1]:  the definition" });
+        await popup.popupSaves();
+        popup.tabReloads();
+        expect(popup.shown()).toBe("Alpha[^1] bravo echo\n\n[^1]:  the definition");
+    });
+
+    // The model's merge can only add one piece of text, so before the fix this
+    // failed on the doubled definition, not on a lost sync change.
     it("still lets in what a sync tool added to the file", async () => {
         const popup = closingPopup({ shown: typed, onDisk: `Added.\n${before}` });
         await popup.popupSaves();
@@ -109,5 +129,13 @@ describe("typing in the note just as the popup closes", () => {
         const popup = closingPopup({ failing: true });
         await expect(popup.popupSaves()).rejects.toThrow("the disk is full");
         expect(popup.view.lastSavedData).toBe(before);
+    });
+
+    it("leaves another note's remembered text alone when the write fails after the tab has moved on", async () => {
+        const popup = closingPopup({ failing: true });
+        // the other note happens to read just as this one would have
+        popup.otherNoteMeanwhile(joined);
+        await expect(popup.popupSaves()).rejects.toThrow("the disk is full");
+        expect(popup.view.lastSavedData).toBe(joined);
     });
 });

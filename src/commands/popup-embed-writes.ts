@@ -95,6 +95,8 @@ export function pieceOf(embed: MarkdownEmbed, text: string): PopupPiece | null {
  * without its ">". So when one of `written`, the popup's own texts, still
  * stands there whole, all of it is the popup's. Otherwise the next save put
  * its lines in front of the ones already there, which then stood twice.
+ * Spaces typed at the start of the popup are the popup's as well, not the
+ * label's: each save used to put them in once more (2026-12-27).
  */
 function definitionSection(text: string, name: string, written: readonly string[]): { start: number; end: number } | null {
     const lines = text.split("\n");
@@ -107,11 +109,16 @@ function definitionSection(text: string, name: string, written: readonly string[
     const lineStart = (n: number) => lines.slice(0, n).reduce((sum, line) => sum + line.length + 1, 0);
     const parsedEnd = lineStart(block.end) + lines[block.end].length;
     const labelEnd = lineStart(block.start) + block.labelEnd;
-    const start = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
+    const firstLetter = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
+    let start = firstLetter;
     let end = parsedEnd;
     for (const own of written) {
-        const ownEnd = start + own.length;
-        if (ownEnd > end && text.startsWith(own, start) && (ownEnd === text.length || text[ownEnd] === "\n")) end = ownEnd;
+        const ownStart = firstLetter - (own.length - own.trimStart().length);
+        const ownEnd = ownStart + own.length;
+        if (ownStart < labelEnd || !text.startsWith(own, ownStart)) continue;
+        if (ownEnd < text.length && text[ownEnd] !== "\n") continue;
+        start = Math.min(start, ownStart);
+        end = Math.max(end, ownEnd);
     }
     return { start, end };
 }
@@ -193,7 +200,8 @@ export async function writePopupPieceToDisk(
  * loadFileInternal). With the popup's text in the remembered note too, it is
  * new on neither side, and a sync tool's change still comes in.
  */
-function rememberPiece(view: SavedNoteView | null, name: string, piece: PopupPiece): () => void {
+function rememberPiece(mainView: () => SavedNoteView | null, name: string, piece: PopupPiece): () => void {
+    const view = mainView();
     const last = view?.lastSavedData;
     if (!view || typeof last !== "string") return () => {};
     // Only when the main editor really shows the popup's text. If it does
@@ -204,7 +212,8 @@ function rememberPiece(view: SavedNoteView | null, name: string, piece: PopupPie
     if (remembered === null) return () => {};
     view.lastSavedData = remembered;
     return () => {
-        if (view.lastSavedData === remembered) view.lastSavedData = last;
+        // By now the tab may show another note, which has its own.
+        if (mainView() === view && view.lastSavedData === remembered) view.lastSavedData = last;
     };
 }
 
@@ -280,7 +289,7 @@ export function confineEmbedWrites(
             let forgetPiece = () => {};
             try {
                 written = await writePopupPieceToDisk(vault, file, name, own, known, () => {
-                    forgetPiece = rememberPiece(mainView(), name, own);
+                    forgetPiece = rememberPiece(mainView, name, own);
                 });
             } catch (error) {
                 forgetPiece();

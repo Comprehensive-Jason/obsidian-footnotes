@@ -630,9 +630,11 @@ export async function openFootnotePopup(
         // closed, Obsidian folded the file back into the main editor and
         // wiped whatever had been typed there in the meantime (verification
         // note 19, reproduced on video roughly one take in four,
-        // 2026-09-14). From here on the MAIN EDITOR is the only writer: the
-        // popup's final text goes into the note as an ordinary edit below,
-        // and the embed never writes the file after the popup is gone. (A
+        // 2026-09-14). From here on the MAIN EDITOR is the only one to start a
+        // write: the popup's final text goes into the note as an ordinary
+        // edit below. A write the embed has under way already (on 1.16 it
+        // saves as it loses the focus) still lands, and confineEmbedWrites
+        // keeps the note's tab right through it. (A
         // timer still armed at unload would also have fired against
         // cleared embed state and thrown, 2026-08-13.)
         try {
