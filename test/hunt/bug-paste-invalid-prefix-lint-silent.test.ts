@@ -74,6 +74,6 @@ beforeEach(resetNotices);
 describe("paste with an invalid note prefix", () => {
     it("with lint on creation ON, the user still hears either the orphan alert or why the lint was cancelled", () => {
         const said = pasteInto(true);
-        expect(said.some((m) => m.includes("[^9]") || m.includes("ch2"))).toBe(true);
+        expect(said.filter((m) => m.includes("ch2"))).toHaveLength(1);
     });
 });

@@ -428,16 +428,14 @@ describe("lintAfterFootnoteCreation guards", () => {
         expect(messages().some((m) => m.includes("nothing references"))).toBe(true);
     });
 
-    // L433 ConditionalExpression (-> false): an invalid footnote-prefix
-    // cancels the run, silently (the insert path already explained it).
-    it("is silently inert on a note whose prefix is invalid", () => {
+    it("explains once when an invalid prefix cancels the creation lint", () => {
         const blocked = '---\nfootnote-prefix: "3"\n---\nAlpha[^1], bravo\n\n[^1]: one';
         // an invalid property blocks the lint only while the prefix
         // feature is on (Jason's ruling 2026-09-20); with it off, the
         // property is ordinary frontmatter and the lint runs
         const doc = creationLint(blocked, { enableFootnotePrefix: true });
         expect(doc.value).toBe(blocked);
-        expect(noticeCalls).toEqual([]);
+        expect(messages()).toEqual([lintBlockedByPrefix(blocked)]);
     });
 
     // L438 ConditionalExpression (-> false) and its BlockStatement: a clean

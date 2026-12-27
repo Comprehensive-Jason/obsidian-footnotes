@@ -12,7 +12,7 @@ import { mainEditorTextHolds, nestedSubEditorOwnsFocus } from "../editor/table-c
 import { rememberNote } from "../editor/same-note";
 import { replaceMinimal, writeChanges } from "../editor/write-back";
 import { noticeLintAlerts } from "../linting/lint-alerts";
-import { lintAfterFootnoteCreation, lintBlockedByPrefix, lintRulesAllDisabled, withEmptySectionHeadingRemoved } from "../linting/linter";
+import { lintAfterFootnoteCreation, withEmptySectionHeadingRemoved } from "../linting/linter";
 import { quotedReference } from "../parsing/footnote-grammar";
 import { normalizeEol, restoreEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
@@ -794,27 +794,10 @@ function pasteIntent(after: string[], replaced: NoteRange, landed: NoteRange, ap
  * After a paste that landed footnotes: the lint on footnote creation, as
  * after every press that creates a footnote, or its alerts when that
  * trigger is off.
- *
- * A footnote-prefix the plugin cannot use cancels the lint, and the lint
- * then says nothing, because a press under such a prefix has already
- * refused and said why. A paste does not need the prefix and lands anyway,
- * so nothing had said anything: the paste gives the reason the lint was
- * canceled, as a save does (ADR 0002, the lint is never silent; hunt
- * 2026-10-02, pin bug-paste-invalid-prefix-lint-silent).
  */
 function lintAfterPaste(plugin: FootnotePlugin, doc: Editor, note: () => string): void {
-    if (lintAfterFootnoteCreation(plugin, doc, false) !== null) return;
-    if (!plugin.settings.lintOnFootnoteCreation) {
-        // no lint ran, so the orphan alerts speak even while their delete
-        // toggles are on: a paste over the only reference to a footnote
-        // leaves its definition behind, and nothing else would say so
-        // (found while fixing, 2026-10-06, pin bug-paste-orphan-unreported)
-        noticeLintAlerts(plugin, note(), false);
-        return;
-    }
-    if (lintRulesAllDisabled(plugin)) return;
-    const blocked = lintBlockedByPrefix(note(), plugin.settings.enableFootnotePrefix);
-    if (blocked) showNotice(blocked, 8000);
+    if (plugin.settings.lintOnFootnoteCreation) lintAfterFootnoteCreation(plugin, doc, false);
+    else noticeLintAlerts(plugin, note(), false);
 }
 
 /**

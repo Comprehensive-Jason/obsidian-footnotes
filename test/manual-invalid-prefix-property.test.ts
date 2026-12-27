@@ -81,6 +81,18 @@ const INSERTS: [string, (plugin: FootnotePlugin) => Promise<void>][] = [
 describe("sheet 10: the insert hotkeys while the prefix property is invalid", () => {
     beforeEach(resetNotices);
 
+    it("completes a typed reference and explains once why the lint was canceled", async () => {
+        const doc = sharedFakeEditor(["---", "footnote-prefix: ch2", "---", "x[^note]"], {
+            cursor: { line: 3, ch: 4 }, edits: true, wholeDoc: true, words: true,
+        });
+        const plugin = pluginFor(doc, true);
+        plugin.settings.lintOnFootnoteCreation = true;
+        plugin.settings.lintReindex = true;
+        await insertAutonumFootnote(plugin);
+        expect(doc.lines.at(-1)).toBe("[^note]: ");
+        expect(messages()).toEqual([expect.stringMatching(/^Linting canceled: .*ch2/)]);
+    });
+
     it.each(INSERTS)("the %s hotkey toasts the refusal and inserts nothing", async (_name, command) => {
         const doc = noteEditor();
         await command(pluginFor(doc, true));
