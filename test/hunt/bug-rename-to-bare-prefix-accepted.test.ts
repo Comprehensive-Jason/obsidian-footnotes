@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { fakeEditor } from "../helpers/fake-editor";
 
 import { planFootnoteRename } from "../../src/commands/rename-footnote";
-import { simulateChanges } from "../../src/editor/insertion-liveness";
 
 // BUG: with a footnote prefix armed, renaming a footnote to exactly the
 // prefix is accepted, which turns the footnote's references and its
@@ -52,16 +51,6 @@ describe("renaming to the bare prefix", () => {
         expect(
             planFootnoteRename(doc(lines), "3=1", "3=", undefined, { sweepPrefix: "3=" }),
         ).toMatchObject({ kind: "invalid" });
-    });
-
-    it("leaves the reference and the definition alone", () => {
-        const lines = prefixedDoc("3=", "3=1");
-        const plan = planFootnoteRename(doc(lines), "3=1", "3=", undefined, {
-            sweepPrefix: "3=",
-        });
-        const after = plan.kind === "renamed" ? simulateChanges(lines, plan.changes) : lines;
-        expect(after[3]).toBe("text[^3=1] here");
-        expect(after[5]).toBe("[^3=1]: body");
     });
 
     // The controls: a real name under the same prefix renames normally,

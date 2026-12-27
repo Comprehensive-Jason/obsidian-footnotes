@@ -49,23 +49,7 @@ describe("one refused orphan vetoing every safe deletion in the same note", () =
 
     const defsDoc = "[^a]: safe orphan\n\n- a\n\n[^4]: x\n\n  b";
 
-    it("the safe orphaned definition is still deleted", () => {
-        expect(removeOrphanedFootnoteDefinitions(defsDoc)).not.toContain("[^a]:");
-    });
-
-    it("the refused one stays (its cut reclassifies) - must hold before AND after a fix", () => {
-        expect(removeOrphanedFootnoteDefinitions(defsDoc)).toContain("[^4]: x");
-    });
-
     const refsDoc = "x[^9] here\n\n[^1]: d\n\n[^8]\n\n    indented\n\ntext[^2]\n\n[^2]: d2";
-
-    it("the safe orphaned reference is still deleted", () => {
-        expect(removeOrphanedFootnoteReferences(refsDoc)).not.toContain("[^9]");
-    });
-
-    it("the refused reference stays (deleting it would wake the indented chunk) - must hold before AND after a fix", () => {
-        expect(removeOrphanedFootnoteReferences(refsDoc)).toContain("[^8]");
-    });
 
     it("each orphan is judged on its own now: the safe one goes, the refused one stays (fixed 2026-09-16)", () => {
         expect(removeOrphanedFootnoteDefinitions(defsDoc)).toBe("- a\n\n[^4]: x\n\n  b");

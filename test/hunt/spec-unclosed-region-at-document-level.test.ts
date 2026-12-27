@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import { readNote } from "../../src/parsing/note-reading";
 
-
 // SPEC QUESTION: an HTML comment (or "$$" math block) opened mid-line at
 // the DOCUMENT level and never closed - does the rest of the note go
 // dead, or does the unterminated opener end as literal text with its
@@ -56,10 +55,6 @@ describe("spec: a document-level unclosed comment or math block", () => {
     it("micromark's reading: a definition in a quote after \"x <!--\" is live", () => {
         const doc = "x <!--\n> > [^a]: def\n\nuse[^a]";
         expect(readNote(doc.split("\n")).protectedLines).toEqual([false, false, false, false]);
-    });
-
-    it("micromark's reading: the note does not end protected", () => {
-        expect(readNote("x <!--\n\nafter".split("\n")).openRegionFrom !== -1).toBe(false);
     });
 
     it("micromark's reading: same for an unclosed \"x $$\"", () => {

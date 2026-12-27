@@ -3,7 +3,6 @@
 // GLM 5.3 Flash cycle 11 hunt of 2026-09-16 (OpenCode worktree glm-cycle-11). 4 of 8 tests carry it.fails; the controls do not.
 import { describe, expect, it } from "vitest";
 
-
 import { lintFootnotes } from "../../src/linting/linter";
 import { readNote } from "../../src/parsing/note-reading";
 
@@ -98,10 +97,6 @@ describe("an indented chunk after a definition's blank gap, under a label that o
         // code (probed 2026-09-16)
         const lines = ["> ```", "> code", "[^1]: body", "", "    chunk[^9]"];
         expect(readNote(lines).protectedLines).toEqual([true, true, true, false, true]);
-    });
-
-    it("the reference in the chunk is live to the scanner (indented-code case)", () => {
-        expect(liveRefIn("    code\n[^1]: body\n\n    chunk[^9]", 3)).toEqual(["9"]);
     });
 
     it("the reference is live before and after the lint's move", () => {

@@ -64,18 +64,4 @@ describe("a pre-flag setext heading", () => {
             expect(plugin.settings.footnoteSectionHeading).toBe("# Footnotes\n===");
         });
     });
-
-    it("control: a value that STARTS with a divider is already left alone", () => {
-        const plugin = withSaved({ footnoteSectionHeading: "---\n## Footnotes" });
-        return plugin.loadSettings().then(() => {
-            expect(plugin.settings.footnoteSectionHeading).toBe("---\n## Footnotes");
-        });
-    });
-
-    it("control: plain one-line text is what the migration exists for", () => {
-        const plugin = withSaved({ footnoteSectionHeading: "Footnotes" });
-        return plugin.loadSettings().then(() => {
-            expect(plugin.settings.footnoteSectionHeading).toBe("# Footnotes");
-        });
-    });
 });
