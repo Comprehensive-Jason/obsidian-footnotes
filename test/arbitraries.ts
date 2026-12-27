@@ -202,12 +202,10 @@ const specialBlockArb = fc.constantFrom(
     // cut must be refused), a table-looking run under a "<" line that is
     // plain paragraph text, and a code span closing inside a fence-shaped
     // line whose info string holds a backtick (not a fence, per CommonMark
-    // 4.5). Two more shapes stay OUT of the shared generator on purpose:
-    // "para\n[^119]%%\nmore text" and "[^116]: body\ncont\n===" trip real
-    // bugs the hunt pins in test/hunt (bug-orphan-delete-comment-opener-
-    // residue, bug-definition-chunk-after-ender), and feeding them to the
-    // non-it.fails invariants would turn the suite flaky red until the
-    // fixes land. Re-add them here once those are fixed.
+    // 4.5). Two more shapes from that hunt, "para\n[^119]%%\nmore text"
+    // and "[^116]: body\ncont\n===", have tests of their own in test/hunt
+    // (bug-orphan-delete-comment-opener-residue and
+    // bug-definition-chunk-after-ender).
     "> [^117]: quoted body\n> cont\n> ===",
     "para\n[^118]==\n\ntext[^1]\n\n[^1]: d",
     "<3\n| a | b |\n| --- | --- |\n[^120]: d",

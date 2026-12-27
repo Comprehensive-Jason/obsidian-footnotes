@@ -12,8 +12,8 @@ import { lintFootnotes } from "../src/linting/linter";
 import { reindexFootnotes } from "../src/linting/rules/re-index-footnotes";
 
 // Promoted from a parallel review's scratch probes (2026-08-10): the
-// probes found the orphan rules discovering definitions via column-0
-// (column-0 DefinitionStart only), while C22 made blockquoted/callout
+// probes found the orphan rules discovering definitions at column 0 only,
+// while C22 made blockquoted/callout
 // definitions ("> [^x]: …") live everywhere else (listed, navigable,
 // punctuation-safe, and they keep their references alive in the orphan-
 // REFERENCES rule via definitionLabelIn).

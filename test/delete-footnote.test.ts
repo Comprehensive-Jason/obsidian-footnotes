@@ -10,7 +10,6 @@ import {
     deleteFootnoteEverywhere,
     DeleteTargetNotice,
 } from "../src/commands/delete-footnote";
-import { definitionLabelWithName } from "../src/parsing/label-shapes";
 import { normalizeEol } from "../src/parsing/line-edits";
 import { readNote } from "../src/parsing/note-reading";
 
@@ -192,17 +191,11 @@ describe("deleteFootnoteEverywhere", () => {
 function liveNames(markdown: string): string[] {
     const lines = normalizeEol(markdown).text.split("\n");
     const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    const starts = readNote(lines).labelLines;
     const names: string[] = [];
     for (let i = 0; i < lines.length; i++) {
         if (reading.protectedLines[i]) continue;
-        for (const { name } of readNote(lines).referencesOn(i)) {
+        for (const { name } of [...reading.referencesOn(i), ...reading.labelsOn(i)]) {
             names.push(name.toLowerCase());
-        }
-        if (starts[i]) {
-            const hit = definitionLabelWithName(lines[i], masked[i]);
-            if (hit) names.push(hit.name.toLowerCase());
         }
     }
     return names;
