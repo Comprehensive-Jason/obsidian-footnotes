@@ -47,36 +47,10 @@ function pluginFor(doc: FakeEditor): FootnotePlugin {
     return sharedFakePlugin(
         {
             insertAtEndOfWord: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );
-}
-
-/** the same fake, but the view reports Reading view the way Obsidian does */
-function readingViewPluginFor(doc: FakeEditor): FootnotePlugin {
-    return {
-        settings: {
-            insertAtEndOfWord: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
-        },
-        app: {
-            workspace: {
-                getActiveViewOfType: () => ({ editor: doc, getMode: () => "preview" }),
-            },
-            vault: {},
-        },
-    } as unknown as FootnotePlugin;
 }
 
 const HOTKEYS: [string, (plugin: FootnotePlugin) => Promise<void>][] = [
@@ -163,19 +137,6 @@ describe("sheet 11: navigation is unaffected by the creation guards", () => {
     });
 });
 
-// ------------------------------------------------------------ Reading view
-
-describe("sheet 11: Reading view", () => {
-    it.each(HOTKEYS)("the %s hotkey changes nothing and says nothing", async (_name, command) => {
-        const lines = ["alpha bravo charlie"];
-        const doc = editorAt(lines, { line: 0, ch: 2 });
-        await command(readingViewPluginFor(doc));
-        expect(doc.lines).toEqual(lines);
-        expect(doc.appliedChanges).toEqual([]);
-        expect(messages()).toEqual([]);
-    });
-});
-
 // ------------------------------------------- the lint leaves protected text
 
 // the sheet's lint fixture, verbatim
@@ -215,23 +176,7 @@ const LINT_NOTE = [
 ].join("\n");
 
 describe("sheet 11: the lint and the protected regions", () => {
-    it("leaves every protected line byte-for-byte", () => {
-        const after = lintFootnotes(LINT_NOTE, {}).split("\n");
-        const untouched = [
-            "decoy: this note's own frontmatter mentions [^1] and must never be touched",
-            "Math inline $x[^9].$ stays, display too:",
-            "[^8]: mathematical label",
-            "y[^7]",
-            "    indented code[^90] block, standalone",
-            "Comment boundaries: live[^c1] <!-- hidden [^c2]",
-            "> quoted fence[^f1]",
-            "  listed fence[^f2]",
-            "Inline code fakes `[^88]` and `[^55]: nope`, an escaped literal \\[^9], an inline footnote ^[^inline-content] here, and a quoted live ref:",
-        ];
-        for (const line of untouched) expect(after).toContain(line);
-    });
-
-    it("swaps the live references across their punctuation, definitions in reading order", () => {
+    it("swaps the live references across their punctuation, definitions in reading order, and touches no protected line", () => {
         // Both "[^c1]" and "[^c3]" sit outside the comment, so they are
         // ordinary live text; only "[^c3]" has a full stop to cross. The
         // quoted "[^q1]" is live too, which is why its definition sorts

@@ -47,12 +47,7 @@ function fakePlugin(
     doc: FakeEditor,
     overrides: Partial<FootnotePlugin["settings"]> = {},
 ): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            ...overrides,
-        },
-        doc,
-    );
+    return sharedFakePlugin(overrides, doc);
 }
 
 beforeEach(() => {

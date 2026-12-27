@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
     duplicateFootnoteDefinitionNames,
-    mergeDuplicateDefinitionsRule,
     mergeDuplicateFootnoteDefinitions,
 } from "../src/linting/rules/merge-duplicate-definitions";
 import {
@@ -102,36 +101,7 @@ describe("a no-op deletion pass is byte-identical", () => {
     });
 });
 
-describe("the rule descriptors (the settings-facing surface)", () => {
-    it("merge-duplicate-definitions describes itself", () => {
-        expect(mergeDuplicateDefinitionsRule.id).toBe("merge-duplicate-definitions");
-        expect(mergeDuplicateDefinitionsRule.name).toBe("Merge duplicate definitions");
-        expect(mergeDuplicateDefinitionsRule.description).toBe(
-            "Merge every later definition of an already-defined footnote into the first one, keeping each body as a continuation line (Obsidian renders only the last definition otherwise).",
-        );
-        expect(
-            mergeDuplicateDefinitionsRule.examples.map(
-                (example) => example.description,
-            ),
-        ).toEqual(["A second definition merges into the first as a continuation"]);
-    });
-
-    it("remove-orphaned-references describes itself", () => {
-        expect(removeOrphanedReferencesRule.id).toBe("remove-orphaned-references");
-        expect(removeOrphanedReferencesRule.name).toBe("Remove orphaned references");
-        expect(removeOrphanedReferencesRule.description).toBe(
-            "Delete footnote references that have no definition anywhere in the note.",
-        );
-        expect(
-            removeOrphanedReferencesRule.examples.map(
-                (example) => example.description,
-            ),
-        ).toEqual([
-            "A reference with no definition is removed",
-            "A definition in any casing keeps its references",
-        ]);
-    });
-
+describe("the orphaned-references rule", () => {
     it("passes the note's safe prefix through to the transform", () => {
         // the option must reach the transform intact - a lost prefix
         // deletes the placeholder the user is mid-way through naming

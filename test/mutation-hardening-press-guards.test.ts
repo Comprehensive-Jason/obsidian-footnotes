@@ -31,11 +31,7 @@ function fakeEditor(lines: string[], cursor: EditorPosition = { line: 0, ch: 0 }
 }
 
 function fakePlugin(settings: Partial<FootnotePlugin["settings"]> = {}): FootnotePlugin {
-    return sharedFakePlugin({
-        enableFootnotePrefix: false,
-        enablePopupEditor: false,
-        ...settings,
-    });
+    return sharedFakePlugin(settings);
 }
 
 function fakeCell(text: string, head: number): TableCellEditor {

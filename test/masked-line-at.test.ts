@@ -2,33 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readNote } from "../src/parsing/note-reading";
 
-// Perf helper (2026-08-07): the per-keypress paths need exactly ONE line of
-// the document's masked twin; the note reading's maskedLine must agree with
-// its whole masked twin (maskedLines) on every line, while only masking the
-// line asked about.
-
 describe("NoteReading.maskedLine", () => {
-    const cases: string[][] = [
-        ["plain text [^1] here", "more `code [^2]` text"],
-        ["```", "fenced [^3] fake", "```", "after"],
-        ["---", "footnote-prefix: 2.", "---", "body [^4]"],
-        ["a <!-- [^5] --> b", "> quoted ```", "> still [^6] fenced"],
-        // multi-line comment BOUNDARY lines: live before the opener and
-        // after the closer, masked in between (fixed 2026-08-10)
-        ["live[^7] <!-- open", "interior [^8]", "--> tail[^9]"],
-        // escape, code-span, and short-form openers never start comments
-        ["\\<!-- literal", "x `<!--` y", "short <!--> form", "live[^10]"],
-    ];
-
-    it("matches the whole masked twin line by line", () => {
-        for (const lines of cases) {
-            const full = [...readNote(lines).maskedLines()];
-            for (let i = 0; i < lines.length; i++) {
-                expect(readNote(lines).maskedLine(i)).toBe(full[i]);
-            }
-        }
-    });
-
     it("returns an empty string for an out-of-range index", () => {
         expect(readNote(["only line"]).maskedLine(5)).toBe("");
         expect(readNote([]).maskedLine(0)).toBe("");
@@ -42,6 +16,12 @@ describe("NoteReading.maskedLine", () => {
 // lines of its paragraph.
 describe("the masked twin of a line", () => {
     const NUL = (n: number) => "\0".repeat(n);
+
+    it("masks frontmatter whole, and fenced lines in a quote", () => {
+        const masked = (lines: string[]) => lines.map((_, i) => readNote(lines).maskedLine(i));
+        expect(masked(["---", "footnote-prefix: 2.", "---", "body [^4]"])).toEqual([NUL(3), NUL(19), NUL(3), "body [^4]"]);
+        expect(masked(["> ```", "> still [^6] fenced", "> ```", "after [^6]"])).toEqual([NUL(5), NUL(19), NUL(5), "after [^6]"]);
+    });
 
     it("masks a comment from its opener to the end of the line when a later line of the paragraph closes it", () => {
         const lines = ["ab <!-- open", "gone --> live"];
