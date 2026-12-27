@@ -80,12 +80,16 @@ jobs:
       - name: Build plugin
         run: npm run build
 
+      # BRAT installs the manifest.json shipped in the release, so a beta
+      # release must ship the beta manifest under that name. This comes before
+      # the attestation, so the file that is signed is the file that ships.
+      - name: Use the beta manifest for a beta
+        if: steps.tag.outputs.prerelease == 'true'
+        run: cp manifest-beta.json manifest.json
+
       # Sign a statement that these exact files came out of this workflow
       # run, so anyone (Obsidian's scanner included) can verify the release
-      # assets were built here and not swapped afterwards. The beta manifest
-      # copy below happens after this, so the attested manifest.json is the
-      # one in the repo; the beta release ships manifest-beta.json's content
-      # under that name and is not attested as such.
+      # assets were built here and not swapped afterwards.
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
@@ -100,9 +104,6 @@ jobs:
         run: |
           args=(--title "${{ steps.tag.outputs.tag }}" --draft)
           if [ "${{ steps.tag.outputs.prerelease }}" = "true" ]; then
-            # BRAT installs the manifest.json shipped in the release, so a
-            # beta release must ship the beta manifest under that name
-            cp manifest-beta.json manifest.json
             args+=(--prerelease)
           fi
           gh release create "${{ steps.tag.outputs.tag }}" "${args[@]}" \
