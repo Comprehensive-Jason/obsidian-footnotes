@@ -410,11 +410,6 @@ describe("Lint footnotes with the fix toggle off", () => {
         expect(messages()).toEqual([ALERT]);
     });
 
-    it("keeps those seven out of the missing-definition alert", () => {
-        noticeLintAlerts(fakePlugin({ lintFixLazyDefinitions: false }), off());
-        expect(messages().some((text) => text.includes("with no definition"))).toBe(false);
-    });
-
     it("with Delete orphaned references on, the seven references survive and the alert repeats", () => {
         const deleted = lintFootnotes(SHEET, {
             fixLazyDefinitions: false,

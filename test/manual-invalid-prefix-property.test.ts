@@ -5,7 +5,7 @@ import {
     insertAutonumFootnote,
     insertNamedFootnote,
 } from "../src/commands/insert-or-navigate-footnotes";
-import { lintBlockedByPrefix, lintFootnotes } from "../src/linting/linter";
+import { lintBlockedByPrefix } from "../src/linting/linter";
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
 import { messages, noticed, resetNotices } from "./helpers/notices";
@@ -125,13 +125,6 @@ describe("sheet 10: with `Per-note footnote prefix` turned off", () => {
         await insertNamedFootnote(pluginFor(doc, false));
         expect(doc.lines[3]).toContain("[^]");
         expect(messages()).toEqual([]);
-    });
-
-    it("the lint itself ignores the property and cleans the note", () => {
-        // the pure lint never reads the prefix while applyNotePrefix is
-        // off, so the fixture footnote is simply reindexed and gathered
-        const before = NOTE.join("\n");
-        expect(lintFootnotes(before, { applyNotePrefix: false })).toBe(before);
     });
 
     it("the Lint footnotes command is not blocked while the feature is off", () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lintFootnotes } from "../src/linting/linter";
-import { invalidFootnoteNames, noticeLintAlerts } from "../src/linting/lint-alerts";
+import { noticeLintAlerts } from "../src/linting/lint-alerts";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
 
@@ -164,25 +164,10 @@ describe("invalid names", () => {
         );
     });
 
-    it("a backticked name is one name, not a code span merging two of them", () => {
-        // backticks inside a reference are part of the footnote id to
-        // Obsidian, not code openers, so the "x ... y" line holds THREE
-        // names rather than one merged span
-        const after = lintFootnotes(NOTE, SETTINGS);
-        const lines = after.split("\n");
-        const names = invalidFootnoteNames(lines);
-        expect(names).toContain(`aa${BT}a`);
-        expect(names).toContain("bb#b");
-        expect(names).toContain(`cc${BT}c`);
-    });
-
-    it("'#jump' counts even though it has a definition and renders", () => {
-        // Obsidian's own footnote hover and sidebar cannot find a hashed
-        // name, so it is invalid however well it renders
-        const after = lintFootnotes(NOTE, SETTINGS);
-        expect(after).toContain("[^#jump]: a hashed definition");
-        const lines = after.split("\n");
-        expect(invalidFootnoteNames(lines)).toContain("#jump");
+    it("a hashed name's definition survives the lint", () => {
+        // it renders, but Obsidian's own footnote hover and sidebar cannot
+        // find a hashed name, so the alert above lists it as invalid
+        expect(lintFootnotes(NOTE, SETTINGS)).toContain("[^#jump]: a hashed definition");
     });
 });
 

@@ -13,8 +13,7 @@ import { messages, resetNotices } from "./helpers/notices";
 // This file replaces both boxes of that sheet, so the sheet was retired
 // (2026-09-20).
 //
-// Heads up, and the reason one test below is marked `it.fails`: the sheet's
-// first box was written on 2026-08-10, before the 2026-09-16 ruling about
+// Heads up: the sheet's first box was written on 2026-08-10, before the 2026-09-16 ruling about
 // setext underlines. A "[^t1]: def" line with "---" directly under it is a
 // HEADING to Obsidian, not a definition, so the lint deliberately leaves it
 // where it is and the underlined-definition alert speaks instead. The sheet
@@ -44,8 +43,8 @@ const FIXTURE_IN_A_NOTE = [
 beforeEach(resetNotices);
 
 describe("a definition on line 1 with a divider under it", () => {
-
-    it("what the code does today: the note comes back untouched", () => {
+    // so the first line and the "---" never become frontmatter, and no prose is swallowed
+    it("the note comes back untouched", () => {
         expect(lintFootnotes(FIXTURE)).toBe(FIXTURE);
         expect(lintFootnotes(FIXTURE_IN_A_NOTE)).toBe(FIXTURE_IN_A_NOTE);
     });
@@ -57,26 +56,12 @@ describe("a definition on line 1 with a divider under it", () => {
         );
     });
 
-    it("the top of the note never becomes frontmatter, and no prose is swallowed", () => {
-        // the shape that used to tempt the lint into minting frontmatter:
-        // a first line followed by "---". Frontmatter would mean the note
-        // now STARTS with "---", and the prose past the second divider
-        // would be inside it.
-        const out = lintFootnotes(FIXTURE_IN_A_NOTE);
-        expect(out.startsWith("---")).toBe(false);
-        expect(out).toContain("prose after the second divider keeps the fixture honest.");
-    });
 });
 
 describe("no churn on a second run", () => {
-    it("linting twice returns the same text, so a second save rewrites nothing", () => {
-        // "lint on save" runs exactly this function before the write, so a
-        // stable second pass is what "saving twice never rewrites" means
-        const once = lintFootnotes(FIXTURE_IN_A_NOTE);
-        expect(lintFootnotes(once)).toBe(once);
-    });
-
-    it("holds with the section heading on as well", () => {
+    // Without a heading the first lint already changes nothing (above). "Lint
+    // on save" runs this same function before the write.
+    it("holds with the section heading on", () => {
         const options = { sectionHeading: "# Footnotes" };
         const once = lintFootnotes(FIXTURE_IN_A_NOTE, options);
         expect(lintFootnotes(once, options)).toBe(once);

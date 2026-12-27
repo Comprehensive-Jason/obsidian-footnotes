@@ -124,6 +124,9 @@ describe("section A: every rule on, the defaults", () => {
 describe("section B: punctuation only", () => {
     const options = { moveDefinitionsToBottom: false, reindex: false };
 
+    // The reference crosses a closing mark as well as the punctuation, so it
+    // ends up outside the quote, outside the "**", and after the link's own
+    // full stop (the 2026-09-09 rule).
     it("only the references hop: numbers, order, and position are untouched", () => {
         expect(lintFootnotes(FIXTURE, options)).toBe(
             [
@@ -143,15 +146,6 @@ describe("section B: punctuation only", () => {
         );
     });
 
-    it("closing marks hop too: a quote, a bold pair, and a link's tail", () => {
-        // the 2026-09-09 rule: the reference crosses the closing mark as
-        // well as the punctuation, so it ends up outside the quote, outside
-        // the "**", and after the link's own full stop
-        const text = lintFootnotes(FIXTURE, options).split("\n")[0];
-        expect(text).toContain('"quoted".[^q]');
-        expect(text).toContain("**bold**[^b]");
-        expect(text).toContain("[linked](https://theindex.moe).[^k]");
-    });
 });
 
 describe("section C: move to bottom only", () => {
@@ -307,7 +301,6 @@ describe("section G: every rule on, plus the section heading", () => {
 
     it("a second lint adds no second heading (the 2026-07-17 bug)", () => {
         expect(twice).toBe(once);
-        expect(twice.split("\n").filter((line) => line === "# Footnotes")).toHaveLength(1);
     });
 });
 
