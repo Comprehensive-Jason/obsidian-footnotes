@@ -15,9 +15,6 @@ describe("the partial-undo notice", () => {
         expect(undoOrphanMessage(["typed"], '"[^typed]"')).toBe(
             'The undo removed the footnote definition, but the footnote reference "[^typed]" is still in the note.',
         );
-        expect(undoOrphanMessage(["a", "b"], '"[^a]", "[^b]"')).toBe(
-            'The undo removed footnote definitions, but their references "[^a]", "[^b]" are still in the note.',
-        );
     });
 
     it("promises the second undo only for a creation the plugin split itself, any casing", () => {

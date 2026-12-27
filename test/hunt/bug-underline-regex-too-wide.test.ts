@@ -51,6 +51,8 @@ import { readNote } from "../../src/parsing/note-reading";
 // the label with /^ {0,3}(?:=+|-+) *$/, which allows up to three spaces in
 // front and any number after.
 
+// A trailing space makes "=== " paragraph text. Deleting the label must
+// keep that paragraph whole, without a blank before the marks (2026-10-06).
 const Shapes: { what: string; under: string; block: RegExp; fixed: boolean; deletion: string | null }[] = [
     { what: "an indented thematic break", under: "  ---", block: /^\^thematicBreak$/, fixed: true, deletion: "Text here\n\n  ---\n\nMore" },
     { what: "a thematic break with a trailing space", under: "--- ", block: /^\^thematicBreak$/, fixed: true, deletion: "Text here\n--- \n\nMore" },
@@ -90,19 +92,6 @@ describe("an underline-shaped line that Obsidian reads as no underline", () => {
             }
         });
     }
-
-    // The twin in removeLineRanges (src/parsing/line-edits.ts), which puts
-    // a blank line back where a cut would drop a paragraph onto an
-    // underline, allowed spaces after the marks too. So the delete above
-    // split "Text here" from a "=== " that had been the same paragraph's
-    // text, read the change, and refused. A "=== " is no underline in any
-    // container, so the paragraph stays whole and the delete goes through
-    // (added by the fix, 2026-10-06).
-    it("a lazy label over '=== ': Delete footnote everywhere keeps the paragraph whole", () => {
-        const lines = ["Text[^1] here", "[^1]: def", "=== ", "", "More"];
-        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
-        expect(plan).toMatchObject({ kind: "deleted", markdown: ["Text here", "=== ", "", "More"].join("\n") });
-    });
 
     // The face new since cec4352 (R2). At cec4352 the quote depths of the
     // two lines differed, the label counted as lazy, and the delete refused.

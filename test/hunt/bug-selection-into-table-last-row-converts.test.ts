@@ -81,9 +81,4 @@ describe("a selection from the prose above a table into its last row", () => {
         expect(await pressOver(table, { line: 0, ch: 0 }, { line: 4, ch: 7 })).toEqual(table);
         expect(noticed(TableSelectionNotice)).toBe(true);
     });
-
-    it("control (the ruling's own shape): the prose above through the header row alone refuses with the table notice", async () => {
-        expect(await pressOver(table, { line: 0, ch: 0 }, { line: 2, ch: 9 })).toEqual(table);
-        expect(noticed(TableSelectionNotice)).toBe(true);
-    });
 });

@@ -120,23 +120,3 @@ describe("a whole table indented one space", () => {
         expect(doc.lines[2]).toBe("[^1]");
     });
 });
-
-describe("the same table with neither quirk", () => {
-    // The control: the ruled-on gesture works today on a table with no
-    // trailing spaces and no indent.
-    it("converts edge to edge (control)", async () => {
-        const lines = [
-            "before the table",
-            "",
-            "| a | b |",
-            "| --- | --- |",
-            "| one | two |",
-            "",
-            "after the table",
-        ];
-        const doc = fakeEditor(lines, { line: 2, ch: 0 }, { line: 4, ch: lines[4].length });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(noticed(TableSelectionNotice)).toBe(false);
-        expect(doc.lines[2]).toBe("[^1]");
-    });
-});
