@@ -1,14 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { usePopupWindow, fakeEl } from "./popup";
+import { describe, expect, it } from "vitest";
 import { MarkdownView } from "obsidian";
 import type { EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../../src/main";
-import {
-    dismissFootnotePopup,
-    openFootnotePopup,
-    settleFootnotePopupWithFeedback,
-    toggleCloseFootnotePopup,
-} from "../../src/commands/footnote-popup";
+import { openFootnotePopup, settleFootnotePopupWithFeedback, toggleCloseFootnotePopup } from "../../src/commands/footnote-popup";
 
 // BUG (data loss, narrow window): when the footnote popup closes, its
 // save-back can wipe what the user did in the main editor in the moment
@@ -67,23 +63,7 @@ import {
 
 // The popup reaches for `window` and MutationObserver, which the test
 // environment lacks; stand-ins go in for the run and come out after.
-const g = globalThis as unknown as Record<string, unknown>;
-let hadWindow = false;
-let hadMO = false;
-beforeAll(() => {
-    hadWindow = "window" in g;
-    hadMO = "MutationObserver" in g;
-    if (!hadWindow) g.window = globalThis;
-    if (!hadMO)
-        g.MutationObserver = class {
-            observe() {}
-            disconnect() {}
-        };
-});
-afterAll(() => {
-    dismissFootnotePopup();
-    if (!hadMO) delete g.MutationObserver;
-});
+usePopupWindow();
 
 /** A main editor backed by one string: edits splice offsets, and nothing shares the plugin's own change simulation. */
 function valueEditor(initial: string, caret: EditorPosition) {
@@ -133,23 +113,6 @@ function valueEditor(initial: string, caret: EditorPosition) {
             value = value.slice(0, offset) + text + value.slice(offset);
         },
     };
-}
-
-/** A stand-in for a DOM element: every call the popup makes on one is accepted and does nothing. */
-function fakeEl(): Record<string, unknown> {
-    const el: Record<string, unknown> = {
-        offsetHeight: 0,
-        setCssProps() {},
-        addClass() {},
-        removeClass() {},
-        createDiv: () => fakeEl(),
-        querySelector: () => null,
-        contains: () => false,
-        remove() {},
-        empty() {},
-        style: {},
-    };
-    return el;
 }
 
 /** What the test reads back from the fake popup's embedded editor. */

@@ -1,14 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { usePopupWindow, fakeEl } from "./popup";
+import { describe, expect, it } from "vitest";
 import { MarkdownView } from "obsidian";
 import type { EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../../src/main";
-import {
-    dismissFootnotePopup,
-    openFootnotePopup,
-    settleFootnotePopupWithFeedback,
-    toggleCloseFootnotePopup,
-} from "../../src/commands/footnote-popup";
+import { openFootnotePopup, settleFootnotePopupWithFeedback, toggleCloseFootnotePopup } from "../../src/commands/footnote-popup";
 
 // Bug (data loss, popup save-back family): when the popup closes while
 // the definition it edits is no longer in the note, the embed's fallback
@@ -60,23 +56,7 @@ import {
 //
 // Found by the GLM 5.3 review (2026-11-11); Jason chose to fix it.
 
-const g = globalThis as unknown as Record<string, unknown>;
-let hadWindow = false;
-let hadMO = false;
-beforeAll(() => {
-    hadWindow = "window" in g;
-    hadMO = "MutationObserver" in g;
-    if (!hadWindow) g.window = globalThis;
-    if (!hadMO)
-        g.MutationObserver = class {
-            observe() {}
-            disconnect() {}
-        };
-});
-afterAll(() => {
-    dismissFootnotePopup();
-    if (!hadMO) delete g.MutationObserver;
-});
+usePopupWindow();
 
 function valueEditor(initial: string, caret: EditorPosition) {
     let value = initial;
@@ -128,21 +108,6 @@ function valueEditor(initial: string, caret: EditorPosition) {
             ls.splice(line, 1);
             value = ls.join("\n");
         },
-    };
-}
-
-function fakeEl(): Record<string, unknown> {
-    return {
-        offsetHeight: 0,
-        setCssProps() {},
-        addClass() {},
-        removeClass() {},
-        createDiv: () => fakeEl(),
-        querySelector: () => null,
-        contains: () => false,
-        remove() {},
-        empty() {},
-        style: {},
     };
 }
 

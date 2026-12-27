@@ -1,10 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { usePopupWindow, fakeEl, valueEditor, clipboardEvent, closePopup } from "./popup";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MarkdownView } from "obsidian";
-import type { EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../../src/main";
 import { handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
-import { dismissFootnotePopup, openFootnotePopup, settleFootnotePopupWithFeedback, toggleCloseFootnotePopup } from "../../src/commands/footnote-popup";
+import { dismissFootnotePopup, openFootnotePopup, settleFootnotePopupWithFeedback } from "../../src/commands/footnote-popup";
 import { fakeEditor, type FakeEditor } from "../helpers/fake-editor";
 import { messages, resetNotices } from "../helpers/notices";
 import { PasteNestedNotice } from "../helpers/toasts";
@@ -68,23 +68,7 @@ import { PasteNestedNotice } from "../helpers/toasts";
 
 // The popup reaches for `window` and MutationObserver, which the test
 // environment lacks; stand-ins go in for the run and come out after.
-const g = globalThis as unknown as Record<string, unknown>;
-let hadWindow = false;
-let hadMO = false;
-beforeAll(() => {
-    hadWindow = "window" in g;
-    hadMO = "MutationObserver" in g;
-    if (!hadWindow) g.window = globalThis;
-    if (!hadMO)
-        g.MutationObserver = class {
-            observe() {}
-            disconnect() {}
-        };
-});
-afterAll(() => {
-    dismissFootnotePopup();
-    if (!hadMO) delete g.MutationObserver;
-});
+usePopupWindow();
 beforeEach(() => {
     resetNotices();
     resetCarryRegister();
@@ -93,82 +77,6 @@ afterEach(async () => {
     dismissFootnotePopup();
     await settleFootnotePopupWithFeedback();
 });
-
-/** A main editor backed by one string: edits splice offsets, so it shares nothing with the plugin's own change simulation. */
-function valueEditor(initial: string) {
-    let value = initial;
-    let cursor: EditorPosition = { line: 0, ch: 0 };
-    const lines = () => value.split("\n");
-    const posToOffset = (pos: EditorPosition) => {
-        const ls = lines();
-        let off = 0;
-        for (let i = 0; i < pos.line; i++) off += ls[i].length + 1;
-        return off + pos.ch;
-    };
-    const offsetToPos = (offset: number): EditorPosition => {
-        const ls = lines();
-        let rest = offset;
-        for (let i = 0; i < ls.length; i++) {
-            if (rest <= ls[i].length) return { line: i, ch: rest };
-            rest -= ls[i].length + 1;
-        }
-        return { line: ls.length - 1, ch: ls[ls.length - 1].length };
-    };
-    return {
-        getValue: () => value,
-        setValue: (v: string) => {
-            value = v;
-        },
-        getLine: (n: number) => lines()[n],
-        lineCount: () => lines().length,
-        lastLine: () => lines().length - 1,
-        getCursor: () => cursor,
-        setCursor: (pos: EditorPosition) => {
-            cursor = pos;
-        },
-        listSelections: () => [{ anchor: cursor, head: cursor }],
-        focus() {},
-        posToOffset,
-        offsetToPos,
-        getScrollInfo: () => ({ top: 0, left: 0 }),
-        transaction(spec: { changes?: { from: EditorPosition; to?: EditorPosition; text: string }[] }) {
-            const changes = (spec.changes ?? [])
-                .map((c) => ({ from: posToOffset(c.from), to: posToOffset(c.to ?? c.from), text: c.text }))
-                .sort((a, b) => b.from - a.from);
-            for (const c of changes) value = value.slice(0, c.from) + c.text + value.slice(c.to);
-        },
-    };
-}
-
-/** A stand-in for a DOM element: every call the popup makes on one is accepted and does nothing. */
-function fakeEl(): Record<string, unknown> {
-    const el: Record<string, unknown> = {
-        offsetHeight: 0,
-        setCssProps() {},
-        addClass() {},
-        removeClass() {},
-        createDiv: () => fakeEl(),
-        querySelector: () => null,
-        contains: () => false,
-        remove() {},
-        empty() {},
-        style: {},
-    };
-    return el;
-}
-
-/** A stand-in for the browser's paste event, holding `text` on the clipboard. */
-function clipboardEvent(text: string) {
-    const event = {
-        defaultPrevented: false,
-        clipboardData: { types: ["text/plain"], getData: (t: string) => (t === "text/plain" ? text : ""), setData() {} },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 /**
  * The popup open on footnote `name` of `note`, over a modelled embed. The
@@ -296,12 +204,6 @@ async function openPopup(note: string, name: string) {
     const shown = popup as FakeEditor | null;
     if (!shown) throw new Error("the popup showed no editor");
     return { editor, popup: shown, plugin };
-}
-
-/** Close the popup with the hotkey and wait for its text to land in the note. */
-async function closePopup() {
-    expect(toggleCloseFootnotePopup()).toBe(true);
-    await settleFootnotePopupWithFeedback();
 }
 
 // Since stage 3 of the result gate design (2026-10-08), a pasted text that

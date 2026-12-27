@@ -1,3 +1,4 @@
+import { fakeEl } from "./popup";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MarkdownView } from "obsidian";
 import type { EditorPosition } from "obsidian";
@@ -56,21 +57,6 @@ afterAll(() => {
     dismissFootnotePopup();
     if (hadMO) delete g.MutationObserver;
 });
-
-function fakeEl(): Record<string, unknown> {
-    return {
-        offsetHeight: 0,
-        setCssProps() {},
-        addClass() {},
-        removeClass() {},
-        createDiv: () => fakeEl(),
-        querySelector: () => null,
-        contains: () => false,
-        remove() {},
-        empty() {},
-        style: {},
-    };
-}
 
 describe("the popup teardown when its own window's timers never fire", () => {
     it("settleFootnotePopupWithFeedback does not hang for ever behind a dead window's timer", async () => {
