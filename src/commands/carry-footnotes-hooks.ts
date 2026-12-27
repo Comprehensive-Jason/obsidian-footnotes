@@ -981,12 +981,33 @@ function wrapCommand(plugin: FootnotePlugin, command: EditorCommand | undefined,
 
 /** Install the three hooks. Copy bubbles (after the editor's own), cut captures (before it), paste is Obsidian's event. */
 export function installCarryFootnoteHooks(plugin: FootnotePlugin): void {
-    plugin.registerDomEvent(document, "copy", (event) => {
-        handleCopy(plugin, event);
+    // Each pop-out has its own page. Several tabs can share that page,
+    // and some may already be open when the plugin loads (issue #59). While
+    // Obsidian starts, the plugin loads before there is any workspace to
+    // look through, so the main window's page is listened to at once and
+    // the pop-outs' once the workspace is ready.
+    const pages = new Set<Document>();
+    const copy = (event: ClipboardEvent) => { handleCopy(plugin, event); };
+    const cut = (event: ClipboardEvent) => { handleCut(plugin, event); };
+    function listen(page: Document) {
+        if (pages.has(page)) return;
+        pages.add(page);
+        page.addEventListener("copy", copy);
+        page.addEventListener("cut", cut, { capture: true });
+    }
+    function stop(page: Document) {
+        pages.delete(page);
+        page.removeEventListener("copy", copy);
+        page.removeEventListener("cut", cut, { capture: true });
+    }
+    const workspace = plugin.app.workspace;
+    listen(document);
+    workspace.onLayoutReady(() => {
+        workspace.iterateAllLeaves((leaf) => { listen(leaf.getContainer().doc); });
     });
-    plugin.registerDomEvent(document, "cut", (event) => {
-        handleCut(plugin, event);
-    }, { capture: true });
+    plugin.registerEvent(workspace.on("window-open", (container) => { listen(container.doc); }));
+    plugin.registerEvent(workspace.on("window-close", (container) => { stop(container.doc); }));
+    plugin.register(() => { pages.forEach(stop); });
     plugin.registerEvent(
         plugin.app.workspace.on("editor-paste", (evt, editor) => {
             if (evt.defaultPrevented) return;

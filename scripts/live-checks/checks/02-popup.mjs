@@ -6,7 +6,7 @@ const settings = { enablePopupEditor: true };
 const sentence = "Insert a footnote into this sentence, with more words after it.\n\nAnother paragraph to click in.\n";
 
 /** Opens the note's tab in a window of its own and works there from now on. */
-async function popOut(t) {
+export async function popOut(t) {
     await t.rememberWindows();
     await t.page.eval(() => {
         app.workspace.moveLeafToPopout(window.__live.leaf);
