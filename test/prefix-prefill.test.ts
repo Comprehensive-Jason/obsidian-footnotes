@@ -145,7 +145,7 @@ describe("warnPrefilledReferenceIfInside (the [^7-] placeholder toast)", () => {
             ch: 9,
         });
         resetNotices();
-        expect(warnPrefilledReferenceIfInside(fakePlugin(true), doc, null)).toBe(
+        expect(warnPrefilledReferenceIfInside(fakePlugin(true), doc, null, doc.getCursor())).toBe(
             true,
         );
         // the caret does NOT move - the toast is the whole response
@@ -164,7 +164,7 @@ describe("warnPrefilledReferenceIfInside (the [^7-] placeholder toast)", () => {
             line: 3,
             ch: 9,
         });
-        expect(warnPrefilledReferenceIfInside(fakePlugin(true), doc, null)).toBe(
+        expect(warnPrefilledReferenceIfInside(fakePlugin(true), doc, null, doc.getCursor())).toBe(
             false,
         );
     });
@@ -174,7 +174,7 @@ describe("warnPrefilledReferenceIfInside (the [^7-] placeholder toast)", () => {
             line: 3,
             ch: 9,
         });
-        expect(warnPrefilledReferenceIfInside(fakePlugin(false), doc, null)).toBe(
+        expect(warnPrefilledReferenceIfInside(fakePlugin(false), doc, null, doc.getCursor())).toBe(
             false,
         );
     });
@@ -184,7 +184,7 @@ describe("warnPrefilledReferenceIfInside (the [^7-] placeholder toast)", () => {
             line: 3,
             ch: 2,
         });
-        expect(warnPrefilledReferenceIfInside(fakePlugin(true), doc, null)).toBe(
+        expect(warnPrefilledReferenceIfInside(fakePlugin(true), doc, null, doc.getCursor())).toBe(
             false,
         );
     });

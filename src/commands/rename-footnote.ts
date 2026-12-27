@@ -4,6 +4,7 @@ import type FootnotePlugin from "../main";
 import { ValidatedTextModal } from "./validated-text-modal";
 import { footnoteNameProblem } from "../parsing/footnote-grammar";
 import { DocContext, docContext } from "../editor/doc-context";
+import { comparePositions } from "../editor/cursor-motion";
 import { footnotePrefixFromEditor, validPrefix } from "../parsing/footnote-prefix";
 import { simulateChanges } from "../editor/insertion-liveness";
 import { judgeEdit } from "../editor/result-gate";
@@ -95,8 +96,8 @@ export function renameTargetInSelection(
     doc: Editor,
     anchor: EditorPosition,
     head: EditorPosition,
-    ctx: DocContext = docContext(doc),
 ): string | null {
+    const ctx = docContext(doc);
     const [from, to] = comparePositions(anchor, head) <= 0 ? [anchor, head] : [head, anchor];
     if (from.line !== to.line) return renameTargetAtCursor(doc, head, ctx);
     if (from.ch === to.ch) return renameTargetAtCursor(doc, from, ctx);
@@ -108,10 +109,6 @@ export function renameTargetInSelection(
     const label = ctx.reading().labelOn(from.line);
     if (!label || from.ch >= label.labelEnd) return null;
     return label.name;
-}
-
-function comparePositions(a: EditorPosition, b: EditorPosition): number {
-    return a.line - b.line || a.ch - b.ch;
 }
 
 export type RenamePlan =

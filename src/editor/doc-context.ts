@@ -19,6 +19,21 @@ export function docLines(doc: Editor): string[] {
     return lines;
 }
 
+/** The text between `from` and `to`, lines joined with "\n". This is a stand-in for the editor's own getRange that also works against the fake editor the tests use. */
+export function rangeText(
+    lines: readonly string[],
+    from: EditorPosition,
+    to: EditorPosition,
+): string {
+    if (from.line === to.line) {
+        return (lines[from.line] ?? "").slice(from.ch, to.ch);
+    }
+    const parts = [(lines[from.line] ?? "").slice(from.ch)];
+    for (let i = from.line + 1; i < to.line; i++) parts.push(lines[i] ?? "");
+    parts.push((lines[to.line] ?? "").slice(0, to.ch));
+    return parts.join("\n");
+}
+
 /**
  * One press's shared, read-only view of the document (performance item F1).
  *

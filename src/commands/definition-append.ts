@@ -1,6 +1,7 @@
 import { EditorChange, EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../main";
+import { endOf } from "../editor/cursor-motion";
 import { contextOfLines, DocContext, definitionNames } from "../editor/doc-context";
 import { composeChanges, mapPosition, simulateChanges, simulatedAnchors } from "../editor/insertion-liveness";
 import { definitionLabel } from "../parsing/footnote-grammar";
@@ -389,11 +390,7 @@ export function planDefinitionAppend(opts: {
     // it ends (the definition, written straight after a reference that
     // ends the note).
     const edits = editStarts.map((start, i) => {
-        const editLines = opts.edits[i].text.split("\n");
-        const end =
-            editLines.length === 1
-                ? { line: start.line, ch: start.ch + editLines[0].length }
-                : { line: start.line + editLines.length - 1, ch: editLines[editLines.length - 1].length };
+        const end = endOf(start, opts.edits[i].text);
         return {
             start: mapPosition(middle, append, start, 1, final),
             end: mapPosition(middle, append, end, -1, final),

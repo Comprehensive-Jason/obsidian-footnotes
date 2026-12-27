@@ -58,7 +58,7 @@ export function caretGuardsHandled(
     plugin: FootnotePlugin,
     doc: Editor,
     cell: TableCellEditor | null,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     if (warnEmptyInlineFootnoteIfInside(doc, cell, cursorPosition)) return true;
     if (exitInlineFootnoteIfInside(doc, cell, cursorPosition)) return true;
@@ -203,7 +203,6 @@ export const PrefixOnlyNotice =
  * `opener` works as for warnProtectedCaretIfInside.
  */
 export function warnDefinitionCaretIfInside(
-    doc: Editor,
     cell: TableCellEditor | null,
     cursorPosition: EditorPosition,
     ctx: DocContext,
@@ -277,7 +276,7 @@ export function warnPrefilledReferenceIfInside(
     plugin: FootnotePlugin,
     doc: Editor,
     cell: TableCellEditor | null,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     if (!plugin.settings.enableFootnotePrefix) return false;
     // a cheap check before doing any real work on the document: no "[^" on
@@ -285,7 +284,7 @@ export function warnPrefilledReferenceIfInside(
     // runs on EVERY command press
     const rawText = cell
         ? cell.state.doc.toString()
-        : doc.getLine((cursorPosition ?? doc.getCursor()).line);
+        : doc.getLine(cursorPosition.line);
     if (!rawText.includes("[^")) return false;
     // check the prefix is valid, but say nothing about it here. Complaining
     // about an invalid prefix is the insert path's job, not something every
@@ -321,7 +320,7 @@ function caretInsidePlaceholder(
     doc: Editor,
     cell: TableCellEditor | null,
     placeholder: string,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     const inside = (text: string, ch: number) => emptyReferenceStart(lowerCased(text), ch, lowerCased(placeholder)) !== null;
     if (cell) {
@@ -331,9 +330,9 @@ function caretInsidePlaceholder(
         // a cell's text is a single line, so masking that one line is enough
         return inside(maskInlineRegions(cellText), head);
     }
-    const pos = cursorPosition ?? doc.getCursor();
-    if (!inside(doc.getLine(pos.line), pos.ch)) return false;
-    return inside(readNote(docLines(doc)).maskedLine(pos.line), pos.ch);
+    const { line, ch } = cursorPosition;
+    if (!inside(doc.getLine(line), ch)) return false;
+    return inside(readNote(docLines(doc)).maskedLine(line), ch);
 }
 
 /**
@@ -360,7 +359,7 @@ function lowerCased(text: string): string {
 function warnEmptyReferenceIfInside(
     doc: Editor,
     cell: TableCellEditor | null,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     if (!caretInsidePlaceholder(doc, cell, "[^]", cursorPosition)) return false;
     showNotice(

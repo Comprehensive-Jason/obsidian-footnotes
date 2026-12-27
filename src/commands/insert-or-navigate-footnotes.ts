@@ -227,10 +227,8 @@ export function navigateReferenceIfInside(
     const hit = referenceOccurrenceAtCursor(lineText, cursorPosition, doc, ctx);
     if (hit === null) return false;
 
-    if (shouldJumpFromReferenceToDefinition(lineText, cursorPosition, plugin, doc, hit.ctx))
-        return true;
-    if (createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, hit.ctx))
-        return true;
+    if (!shouldJumpFromReferenceToDefinition(lineText, cursorPosition, plugin, doc, hit.ctx))
+        createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, hit.ctx);
     // however the cascade settled it, even if all it did was warn about an
     // invalid name, the press counts as handled: "^[…]" must never land
     // inside the reference
@@ -242,13 +240,12 @@ export function navigateReferenceIfInside(
 // leave the caret `caretOffsetInText` characters into what was inserted.
 function insertInlineText(
     plugin: FootnotePlugin,
+    doc: Editor,
     text: string,
     caretOffsetInText: number,
 ) {
-    const mdView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-    const doc = mdView && viewEditor(mdView);
-    if (!doc) return;
-
+    // asked for here and not handed in: the focused cell can change while
+    // the paste key waits for the clipboard
     const cell = activeTableCellEditor(doc);
     if (cell) {
         insertInTableCell(cell, plugin, text, caretOffsetInText, docContext(doc).reading().linkLabels);
@@ -260,7 +257,7 @@ function insertInlineText(
         // dashes under the header, would break the table (the same guard
         // the numbered and named keys run)
         const ctx = docContext(doc);
-        if (lineText.includes("|") && warnTableEdgeCaretIfOutside(null, cursorPosition, ctx)) return;
+        if (warnTableEdgeCaretIfOutside(null, cursorPosition, ctx)) return;
         const at = adjustFootnotePosition(cursorPosition, ctx.reading(), lineText, plugin, ctx.lines);
         // The result gate judges the note as the insertion leaves it. The
         // "^[…]" must read as one whole inline footnote, because text it
@@ -295,8 +292,8 @@ export async function insertInlineFootnote(plugin: FootnotePlugin) {
         // several carets: "^[]" at each one, with a cursor inside every pair,
         // so typing writes the same body into all of them (2026-08-22)
         if (multiCaretPressHandled(plugin, doc, cell !== null, "inline")) return;
-        if (caretGuardsHandled(plugin, doc, cell)) return;
         const cursorPosition = resolvedCaret(doc, cell);
+        if (caretGuardsHandled(plugin, doc, cell, cursorPosition)) return;
         const ctx = docContext(doc);
         // anywhere inside a definition (the label, its body, a continuation
         // line), jump back to the reference EXACTLY like the numbered and
@@ -327,7 +324,7 @@ export async function insertInlineFootnote(plugin: FootnotePlugin) {
         // frontmatter) is blocked outright
         if (warnProtectedCaretIfInside(doc, cell, cursorPosition, ctx)) return;
 
-        insertInlineText(plugin, "^[]", 2);
+        insertInlineText(plugin, doc, "^[]", 2);
     });
 }
 
@@ -346,8 +343,8 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
         // the same guards every other insert command runs. They were missing
         // here until the 2026-08-07 QOL sweep; pinned by
         // test/paste-inline-footnote.test.ts
-        if (caretGuardsHandled(plugin, doc, pasteCell)) return;
         const pastePosition = resolvedCaret(doc, pasteCell);
+        if (caretGuardsHandled(plugin, doc, pasteCell, pastePosition)) return;
         const pasteCtx = docContext(doc);
         // inside a definition, jump back like every other footnote key. This
         // runs before the clipboard await, so a press that is handled here
@@ -369,7 +366,7 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
         // text, the press is refused here rather than by the result gate, so
         // that a refused press never reads the clipboard (GLM sweep
         // 2026-09-13)
-        if (warnDefinitionCaretIfInside(doc, pasteCell, pastePosition, pasteCtx)) return;
+        if (warnDefinitionCaretIfInside(pasteCell, pastePosition, pasteCtx)) return;
         if (navigateReferenceIfInside(plugin, doc, pasteCell, pasteCtx)) return;
         // creating a footnote inside protected text (code, math, comments,
         // frontmatter) is blocked outright. Before the clipboard await, so a
@@ -383,6 +380,6 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
         // Reading view once the await returns)
         const text = await readInlineFootnoteFromClipboard(plugin, doc, "footnote");
         if (text === null) return;
-        insertInlineText(plugin, text, text.length);
+        insertInlineText(plugin, doc, text, text.length);
     });
 }

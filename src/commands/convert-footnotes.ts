@@ -5,7 +5,7 @@ import { sanitizeInlineFootnoteContent, trimmedPlainly } from "./inline-footnote
 import { Editor, EditorChange, MarkdownView } from "obsidian";
 
 import type FootnotePlugin from "../main";
-import { docContext, listExistingFootnoteDefinitions } from "../editor/doc-context";
+import { docContext, insideDefinition, listExistingFootnoteDefinitions } from "../editor/doc-context";
 import { andList, everyFootnoteSkipped, showNotice } from "../editor/notice";
 import { CreatedFootnote, judgeEdit } from "../editor/result-gate";
 import { runOutsideTableCell } from "../editor/table-cursor";
@@ -170,13 +170,9 @@ export function convertNormalFootnotesToInline(markdown: string): ConversionToIn
     // 2026-10-03).
     type Found = { definition: Definition; reason?: string };
     const found = new Map<string, Found[]>();
-    // lines that belong to SOME definition's body, wherever it sits: a
-    // reference on one of them is inside another footnote
-    const insideDefinition = new Array<boolean>(lines.length).fill(false);
     for (const definition of reading.definitions) {
         const folded = definition.name.toLowerCase();
         found.set(folded, [...(found.get(folded) ?? []), { definition, reason: whyLeftInPlace(definition) }]);
-        for (let i = definition.start; i <= definition.end; i++) insideDefinition[i] = true;
     }
     if (found.size === 0) return unchanged([]);
 
@@ -206,7 +202,7 @@ export function convertNormalFootnotesToInline(markdown: string): ConversionToIn
     const inOrder = [...reading.references].sort((a, b) => a.line - b.line || a.start - b.start);
     for (const { name, line, start, end, live } of inOrder) {
         const folded = name.toLowerCase();
-        refs.set(folded, [...(refs.get(folded) ?? []), { line, start, end, nested: insideDefinition[line] || !live, inComment: inComment(line, start) }]);
+        refs.set(folded, [...(refs.get(folded) ?? []), { line, start, end, nested: reading.definitionAt(line) !== null || !live, inComment: inComment(line, start) }]);
     }
 
     // decide each name, in the order its definitions appear
@@ -373,11 +369,6 @@ const nothingToConvert: ConversionToNormal = { converted: 0, definitions: 0, mer
 export function convertInlineFootnotesToNormal(plugin: FootnotePlugin, doc: Editor): ConversionToNormal {
     const ctx = docContext(doc);
     const lines = ctx.lines;
-    // the lines that belong to some definition's body, wherever it sits
-    const insideDefinition = new Array<boolean>(lines.length).fill(false);
-    for (const definition of ctx.reading().definitions) {
-        for (let i = definition.start; i <= definition.end; i++) insideDefinition[i] = true;
-    }
 
     const skipped: { reason: string; count: number }[] = [];
     const skip = (reason: string) => {
@@ -397,7 +388,7 @@ export function convertInlineFootnotesToNormal(plugin: FootnotePlugin, doc: Edit
                 skip(Skip.empty);
                 continue;
             }
-            if (insideDefinition[i]) {
+            if (insideDefinition(ctx, i)) {
                 skip(Skip.nested);
                 continue;
             }

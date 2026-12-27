@@ -12,7 +12,7 @@ import {
 } from "../editor/cursor-motion";
 import { commandHotkeys } from "../editor/obsidian-internals";
 import { plainOnLabelLine, planDefinitionAppend } from "./definition-append";
-import { DocContext, docContext, docLines, listExistingFootnoteDefinitions } from "../editor/doc-context";
+import { DocContext, docContext, docLines, listExistingFootnoteDefinitions, rangeText } from "../editor/doc-context";
 import { sanitizeInlineFootnoteContent } from "./inline-footnotes";
 import { simulateChanges } from "../editor/insertion-liveness";
 import { readCell } from "../parsing/cell-reading";
@@ -261,10 +261,8 @@ export function selectionPressHandled(
         // While you are editing a table cell, the cell has its own little
         // editor, and that is where the real selection lives. The main
         // editor's selection is out of date (see table-cursor.ts).
-        const { from: cellFrom, to: cellTo } = cellSelection(cell);
-        const anchor = cellFrom;
-        const head = cellTo;
-        if (anchor === head) return false;
+        let { from, to } = cellSelection(cell);
+        if (from === to) return false;
         // The paste key never converts a selection, because its body is
         // the clipboard, so any selection at all is sent to the other
         // keys. This check comes before the whitespace trimming, matching
@@ -276,8 +274,6 @@ export function selectionPressHandled(
             return true;
         }
         const cellText = cell.state.doc.toString();
-        let from = Math.min(anchor, head);
-        let to = Math.max(anchor, head);
         while (from < to && /\s/.test(cellText[from])) from++;
         while (to > from && /\s/.test(cellText[to - 1])) to--;
         if (from === to) return false;
@@ -1347,21 +1343,6 @@ function columnsOf(text: string): number {
     let columns = 0;
     for (const char of text) columns += char === "\t" ? 4 - (columns % 4) : 1;
     return columns;
-}
-
-/** The text between `from` and `to`, lines joined with "\n". This is a stand-in for the editor's own getRange that also works against the fake editor the tests use. */
-function rangeText(
-    lines: readonly string[],
-    from: EditorPosition,
-    to: EditorPosition,
-): string {
-    if (from.line === to.line) {
-        return (lines[from.line] ?? "").slice(from.ch, to.ch);
-    }
-    const parts = [(lines[from.line] ?? "").slice(from.ch)];
-    for (let i = from.line + 1; i < to.line; i++) parts.push(lines[i] ?? "");
-    parts.push((lines[to.line] ?? "").slice(0, to.ch));
-    return parts.join("\n");
 }
 
 /**

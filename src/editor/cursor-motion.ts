@@ -134,6 +134,12 @@ const joinsWordAt = (text: string, at: number): boolean => {
  */
 const EndsSelectionGrowth = /[.\u2026\u3002\uff0c\u3001\uff1b\uff1a\uff01\uff1f\uff0e\uff61\uff64\u22ef\u2025\u203c\u2047\u2048\u2049\u300d\u300f\uff09\u3011\u3015\u300b\u3009\uff63\uff3d\uff5d\uff60\u3017\u3019\u301b]/;
 
+/** Where `text` ends when it is written at `start`. */
+export function endOf(start: EditorPosition, text: string): EditorPosition {
+    const lines = text.split("\n");
+    return lines.length === 1 ? { line: start.line, ch: start.ch + text.length } : { line: start.line + lines.length - 1, ch: lines[lines.length - 1].length };
+}
+
 /** Which of two positions comes first in the document. Negative, zero, or
  * positive, like any sort comparator. */
 export function comparePositions(a: EditorPosition, b: EditorPosition): number {
