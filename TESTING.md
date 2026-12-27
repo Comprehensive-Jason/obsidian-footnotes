@@ -48,7 +48,7 @@ The suite has five kinds of files:
   note reader (`src/parsing/obsidian-markdown.ts`, the adapter around
   `@quartz-community/remark-obsidian`, which holds remark-parse 8 and
   Obsidian's rules as observed with the oracle) against Obsidian's answers
-  saved from the live oracle below, about 6,900 notes in
+  saved from the live oracle below, about 6,700 notes in
   `test/obsidian-answers/`. It uses the
   oracle's own comparison (`scripts/oracle/compare.mts`) and fails on any
   disagreement except a short list of known ones, each with its reason.
