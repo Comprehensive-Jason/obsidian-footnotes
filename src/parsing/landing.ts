@@ -455,7 +455,7 @@ type LinkLike = NoteReading["links"][number];
  * 0.31.2, section 6.3; 6d37374). `linkLabels` are the labels the note's
  * link reference definitions carry (NoteReading.linkLabels).
  */
-export function drawnAsLink(link: LinkLike, linkLabels: ReadonlySet<string>): boolean {
+function drawnAsLink(link: LinkLike, linkLabels: ReadonlySet<string>): boolean {
     return link.lookup === undefined || linkLabels.has(link.lookup);
 }
 
