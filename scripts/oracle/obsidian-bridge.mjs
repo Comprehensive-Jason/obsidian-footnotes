@@ -9,40 +9,29 @@
 // never waits on it, and the waiting happens here in Node by polling the
 // result file on disk (Electron throttles timers inside a hidden window).
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { evalRead as evalInApp, obsidian, VAULT_NAME } from "../obsidian-cli.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The plugin folder is two levels below the vault root (.obsidian/plugins).
 const PLUGIN_DIR = resolve(HERE, "..", "..");
 const VAULT_DIR = resolve(PLUGIN_DIR, "..", "..", "..");
-const VAULT_NAME = "Obsidian-Plugin-Sandbox";
 // The dotfolder Obsidian does not index; jobs, scripts, and results live here.
 const ORACLE_DIR = ".footnote-oracle";
 // (The Reading-view scratch notes go in a visible folder, "Footnote Oracle",
 // which inapp-render.js names, because Obsidian has to index a note to open it.)
 
-const CLI = process.env.OBSIDIAN_CLI ?? (process.platform === "win32" ? "Obsidian.com" : "obsidian");
+// a call that hangs is given up after a minute
+const LIMIT = { timeout: 60000 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** One CLI call, spawned directly (never through a shell, which breaks the quoting), the vault named first. */
-function cli(...args) {
-    return execFileSync(CLI, [`vault=${VAULT_NAME}`, ...args], { encoding: "utf8", timeout: 60000 }).trim();
-}
 
 /** Evaluates a SHORT expression in the app and returns its printed value (the "=> " prefix stripped). */
 function evalRead(code) {
     if (code.length > 1500) throw new Error("eval argument too long; pass data through a vault dotfile");
-    for (let attempt = 0; attempt < 3; attempt++) {
-        const out = cli("eval", `code=${code}`);
-        const m = out.match(/^=>\s?([\s\S]*)$/);
-        if (m) return m[1];
-        if (out) return out;
-    }
-    return "";
+    return evalInApp(code, LIMIT);
 }
 
 /** The vault-relative path as a path on disk. */
@@ -56,7 +45,7 @@ export function appFacts() {
     const facts = JSON.parse(raw);
     if (facts.vault !== VAULT_NAME) throw new Error(`the CLI reached vault "${facts.vault}", not the sandbox; stopping`);
     if (facts.hasCompute !== "function") throw new Error("app.metadataCache.computeMetadataAsync is gone in this Obsidian build");
-    facts.version = cli("version");
+    facts.version = obsidian(["version"], LIMIT);
     return facts;
 }
 

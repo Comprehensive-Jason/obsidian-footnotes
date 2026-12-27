@@ -11,7 +11,6 @@
 //   npm run test:smoke              deploys the current build, then tests
 //   npm run test:smoke -- --no-deploy   tests whatever is already loaded
 
-import { execFileSync } from "node:child_process";
 import {
     copyFileSync,
     existsSync,
@@ -22,6 +21,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
+import { evalRead, obsidian } from "./obsidian-cli.mjs";
 
 const NOTE = "Smoke Test - footnotes";
 const PLUGIN_ID = "obsidian-footnotes";
@@ -35,36 +35,7 @@ const CMD_CONVERT_TO_INLINE = "obsidian-footnotes:convert-normal-to-inline";
 
 // ---------- CLI plumbing ----------
 
-// spawn the CLI without a shell so multiline/quoted args survive intact;
-// on Windows the console entry point is Obsidian.com
-const CLI_CANDIDATES = process.env.OBSIDIAN_CLI
-    ? [process.env.OBSIDIAN_CLI]
-    : process.platform === "win32"
-        ? ["Obsidian.com", "obsidian"]
-        : ["obsidian"];
-let cli = null;
-
-// The vault is named on EVERY call: without it the CLI follows whichever
-// vault window is focused, and a run started while the personal vault was
-// in front would put the scratch note there (the sanity check below used
-// to be the only guard; naming the vault makes the wrong-window case
-// impossible rather than merely detected, 2026-09-08).
-const VAULT_NAME = "Obsidian-Plugin-Sandbox";
-function ob(...args) {
-    const candidates = cli ? [cli] : CLI_CANDIDATES;
-    let lastErr;
-    for (const candidate of candidates) {
-        try {
-            const out = execFileSync(candidate, [`vault=${VAULT_NAME}`, ...args], { encoding: "utf8" }).trim();
-            cli = candidate;
-            return out;
-        } catch (e) {
-            lastErr = e;
-            if (e.code !== "ENOENT" && e.code !== "EINVAL") break;
-        }
-    }
-    throw new Error(`obsidian CLI failed (${args[0]}): ${lastErr.message}`);
-}
+const ob = (...args) => obsidian(args);
 
 // The CLI occasionally swallows eval output; actions are fire-and-forget and
 // state is read back with polling reads instead.
@@ -79,18 +50,8 @@ function action(code) {
     ob("eval", `code=${code}`);
 }
 
-function read(code) {
-    for (let i = 0; i < 3; i++) {
-        const out = ob("eval", `code=${code}`);
-        const m = out.match(/^=>\s?([\s\S]*)$/);
-        if (m) return m[1];
-        if (out) return out;
-    }
-    return "";
-}
-
 function readJson(code) {
-    const out = read(`JSON.stringify(${code})`);
+    const out = evalRead(`JSON.stringify(${code})`);
     try {
         return JSON.parse(out);
     } catch {
@@ -460,7 +421,7 @@ async function main() {
     const deploy = !process.argv.includes("--no-deploy");
 
     // sanity: right vault, plugin loaded
-    const vault = read("app.vault.getName()");
+    const vault = evalRead("app.vault.getName()");
     if (!vault.includes("Sandbox")) {
         throw new Error(`refusing to run against vault "${vault}" - smoke tests mutate notes`);
     }

@@ -64,7 +64,6 @@
       "scripts/oracle/generate.d.mts"
     ],
     "ignoreBinaries": [
-      "Obsidian.com",
       "ffmpeg"
     ],
     "ignoreDependencies": [
