@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { lintFootnotes } from "../../src/linting/linter";
-import { definitionsHoldingTheMoveBack } from "../../src/linting/rules/move-footnotes-to-the-bottom";
 
 // spec question: when a note ends inside an open code fence (a "```" with
 // no closing "```"), should the lint still gather a definition under the
@@ -42,10 +41,9 @@ import { definitionsHoldingTheMoveBack } from "../../src/linting/rules/move-foot
 describe("a definition above the section heading when the note ends in an open fence", () => {
     // Before the ruling the lint left "[^c]: def" above the heading, and
     // definitionsHoldingTheMoveBack gave [].
-    it("a definition above the heading is gathered under it, or named, when the note ends in an open fence", () => {
+    it("gathers the definition under the heading when the note ends in an open fence", () => {
         const note = "Text[^c].\n\n[^c]: def\n\n## Footnotes\n\nAfter text\n\n```\ncode";
         const linted = lintFootnotes(note, { sectionHeading: "## Footnotes" });
-        const gathered = linted.indexOf("[^c]: def") > linted.indexOf("## Footnotes");
-        expect(gathered || definitionsHoldingTheMoveBack(linted).length > 0).toBe(true);
+        expect(linted).toBe("Text.[^c]\n\n## Footnotes\n\n[^c]: def\n\nAfter text\n\n```\ncode");
     });
 });

@@ -1,11 +1,11 @@
+import { NestedFootnoteNotice, MultiCaretNestedNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote, insertInlineFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { DEFAULT_SETTINGS } from "../../src/settings";
 import { fakeEditor, FakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
-import { resetNotices } from "../helpers/notices";
-import { readNote } from "../../src/parsing/note-reading";
+import { messages, resetNotices } from "../helpers/notices";
 
 // BUG (wrong output on default settings): a press with the caret on the
 // empty line right under a definition writes the new reference onto that
@@ -49,38 +49,6 @@ function pl(doc: FakeEditor) {
     return fakePlugin({ ...DEFAULT_SETTINGS, enablePopupEditor: false }, doc);
 }
 
-/** Every line number that sits inside some definition block, its label line included. */
-function blockLines(lines: string[]): Set<number> {
-    const inside = new Set<number>();
-    for (const b of readNote(lines).blocks) {
-        for (let i = b.start; i <= b.end; i++) inside.add(i);
-    }
-    return inside;
-}
-
-/** Does some definition block hold a reference or an inline footnote in its text (after its own label)? */
-function blockHoldsFootnote(lines: string[]): boolean {
-    return readNote(lines).blocks.some((b) =>
-        lines.slice(b.start, b.end + 1).some((l, k) => {
-            const text = k === 0 ? l.replace(/^\[\^[^\]]+\]:/, "") : l;
-            return /\[\^[^\]]+\](?!:)|\^\[/.test(text);
-        }),
-    );
-}
-
-/** Has a line that was prose before the press (not blank, not in a definition) ended up inside a definition block? */
-function proseAbsorbed(before: string[], after: string[]): boolean {
-    const wasInside = blockLines(before);
-    const prose = new Set(before.filter((l, i) => l.trim() !== "" && !wasInside.has(i)));
-    const inside = blockLines(after);
-    return after.some((l, i) => inside.has(i) && prose.has(l));
-}
-
-/** The repair this pin accepts: no definition holds a footnote and no prose line joined one. */
-function noNesting(before: string[], after: string[]): boolean {
-    return !blockHoldsFootnote(after) && !proseAbsorbed(before, after);
-}
-
 beforeEach(resetNotices);
 
 describe("a press on the empty line under a definition", () => {
@@ -90,7 +58,8 @@ describe("a press on the empty line under a definition", () => {
         await insertAutonumFootnote(pl(doc));
         // Today: "[^1]: one", "[^2]: ", "[^2]", "More prose." - the reference
         // and the prose under it are the new definition's lazy continuation.
-        expect(noNesting(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([NestedFootnoteNotice]);
     });
 
     it("numbered press on the empty line between two definitions does not nest the reference in the first", async () => {
@@ -99,7 +68,8 @@ describe("a press on the empty line under a definition", () => {
         await insertAutonumFootnote(pl(doc));
         // Today: "[^2]" fills line 4, right under "    continued line", so it
         // is the text of footnote n.
-        expect(noNesting(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([NestedFootnoteNotice]);
     });
 
     it("inline press on the empty line right under a definition does not nest an inline footnote in it", async () => {
@@ -107,7 +77,8 @@ describe("a press on the empty line under a definition", () => {
         const doc = ed(lines, 3, 0);
         await insertInlineFootnote(pl(doc));
         // Today: "[^1]: one", "^[]", "More prose." - both lines join footnote 1.
-        expect(noNesting(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([NestedFootnoteNotice]);
     });
 
     it("numbered press on the note's trailing empty line under its definitions keeps the reference out of the new definition", async () => {
@@ -115,7 +86,8 @@ describe("a press on the empty line under a definition", () => {
         const doc = ed(lines, 3, 0);
         await insertAutonumFootnote(pl(doc));
         // Today: "[^1]: one", "[^2]: ", "[^2]".
-        expect(noNesting(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([NestedFootnoteNotice]);
     });
 
     it("two carets, one on the empty line under the definitions: that reference stays out of the new definition", async () => {
@@ -131,6 +103,7 @@ describe("a press on the empty line under a definition", () => {
         });
         await insertAutonumFootnote(pl(doc));
         // Today: ["Alpha[^2] bravo", "", "[^1]: one", "[^2]: ", "[^2]"].
-        expect(noNesting(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([MultiCaretNestedNotice]);
     });
 });

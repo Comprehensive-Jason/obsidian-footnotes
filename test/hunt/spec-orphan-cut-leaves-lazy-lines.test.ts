@@ -128,13 +128,13 @@ describe("controls", () => {
 // stays with every line, and the alert names it.
 describe("characterization: a cut that would part protected text", () => {
     it.each([
-        ["a comment with an indented middle", "Text.\n\n[^2]: def\ntail <!-- open\n    hidden\n-->\n\nAfter."],
-        ["a comment with a line that is not indented in the middle", "Text.\n\n[^2]: def\n    tail <!-- open\n  hidden\n    -->\n\nAfter."],
-        ["inline code over a line that stays and an indented one", "Text.\n\n[^2]: def\ntail `one\n    two`\n\nAfter."],
-        ["a comment in a quote", "> [^2]: def\n>     tail <!-- open\n> hidden [^9]\n> -->\n\nAfter."],
-    ])("%s: the note keeps every line", (_label, note) => {
+        ["a comment with an indented middle", "Text.\n\n[^2]: def\ntail <!-- open\n    hidden\n-->\n\nAfter.", "Text.\n\nAfter.\n\n[^1]: def\ntail <!-- open\n    hidden\n-->"],
+        ["a comment with a line that is not indented in the middle", "Text.\n\n[^2]: def\n    tail <!-- open\n  hidden\n    -->\n\nAfter.", "Text.\n\nAfter.\n\n[^1]: def\n    tail <!-- open\n  hidden\n    -->"],
+        ["inline code over a line that stays and an indented one", "Text.\n\n[^2]: def\ntail `one\n    two`\n\nAfter.", "Text.\n\nAfter.\n\n[^1]: def\ntail `one\n    two`"],
+        ["a comment in a quote", "> [^2]: def\n>     tail <!-- open\n> hidden [^9]\n> -->\n\nAfter.", "> [^1]: def\n>     tail <!-- open\n> hidden [^9]\n> -->\n\nAfter."],
+    ])("%s: the note keeps every line", (_label, note, expected) => {
         const once = lint(note);
-        for (const word of ["def", "tail", "After."]) expect(once).toContain(word);
+        expect(once).toBe(expected);
         expect(lint(once)).toBe(once);
     });
 });

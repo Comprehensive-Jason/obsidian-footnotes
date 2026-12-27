@@ -1,3 +1,4 @@
+import { ProtectedCreationNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote, insertInlineFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
@@ -83,6 +84,8 @@ describe("a press at a '%%' block comment's opener undoes the comment", () => {
         const lines = ["Text[^1] here", "", "%%", "hidden prose", "[^9]: hidden definition", "%%", "", "[^1]: one"];
         const doc = fakeEditor(lines, { cursor: { line: 2, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([ProtectedCreationNotice]);
         expect(readNote(doc.lines).definitions.map((d) => d.name), JSON.stringify(doc.lines)).toContain("1");
     });
 
@@ -92,6 +95,8 @@ describe("a press at a '%%' block comment's opener undoes the comment", () => {
         const lines = ["text", "", "%%", "hidden draft", "%%", "", "shown after"];
         const doc = fakeEditor(lines, { cursor: { line: 2, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([ProtectedCreationNotice]);
         expect(commented(doc.lines, "shown after"), JSON.stringify({ lines: doc.lines, notices: messages() })).toBe(false);
         expect(commented(doc.lines, "hidden draft"), JSON.stringify(doc.lines)).toBe(true);
     });
@@ -103,6 +108,8 @@ describe("a press between the two '%' of an inline comment's mark splits the com
         const lines = ["a %%hidden%% b"];
         const doc = fakeEditor(lines, { cursor: { line: 0, ch: 3 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([ProtectedCreationNotice]);
         expect(readNote(doc.lines).comments.length, JSON.stringify({ lines: doc.lines, notices: messages() })).toBe(1);
     });
 
@@ -111,6 +118,8 @@ describe("a press between the two '%' of an inline comment's mark splits the com
         const lines = ["a %%hidden%% b"];
         const doc = fakeEditor(lines, { cursor: { line: 0, ch: 11 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([ProtectedCreationNotice]);
         expect(readNote(doc.lines).comments.length, JSON.stringify({ lines: doc.lines, notices: messages() })).toBe(1);
     });
 });

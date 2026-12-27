@@ -86,37 +86,34 @@ async function convert(lines: string[], from: number, to: number, fn = insertAut
     return doc;
 }
 
-/** Whether line 0 is still read inside a quote, a list item, or a heading, or the press refused with a notice. */
-function keptOrRefused(before: string[], after: string[], kind: "quote" | "list" | "heading"): boolean {
-    if (after.join("\n") === before.join("\n")) return messages().includes(SelectionFormattingNotice);
-    const blocks = readNote(after).lineBlocks[0] ?? "";
-    return new RegExp(kind).test(blocks);
-}
-
 describe("spec question: a selection from column 0 over a line's marker, ending mid-line", () => {
     // Before the ruling: "[^1] is blue today." / "" / "[^1]: > The sky", no notice.
     it("quote, numbered key: the rest of the line stays quoted", async () => {
         const before = ["> The sky is blue today."];
         const doc = await convert(before, 0, "> The sky".length);
-        expect(keptOrRefused(before, doc.lines, "quote")).toBe(true);
+        expect(doc.lines).toEqual(before);
+        expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
     it("list item, numbered key: the rest of the line stays a list item", async () => {
         const before = ["- milk and eggs"];
         const doc = await convert(before, 0, "- milk".length);
-        expect(keptOrRefused(before, doc.lines, "list")).toBe(true);
+        expect(doc.lines).toEqual(before);
+        expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
     it("quote, inline key: the rest of the line stays quoted", async () => {
         const before = ["> The sky is blue today."];
         const doc = await convert(before, 0, "> The sky".length, insertInlineFootnote);
-        expect(keptOrRefused(before, doc.lines, "quote")).toBe(true);
+        expect(doc.lines).toEqual(before);
+        expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
     it("heading, numbered key: the rest of the line stays a heading", async () => {
         const before = ["# Heading here"];
         const doc = await convert(before, 0, "# Heading".length);
-        expect(keptOrRefused(before, doc.lines, "heading")).toBe(true);
+        expect(doc.lines).toEqual(before);
+        expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
     it("control: the same selection starting after the marker keeps the quote", async () => {

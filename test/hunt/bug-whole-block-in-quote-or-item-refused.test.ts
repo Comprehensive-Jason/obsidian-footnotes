@@ -1,3 +1,4 @@
+import { PartOfListNotice, SelectionFormattingNotice, TableSelectionNotice } from "../../src/commands/selection-footnote";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -89,21 +90,22 @@ describe.each([true, false])("a whole block inside a quote or a list item, with 
         expect(after).toEqual(["> - one[^1]", "", ...section, "[^1]: - two", "    - three"]);
     });
 
-    it.each<[string, string[], Pos, Pos]>([
-        ["part of a heading", ["> ## Key results"], { line: 0, ch: 2 }, { line: 0, ch: 8 }],
-        ["a table without its last row", ["> | a | b |", "> | - | - |", "> | 1 | 2 |"], { line: 0, ch: 2 }, { line: 1, ch: 11 }],
-        ["a quote in a quote without its last line", ["> Intro.", ">", "> > One.", "> > Two."], { line: 2, ch: 2 }, { line: 2, ch: 8 }],
-        ["a quote in a quote without its last paragraph", ["> > One.", "> > more", "> >", "> > Two."], { line: 0, ch: 2 }, { line: 1, ch: 8 }],
-        ["an item from the middle of its number", ["1) one"], { line: 0, ch: 1 }, { line: 0, ch: 6 }],
-        ["part of an item with the item under it", ["> - one here", "> - two"], { line: 0, ch: 8 }, { line: 1, ch: 7 }],
-    ])("%s keeps what it holds", async (name, lines, from, to) => {
+    it("converts one whole line of a nested quote and keeps its marks (Q27)", async () => {
+        const lines = ["> Intro.", ">", "> > One.", "> > Two."];
+        const { after, notices } = await convert(lines, { line: 2, ch: 2 }, { line: 2, ch: 8 }, heading);
+        expect(after).toEqual(["> Intro.", ">", "> > [^1]", "> > Two.", "", ...section, "[^1]: One."]);
+        expect(notices).toEqual([]);
+    });
+
+    it.each<[string, string[], Pos, Pos, string]>([
+        ["part of a heading", ["> ## Key results"], { line: 0, ch: 2 }, { line: 0, ch: 8 }, SelectionFormattingNotice],
+        ["a table without its last row", ["> | a | b |", "> | - | - |", "> | 1 | 2 |"], { line: 0, ch: 2 }, { line: 1, ch: 11 }, TableSelectionNotice],
+        ["a quote in a quote without its last paragraph", ["> > One.", "> > more", "> >", "> > Two."], { line: 0, ch: 2 }, { line: 1, ch: 8 }, SelectionFormattingNotice],
+        ["an item from the middle of its number", ["1) one"], { line: 0, ch: 1 }, { line: 0, ch: 6 }, SelectionFormattingNotice],
+        ["part of an item with the item under it", ["> - one here", "> - two"], { line: 0, ch: 8 }, { line: 1, ch: 7 }, PartOfListNotice],
+    ])("%s keeps what it holds", async (_name, lines, from, to, notice) => {
         const { after, notices } = await convert(lines, from, to, heading);
-        if (name.endsWith("last line")) {
-            // one whole line of a quote converts its text, the marks kept (ruling Q27)
-            expect(after.slice(0, 4)).toEqual(["> Intro.", ">", "> > [^1]", "> > Two."]);
-            return;
-        }
         expect(after).toEqual(lines);
-        expect(notices).toHaveLength(1);
+        expect(notices).toEqual([notice]);
     });
 });

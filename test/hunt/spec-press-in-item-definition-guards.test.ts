@@ -100,26 +100,18 @@ const settings = {
     lintOnFootnoteCreation: false,
 };
 
-/** Did the press leave the in-item definition (lines from..to) without a reference or inline footnote inside it? */
-function noFootnoteInside(lines: string[], from: number, to: number): boolean {
-    return lines.slice(from, to + 1).every((l, k) => {
-        const body = k === 0 ? l.replace(/^\s*(?:[-*+]|\d+[.)])?\s*\[\^1\]:/, "") : l;
-        return !/\[\^\d+\]|\^\[/.test(body);
-    });
-}
-
 describe("spec question: a press on an in-item definition's text, its continuation lines, and through a selection or a second caret", () => {
     beforeEach(resetNotices);
 
-    // name, the note, the caret's line and ch, and the definition's last line
-    const cases: [string, string[], number, number, number][] = [
-        ["text on the marker line", ["text[^1] here", "", "- [^1]: def words"], 2, 13, 2],
-        ["lazy continuation at the item margin", ["text[^1] here", "", "- [^1]: def", "  more words"], 3, 6, 3],
-        ["indented continuation", ["text[^1] here", "", "- [^1]: def words", "    more words"], 3, 6, 3],
-        ["continuation of a margin label", ["text[^1] here", "", "- item", "", "  [^1]: def", "      more words"], 5, 8, 5],
+    // Name, note, and caret position.
+    const cases: [string, string[], number, number][] = [
+        ["text on the marker line", ["text[^1] here", "", "- [^1]: def words"], 2, 13],
+        ["lazy continuation at the item margin", ["text[^1] here", "", "- [^1]: def", "  more words"], 3, 6],
+        ["indented continuation", ["text[^1] here", "", "- [^1]: def words", "    more words"], 3, 6],
+        ["continuation of a margin label", ["text[^1] here", "", "- item", "", "  [^1]: def", "      more words"], 5, 8],
     ];
 
-    for (const [name, rows, line, ch, last] of cases) {
+    for (const [name, rows, line, ch] of cases) {
         for (const [key, command] of [
             ["numbered", insertAutonumFootnote],
             ["inline", insertInlineFootnote],
@@ -127,8 +119,8 @@ describe("spec question: a press on an in-item definition's text, its continuati
             it(`${key} key, ${name}: no footnote is written inside the definition`, async () => {
                 const doc = fakeEditor([...rows], { cursor: { line, ch }, edits: true, wholeDoc: true, words: true });
                 await command(fakePlugin(settings, doc));
-                const first = rows.findIndex((l) => l.includes("[^1]:"));
-                expect(noFootnoteInside(doc.lines, first, last)).toBe(true);
+                expect(doc.lines).toEqual(rows);
+                expect(doc.moves).toEqual([{ line: 0, ch: "text[^1]".length }]);
             });
         }
     }

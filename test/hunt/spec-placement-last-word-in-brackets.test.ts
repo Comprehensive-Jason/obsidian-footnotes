@@ -81,7 +81,7 @@ describe("spec question: a press on the last word of bracketed text that is no l
     it("After: 'see [some text] here.' with the caret in 'text' is not refused", async () => {
         const doc = await press("see [some text] here.", "see [some te".length, "after");
         expect(messages()).toEqual([]);
-        expect(doc.lines[0]).not.toBe("see [some text] here.");
+        expect(doc.lines).toEqual(["see [some text[^1]] here.", "", "[^1]: "]);
     });
 
     it("After: '[see p. 5].' lands after the period, where the reference is live", async () => {

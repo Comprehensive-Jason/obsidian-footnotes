@@ -70,6 +70,7 @@ describe("a press inside a quoted definition's continuation across a blank quote
             wholeDoc: true,
         });
         await insertAutonumFootnote(fakePlugin(doc));
+        expect(doc.moves).toEqual([{ line: 0, ch: "text[^1]".length }]);
         expect(doc.lines.join("\n")).not.toContain("[^2]");
     });
 
@@ -79,6 +80,7 @@ describe("a press inside a quoted definition's continuation across a blank quote
             { cursor: { line: 3, ch: "> cont".length }, edits: true, wholeDoc: true },
         );
         await insertAutonumFootnote(fakePlugin(doc));
+        expect(doc.moves).toEqual([{ line: 0, ch: "text[^1]".length }]);
         expect(doc.lines.join("\n")).not.toContain("[^2]");
     });
 });

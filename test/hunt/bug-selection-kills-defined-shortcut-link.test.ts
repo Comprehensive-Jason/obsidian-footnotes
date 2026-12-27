@@ -1,10 +1,10 @@
+import { InsideLinkNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { insertAutonumFootnote, insertInlineFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { readNote } from "../../src/parsing/note-reading";
 
 // BUG (wrong output): turning a selected word inside a link the note
 // defines into a footnote destroys the link without a word.
@@ -63,28 +63,19 @@ async function convert(lines: string[], line: number, from: number, to: number, 
     return doc;
 }
 
-/** How many links the note draws: defined reference links and every other kind. */
-function links(lines: string[]): number {
-    const r = readNote(lines);
-    return r.links.filter((l) => l.lookup === undefined || r.linkLabels.has(l.lookup)).length;
-}
-
 describe("selection inside a defined reference link", () => {
     it("numbered: converting 'some' of a defined [some text] never kills the link silently", async () => {
         const lines = ["I said [some text] here", "", "[some text]: http://u"];
         const doc = await convert(lines, 0, 8, 12);
-        // Either the note is unchanged, or the link survives the edit.
-        if (doc.lines.join("\n") !== lines.join("\n")) {
-            expect(links(doc.lines), JSON.stringify({ lines: doc.lines, messages: messages() })).toBe(1);
-        }
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 
     it("inline: wrapping 'text' of a defined [some text] never kills the link silently", async () => {
         const lines = ["I said [some text] here", "", "[some text]: http://u"];
         const doc = await convert(lines, 0, 13, 17, insertInlineFootnote);
         // Before the fix: "I said [some^[text]] here".
-        if (doc.lines.join("\n") !== lines.join("\n")) {
-            expect(links(doc.lines), JSON.stringify({ lines: doc.lines, messages: messages() })).toBe(1);
-        }
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 });

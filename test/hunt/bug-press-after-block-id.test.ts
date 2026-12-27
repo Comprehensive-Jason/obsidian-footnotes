@@ -69,10 +69,8 @@ async function press(key: Press, ch: number, footnotePlacement: FootnotePlacemen
     return doc;
 }
 
-/** The line still ends in its block id: either unchanged (refused), or with the reference right after "water." and the id after it. */
 function expectIdKept(written: string, reference: string) {
-    expect(written).toMatch(/ \^water1$/);
-    expect([line, `Oysters filter water.${reference} ^water1`]).toContain(written);
+    expect(written).toBe(`Oysters filter water.${reference} ^water1`);
 }
 
 beforeEach(resetNotices);

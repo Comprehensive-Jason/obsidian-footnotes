@@ -80,7 +80,7 @@ describe("two whole tables in one selection", () => {
         );
         await insertAutonumFootnote(fakePlugin(doc));
         expect(noticed(TableSelectionNotice)).toBe(false);
-        expect(doc.lines[0]).toBe("[^1]");
+        expect(doc.lines).toEqual(["[^1]", "", "[^1]: | a | b |", "    | --- | --- |", "    | 1 | 2 |", "    ", "    | c | d |", "    | --- | --- |", "    | 3 | 4 |"]);
     });
 
     it("the wider drag, blank line to blank line, converts them too", async () => {
@@ -88,7 +88,7 @@ describe("two whole tables in one selection", () => {
         const doc = fakeEditor(lines, { line: 1, ch: 0 }, { line: 10, ch: 0 });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(noticed(TableSelectionNotice)).toBe(false);
-        expect(doc.lines[2]).toBe("[^1]");
+        expect(doc.lines).toEqual(["before", "", "[^1]", "", "after", "", "[^1]: | a | b |", "    | --- | --- |", "    | 1 | 2 |", "    ", "    | c | d |", "    | --- | --- |", "    | 3 | 4 |"]);
     });
 });
 
@@ -107,14 +107,13 @@ describe("one whole table, the same two gestures (control)", () => {
         const doc = fakeEditor(lines, { line: 2, ch: 0 }, { line: 4, ch: lines[4].length });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(messages()).toEqual([]);
-        expect(doc.lines[2]).toBe("[^1]");
+        expect(doc.lines).toEqual(["before", "", "[^1]", "", "after", "", "[^1]: | a | b |", "    | --- | --- |", "    | 1 | 2 |"]);
     });
 
     it("blank line to blank line converts", async () => {
         const doc = fakeEditor(lines, { line: 1, ch: 0 }, { line: 5, ch: 0 });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(messages()).toEqual([]);
-        expect(doc.lines[2]).toBe("[^1]");
-        expect(doc.lines.at(-1)).toBe("    | 1 | 2 |");
+        expect(doc.lines).toEqual(["before", "", "[^1]", "", "after", "", "[^1]: | a | b |", "    | --- | --- |", "    | 1 | 2 |"]);
     });
 });
