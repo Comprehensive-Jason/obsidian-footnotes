@@ -97,6 +97,7 @@ export function insertInTableCell(
     // (bug-insert-after-backslash).
     let landing = head;
     if (plugin.settings.insertAtEndOfWord) {
+        const read = readCell(cellText);
         landing = endOfWordOffset(
             cellText,
             head,
@@ -104,6 +105,7 @@ export function insertInTableCell(
             cellLinkLikeEndAt(cellText, head, linkLabels),
             cellImageStarts(cellText, linkLabels),
             cellFootnotes(cellText),
+            read.reading.formattingEndsOn(0).map((column) => read.offset(column)),
         );
         // Under Before, a caret right after the punctuation that ends a word
         // hops back in front of it, as it does in a paragraph (Jason's ruling,

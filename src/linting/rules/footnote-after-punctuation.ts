@@ -97,6 +97,7 @@ function swapInSegment(
     images: ReadonlySet<number> = new Set(),
     linkEndsAt: (segment: string, at: number) => boolean = () => false,
     textStart = 0,
+    formattingEnds: readonly number[] = [],
 ): string {
     // The footnotes on the stretch, which the question about a final dot reads
     // past, so "U.S[^1]." and "U.S.[^1]" get one answer and a lint never moves
@@ -165,7 +166,7 @@ function swapInSegment(
             // the walk stops in front of punctuation and steps over it only
             // together with a closing mark that follows, so the forward
             // move then carries the run out of a quote and no further.
-            const punctuationEnd = referenceLandingAfter(original, end, placement, images, footnotes);
+            const punctuationEnd = referenceLandingAfter(original, end, placement, images, footnotes, formattingEnds);
             if (punctuationEnd === end) {
                 // Under "before", a run that sits right AFTER punctuation
                 // moves back in front of it: "word.[^1]" becomes
@@ -343,6 +344,7 @@ function placedOnce(markdown: string, placement: "after" | "before"): string {
                     new Set([...imageStartsOn(reading, i)].map((column) => column - prefixLength)),
                     linkEndsAt,
                     Math.max(0, reading.blockSyntaxEnd(i) - prefixLength),
+                    reading.formattingEndsOn(i).map((column) => column - prefixLength),
                 )
             );
         };

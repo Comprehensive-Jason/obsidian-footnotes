@@ -163,18 +163,19 @@ export function endOfWordOffset(
     linkEnd: number = lineLinkLikeEndAt(text, offset),
     images?: ReadonlySet<number>,
     footnotes: LineFootnotes = NoFootnotes,
+    formattingEnds: readonly number[] = [],
 ): number {
     // Inside a link, a wikilink, an address, or an email address the
     // "word" is the whole construct: a reference written inside
     // "[text](url)" or between the segments of "example.com" breaks the
     // link (Jason's landing rulings, 2026-09-15).
-    if (linkEnd !== -1) return referenceLandingAfter(text, linkEnd, placement, images, footnotes);
+    if (linkEnd !== -1) return referenceLandingAfter(text, linkEnd, placement, images, footnotes, formattingEnds);
     const end = wordEndOffset(text, offset);
     if (end === -1) return offset;
     // then past the closing marks, and past or in front of the punctuation
     // that follows the word as the placement setting says (the landing
     // convention, referenceLandingAfter)
-    return referenceLandingAfter(text, end, placement, images, footnotes);
+    return referenceLandingAfter(text, end, placement, images, footnotes, formattingEnds);
 }
 
 /**
@@ -343,7 +344,7 @@ function inFrontOfPunctuationBehindCaret(reading: NoteReading, lines: readonly s
     if ((start === ch && !punctuationAt(text, ch - 1, images)) || start === textStart) return ch;
     const wordEnd = wordEndBefore(text, start, textStart, true);
     if (wordEnd === start && /\s/.test(text[start - 1])) return ch;
-    const landing = wordEnd === start ? referenceLandingAfter(text, start, "before", images, footnotes) : wordEnd;
+    const landing = wordEnd === start ? referenceLandingAfter(text, start, "before", images, footnotes, reading.formattingEndsOn(line)) : wordEnd;
     return readWithReference(lines, line, landing).referencesOn(line).some((reference) => reference.start === landing) ? landing : ch;
 }
 
@@ -422,7 +423,7 @@ export function adjustFootnotePosition(
         const link = linkLikeEndAt(reading, cursorPosition.line, cursorPosition.ch);
         if (link !== null && link.line !== cursorPosition.line) {
             const endText = lines[link.line];
-            const landing = referenceLandingAfter(endText, link.ch, plugin.settings.footnotePlacement, imageStartsOn(reading, link.line), footnotesOn(reading, link.line));
+            const landing = referenceLandingAfter(endText, link.ch, plugin.settings.footnotePlacement, imageStartsOn(reading, link.line), footnotesOn(reading, link.line), reading.formattingEndsOn(link.line));
             return { line: link.line, ch: safeInsertionCh(endText, landing) };
         }
         // The insertion point is the end of the word, then past the closing
@@ -441,6 +442,7 @@ export function adjustFootnotePosition(
             link?.ch ?? -1,
             imageStartsOn(reading, cursorPosition.line),
             footnotesOn(reading, cursorPosition.line),
+            reading.formattingEndsOn(cursorPosition.line),
         );
         if (landing !== cursorPosition.ch) {
             cursorPosition = { line: cursorPosition.line, ch: landing };

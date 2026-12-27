@@ -5,7 +5,7 @@ export const theme = "Tables";
 const table = "Above.\n\n| Insert here    | And here          |\n| -------------- | ----------------- |\n| Click in me () | Named one here () |\n\nBelow.\n";
 
 /** Clicks into a table cell as drawn in Live Preview. */
-async function clickCell(t, words) {
+export async function clickCell(t, words) {
     await t.page.until("the table to be drawn", () => !!document.querySelector(".cm-table-widget td"));
     const at = await t.page.eval((words) => {
         const cell = [...document.querySelectorAll(".cm-table-widget td")].find((td) => td.textContent.includes(words));

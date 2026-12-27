@@ -174,6 +174,8 @@ export interface FootnoteFacts {
     inlineNotes: { line: number; open: number; closeLine: number; close: number }[];
     /** Every link-like construct, in the order the note reads them. */
     links: LinkFact[];
+    /** The position just after each run of closing formatting marks. */
+    formattingEnds: { line: number; column: number }[];
     /** Every link reference definition "[label]: url": the line its label starts on, and its label in the same normalized form as LinkFact.lookup. */
     linkDefinitions: { line: number; label: string }[];
 }
@@ -253,6 +255,7 @@ function factsOfTree(doc: string, tree: MarkdownNode, containerColumns: Readonly
     const lineBlocks: string[][] = lineStarts.map(() => []);
     const inlineNotes: FootnoteFacts["inlineNotes"] = [];
     const links: LinkFact[] = [];
+    const formattingEnds: FootnoteFacts["formattingEnds"] = [];
     const linkDefinitions: FootnoteFacts["linkDefinitions"] = [];
 
     const walk = (node: MarkdownNode, parentType: string, inInlineNote: boolean, container: DefinitionContainer): void => {
@@ -286,6 +289,12 @@ function factsOfTree(doc: string, tree: MarkdownNode, containerColumns: Readonly
             links.push(link);
         }
         switch (node.type) {
+            case "strong":
+            case "emphasis":
+            case "delete":
+            case "highlight":
+                formattingEnds.push({ line: node.position.end.line - 1, column: node.position.end.column - 1 });
+                break;
             case "footnoteDefinition": {
                 // the node starts at the line's indentation; the label's "[" comes after it
                 let label = from;
@@ -434,12 +443,12 @@ function factsOfTree(doc: string, tree: MarkdownNode, containerColumns: Readonly
         for (const child of node.children ?? []) walk(child, node.type, inInlineNote || node.type === "footnote", inner);
     };
     walk(tree, "", false, { quotes: 0, listItems: 0, footnotes: 0 });
-    return { definitions, references, protectedSpans, blockSyntax, tableRows, lineBlocks: lineBlocks.map((kinds) => kinds.join(" ")), inlineNotes, links, linkDefinitions };
+    return { definitions, references, protectedSpans, blockSyntax, tableRows, lineBlocks: lineBlocks.map((kinds) => kinds.join(" ")), inlineNotes, links, formattingEnds, linkDefinitions };
 }
 
 /** Facts with nothing in them yet, for addPart to fill. */
 export function noFacts(): FootnoteFacts {
-    return { definitions: [], references: [], protectedSpans: [], blockSyntax: [], tableRows: [], lineBlocks: [], inlineNotes: [], links: [], linkDefinitions: [] };
+    return { definitions: [], references: [], protectedSpans: [], blockSyntax: [], tableRows: [], lineBlocks: [], inlineNotes: [], links: [], formattingEnds: [], linkDefinitions: [] };
 }
 
 /** Adds a part's facts to the note's, moved down by the lines and characters before the part. */
@@ -453,6 +462,7 @@ export function addPart(into: FootnoteFacts, part: FootnoteFacts, lines: number,
     for (const row of part.tableRows) into.tableRows.push(row + lines);
     for (const blocks of part.lineBlocks) into.lineBlocks.push(blocks);
     for (const note of part.inlineNotes) into.inlineNotes.push({ ...note, line: note.line + lines, closeLine: note.closeLine + lines });
+    for (const end of part.formattingEnds) into.formattingEnds.push({ line: end.line + lines, column: end.column });
     for (const link of part.links) into.links.push({ ...link, startLine: link.startLine + lines, endLine: link.endLine + lines });
     for (const definition of part.linkDefinitions) into.linkDefinitions.push({ ...definition, line: definition.line + lines });
 }
@@ -552,6 +562,7 @@ export function partFacts(doc: string, startsNote: boolean, borrowsLine: boolean
         tableRows: facts.tableRows.filter((line) => line < lastLine),
         lineBlocks: facts.lineBlocks.slice(0, lastLine),
         inlineNotes: facts.inlineNotes.filter((note) => note.line < lastLine),
+        formattingEnds: facts.formattingEnds.filter((end) => end.line < lastLine),
         links: facts.links.filter((link) => link.startLine < lastLine),
         linkDefinitions: facts.linkDefinitions.filter((definition) => definition.line < lastLine),
     };

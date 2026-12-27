@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { sleep } from "../driver.mjs";
+import { clickCell } from "./06-tables.mjs";
 
 export const theme = "Delete footnote everywhere";
 const body = "A footnote cited twice[^twice] and again here[^twice], a right-click fixture[^menu], a chained one[^chain] whose definition cites another footnote, and one inside a list item below.\n\n- item with a footnote[^item]\n- [^item]: defined inside the list item\n\n";
@@ -19,6 +20,21 @@ const withCaret = (name, caret, run) => ({
 const twiceGone = text.replaceAll("[^twice]: cited twice\n", "").replaceAll("[^twice]", "");
 
 export const checks = [
+    {
+        name: "with the caret in a table cell, the cell's footnote goes, not one selected in the text before",
+        settings: {},
+        async run(t) {
+            const text = "Prose with one[^prose] here.\n\n| a | b |\n| --- | --- |\n| cell[^cell] | d |\n\n[^prose]: in the prose\n[^cell]: in the cell\n";
+            await t.note(text);
+            await t.select("[^prose] here", "[^prose] here");
+            await clickCell(t, "cell");
+            await t.key("End");
+            await t.key("Left");
+            await t.command("Delete footnote everywhere");
+            await t.expectHas("one[^prose] here.", "[^prose]: in the prose");
+            await t.expectLacks("[^cell]");
+        },
+    },
     withCaret("both references and the definition go, the toast counts them, and one undo brings all back", "cited twice[^tw|ice]", async (t) => {
         await t.expectText(twiceGone);
         await t.expectNotice(/2 references and 1 definition/);
