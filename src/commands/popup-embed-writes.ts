@@ -1,6 +1,6 @@
 import type { TFile, Vault } from "obsidian";
 
-import type { MarkdownEmbed, SavedNoteView } from "../editor/obsidian-internals";
+import type { MarkdownEmbed } from "../editor/obsidian-internals";
 import { normalizeEol, restoreEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
 
@@ -157,9 +157,6 @@ export function withPopupPiece(current: string, name: string, piece: PopupPiece)
  * When the file still reads that way, the join goes in as it is, unless the
  * file has Windows line endings: Obsidian's join gives the popup's lines
  * plain ones.
- *
- * `beforeWrite` runs just before the changed note goes to the file, with
- * the file's text before and after the change.
  */
 export async function writePopupPieceToDisk(
     vault: Vault,
@@ -167,72 +164,60 @@ export async function writePopupPieceToDisk(
     name: string,
     piece: PopupPiece,
     known?: { note: string; joined: WrittenNote },
-    beforeWrite: (onDisk: string, note: string) => void = () => {},
 ): Promise<WrittenNote | null> {
     let written: WrittenNote | null = null;
     await vault.process(file, (onDisk) => {
         written = known && onDisk === known.note && !onDisk.includes("\r\n") ? known.joined : joinPiece(onDisk, name, piece);
-        if (written !== null) beforeWrite(onDisk, written.note);
         return written?.note ?? onDisk;
     });
     return written;
 }
 
-/** Whether `shown`, the main editor's text, holds `piece` as footnote `name`'s text. */
-function showsPiece(shown: string, name: string, piece: PopupPiece): boolean {
-    if (withPopupPiece(shown, name, piece) === shown) return true;
-    // A definition's text is read from its first letter on, so spaces typed
-    // at the start of the popup are compared separately.
-    const letters = piece.section.trimStart();
-    const spaces = normalizeEol(piece.section.slice(0, piece.section.length - letters.length)).text;
-    const around = aroundPiece(shown, name, { ...piece, section: letters });
-    if (around === null) return false;
-    return around.before.endsWith(piece.label + spaces) && around.before + normalizeEol(letters).text + around.after === shown;
+/** Footnote `name`'s text in `note`, everything after its label, and where it stands there; null when the note does not have the footnote. */
+function definitionText(note: string, name: string): { text: string; start: number; end: number } | null {
+    const bounds = definitionSection(note, name, []);
+    if (bounds === null) return null;
+    // from the label's colon on, so the spaces after it count too
+    const start = note.slice(0, bounds.start).trimEnd().length;
+    return { text: note.slice(start, bounds.end), start, end: bounds.end };
+}
+
+/** Whether footnote `name` reads the same in `note` and `other`. */
+export function sameDefinition(note: string, other: string, name: string): boolean {
+    const text = definitionText(normalizeEol(note).text, name)?.text;
+    return text !== undefined && text === definitionText(normalizeEol(other).text, name)?.text;
 }
 
 /**
- * Tell the main editor's tab that the popup's text is on its way to the
- * file. Gives back a function that takes that back, for a write that fails.
+ * `current`, the main editor's text, with footnote `name`'s text there once
+ * again after Obsidian put it in twice. Null when that is not what happened.
  *
- * The tab remembers the note as it last read or saved it, `lastSavedData`.
- * When the file changes while the user has typed something unsaved, Obsidian
- * compares the three: what the file and the main editor each have that the
- * remembered note lacks counts as new, and both go in. The main editor shows
- * the popup's text all along, so once the popup had written it to the file,
- * it was new on both sides, and the definition then stood there twice: "the
- * definitionthe definition". That took an edit to the note between the
- * popup's closing and the file's change, as in the smoke test "typing right
- * after the popup closes" (2026-12-27, read off Obsidian 1.16.2's
- * loadFileInternal). With the popup's text in the remembered note too, it is
- * new on neither side, and a sync tool's change still comes in.
+ * Obsidian 1.16 saves the popup as it loses the focus, and the note's tab
+ * then reads the changed file. When the user has typed something in the note
+ * by then, Obsidian compares the note as the tab last read it, the main
+ * editor, and the file, and puts in what is new on either side. The popup's
+ * text is new on both, since the main editor shows it while it is typed, so
+ * it went in twice: "the definitionthe definition" (the smoke test "typing
+ * right after the popup closes", 2026-12-27). Obsidian's comparing also
+ * brings in what a sync tool changed, so it is left to do its work, and only
+ * its result is put right.
  *
- * `onDisk` is the file's text before the popup's write, and `note` after it.
+ * `atClose` is the main editor's text as the popup closed, and `saved` the
+ * file as the tab read it since. The footnote has to read the same in those
+ * two, and what `current` has on top of it has to be a repeat of its own
+ * text. Anything else is somebody's edit and stays.
  */
-function rememberPiece(
-    mainView: () => SavedNoteView | null,
-    name: string,
-    piece: PopupPiece,
-    onDisk: string,
-    note: string,
-): () => void {
-    const view = mainView();
-    const last = view?.lastSavedData;
-    if (!view || typeof last !== "string") return () => {};
-    // Only when the main editor really shows the popup's text. If it does
-    // not, Obsidian has to bring that text in from the file.
-    const shown = view.editor.getValue();
-    if (!showsPiece(shown, name, piece)) return () => {};
-    // Without unsaved typing Obsidian does not compare anything: it shows the
-    // file as it is. That has to go on unless the main editor shows just that
-    // already, since it may lack a sync tool's change.
-    if (!view.dirty && shown !== normalizeEol(note).text) return () => {};
-    const remembered = last === onDisk ? note : withPopupPiece(last, name, piece);
-    if (remembered === null) return () => {};
-    view.lastSavedData = remembered;
-    return () => {
-        // By now the tab may show another note, which has its own.
-        if (mainView() === view && view.lastSavedData === remembered) view.lastSavedData = last;
-    };
+export function withoutDoubledDefinition(current: string, saved: string, atClose: string, name: string): string | null {
+    const own = definitionText(atClose, name);
+    const now = definitionText(current, name);
+    if (own === null || now === null || !sameDefinition(saved, atClose, name)) return null;
+    const extra = now.text.length - own.text.length;
+    if (extra <= 0) return null;
+    let same = 0;
+    while (same < own.text.length && own.text[same] === now.text[same]) same++;
+    const added = now.text.slice(same, same + extra);
+    if (now.text.slice(same + extra) !== own.text.slice(same) || !own.text.includes(added)) return null;
+    return current.slice(0, now.start) + own.text + current.slice(now.end);
 }
 
 /** What confineEmbedWrites hands back to the popup. */
@@ -269,8 +254,7 @@ export interface ConfinedEmbed {
  * the last one read from the file or written to it. What stands between them
  * there is the popup's part of the file.
  *
- * `isOpen` says whether the popup is still open, and `mainView` gives the
- * tab the popup belongs to, or null once that tab shows another note.
+ * `isOpen` says whether the popup is still open.
  *
  * After such a write the embed is given the note as written, as its own
  * copy. Otherwise it saw a note that differs from its copy and read it
@@ -279,13 +263,7 @@ export interface ConfinedEmbed {
  * save two seconds after typing keeps what a sync tool added, and typing
  * goes on where it was", 2026-12-24).
  */
-export function confineEmbedWrites(
-    embed: MarkdownEmbed,
-    vault: Vault,
-    name: string,
-    isOpen: () => boolean = () => true,
-    mainView: () => SavedNoteView | null = () => null,
-): ConfinedEmbed {
+export function confineEmbedWrites(embed: MarkdownEmbed, vault: Vault, name: string, isOpen: () => boolean = () => true): ConfinedEmbed {
     if (typeof embed.writeData === "function") {
         const original = embed.writeData.bind(embed);
         embed.writeData = async (file, joined, previous) => {
@@ -302,15 +280,10 @@ export function confineEmbedWrites(
                 if (embed.lastSavedData === joined) embed.lastSavedData = previous;
                 embed.dirty = true;
             };
-            const own = { ...piece, inFile: inFile ?? "" };
             let written: WrittenNote | null;
-            let forgetPiece = () => {};
             try {
-                written = await writePopupPieceToDisk(vault, file, name, own, known, (onDisk, note) => {
-                    forgetPiece = rememberPiece(mainView, name, own, onDisk, note);
-                });
+                written = await writePopupPieceToDisk(vault, file, name, { ...piece, inFile: inFile ?? "" }, known);
             } catch (error) {
-                forgetPiece();
                 unsaved();
                 throw error;
             }

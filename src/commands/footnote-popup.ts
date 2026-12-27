@@ -9,11 +9,20 @@ import {
     commandHotkeys,
     EditorWithCm,
     readingViewActive,
+    SavedNoteView,
 } from "../editor/obsidian-internals";
 import { popupCanBind, PopupWaitingNotice, retryUntilShown } from "./popup-retry";
 import { replaceMinimal } from "../editor/write-back";
 import { eventTargetElement, eventTargetNode } from "../editor/event-target";
-import { ConfinedEmbed, confineEmbedWrites, pieceOf, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
+import {
+    ConfinedEmbed,
+    confineEmbedWrites,
+    pieceOf,
+    sameDefinition,
+    withoutDoubledDefinition,
+    withPopupPiece,
+    writePopupPieceToDisk,
+} from "./popup-embed-writes";
 
 import { showNotice } from "../editor/notice";
 // A small popup anchored at the cursor. Inside it sits Obsidian's own
@@ -473,13 +482,7 @@ export async function openFootnotePopup(
         );
         built.editable = true;
         // the embed's own writes put only the popup's text into the note
-        confined = confineEmbedWrites(
-            built,
-            plugin.app.vault,
-            footnoteId,
-            () => !popupClosed(),
-            () => (mdView.file === file ? mdView : null),
-        );
+        confined = confineEmbedWrites(built, plugin.app.vault, footnoteId, () => !popupClosed());
         built.load();
         return built;
     };
@@ -633,8 +636,7 @@ export async function openFootnotePopup(
         // 2026-09-14). From here on the MAIN EDITOR is the only one to start a
         // write: the popup's final text goes into the note as an ordinary
         // edit below. A write the embed has under way already (on 1.16 it
-        // saves as it loses the focus) still lands, and confineEmbedWrites
-        // keeps the note's tab right through it. (A
+        // saves as it loses the focus) still lands and is waited for. (A
         // timer still armed at unload would also have fired against
         // cleared embed state and thrown, 2026-08-13.)
         try {
@@ -704,7 +706,28 @@ export async function openFootnotePopup(
             return "written";
         };
 
+        // The popup's save can leave its text in the main editor twice (see
+        // withoutDoubledDefinition). The tab reads the file a moment after
+        // the save, so this waits for that, half a second at most.
+        const undoDoubling = async (atClose: string) => {
+            const deadline = Date.now() + 500;
+            let read: string | null | undefined;
+            for (;;) {
+                const last = (mdView as SavedNoteView).lastSavedData;
+                if (mdView.file !== file || typeof last !== "string") return;
+                const changed = last !== read;
+                read = last;
+                if (changed && sameDefinition(last, atClose, footnoteId)) break;
+                if (Date.now() > deadline) return;
+                await pause(10);
+            }
+            const current = editor.getValue();
+            const once = withoutDoubledDefinition(current, read, atClose, footnoteId);
+            if (once !== null) replaceMinimal(editor, current, once, mdView);
+        };
+
         void (async () => {
+            const atClose = editor.getValue();
             // A save the embed already had in flight lands on disk whatever
             // happens here, so wait for it, and then give Obsidian one beat
             // to fold the written file back into the view; the edit below
@@ -715,7 +738,10 @@ export async function openFootnotePopup(
                 wroteToDisk = true;
                 await pause(30);
             }
-            if (wroteToDisk) await pause(50);
+            if (wroteToDisk) {
+                await pause(50);
+                if (!embed.dirty) await undoDoubling(atClose);
+            }
 
             let landed = !embed.dirty;
             if (!landed) {

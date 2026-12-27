@@ -139,12 +139,9 @@ export function propertiesWidgetOwnsFocus(mdView: {
     return !!active?.closest(".metadata-container");
 }
 
-/** A note's tab, with the note as that tab last read it from the file or saved it (read off Obsidian 1.16.2, 2026-12-27). */
+/** What a note's tab remembers of its file: the note as the tab last read or saved it (read off Obsidian 1.16.2, 2026-12-27). */
 export interface SavedNoteView {
-    editor: Pick<Editor, "getValue">;
     lastSavedData?: string | null;
-    /** The tab holds typing it has not saved yet. */
-    dirty?: boolean;
 }
 
 /** The editable markdown embed that Obsidian's embed registry hands back. */
