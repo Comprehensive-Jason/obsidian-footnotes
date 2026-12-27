@@ -21,7 +21,7 @@ interface ObsidianParse {
 /** One note's entry from inapp-parse.js: the note's own parse, plus the appendix and prefix probes when it has undefined names. */
 export interface ObsidianEntry {
     first: ObsidianParse;
-    appendix?: { names: string[]; firstLine: number; step: number };
+    appendix?: { names: string[]; firstLine: number };
     second?: ObsidianParse;
     prefix?: { names: string[]; shift: number };
     third?: ObsidianParse;
@@ -52,12 +52,12 @@ export interface ObsidianFacts {
     codeSections: [number, number][];
 }
 
-/** One definition as a reader reads it. `end` is null where the reader does not model the extent. */
+/** One definition as a reader reads it. */
 interface ReaderDefinition {
     name: string;
     kind: string;
     line: number;
-    end: number | null;
+    end: number;
 }
 
 /** A reader's reading of a note: its definitions, its live references, and per line the kind of protected text or "". */
@@ -90,7 +90,7 @@ export interface SavedAnswer {
 
 const IGNORED_SECTIONS = new Set(["text", "element"]);
 
-const fold = (name: string): string => name.toLowerCase();
+export const fold = (name: string): string => name.toLowerCase();
 
 // An inline footnote "^[text]" shows up in Obsidian's footnotes list with
 // a made-up id such as "[inline0" (with no closing bracket, as Obsidian
@@ -217,7 +217,7 @@ export function compareFacts(note: string, obsidian: ObsidianFacts, facts: Reade
         }
         used.add(i);
         const p = facts.definitions[i];
-        if (p.end !== null && trimmedEnd(note, p.line, p.end) !== d.end) {
+        if (trimmedEnd(note, p.line, p.end) !== d.end) {
             out.push({ kind: "def-end", name: d.name, line: d.line, detail: `[^${d.name}] on line ${d.line + 1} ends on line ${d.end + 1} to Obsidian, line ${trimmedEnd(note, p.line, p.end) + 1} to ${reader} (${p.kind})` });
         }
     }
@@ -252,10 +252,9 @@ export function compareFacts(note: string, obsidian: ObsidianFacts, facts: Reade
 
 /**
  * The live oracle's comparison of one note: the disagreements, the names
- * whose liveness is unknown, and Obsidian's live references as
- * {name, line, column}.
+ * whose liveness is unknown, and Obsidian's definitions and live references.
  */
-export function compareNote(note: string, entry: ObsidianEntry, facts: ReaderFacts, reader?: string): { disagreements: Disagreement[]; unknown: string[]; obsidianRefs: NamedPlace[] } {
+export function compareNote(note: string, entry: ObsidianEntry, facts: ReaderFacts, reader?: string): { disagreements: Disagreement[]; unknown: string[]; obsidianDefs: ObsidianDefinition[]; obsidianRefs: NamedPlace[] } {
     const obsidian = obsidianFacts(note, entry);
-    return { disagreements: compareFacts(note, obsidian, facts, reader), unknown: obsidian.unknown, obsidianRefs: obsidian.references };
+    return { disagreements: compareFacts(note, obsidian, facts, reader), unknown: obsidian.unknown, obsidianDefs: obsidian.definitions, obsidianRefs: obsidian.references };
 }

@@ -28,7 +28,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { appFacts, runInApp } from "./obsidian-bridge.mjs";
 import { judgeWithMetadata, judgeWithReadingView, pluginReading } from "./claims.mjs";
-import { compareNote, isInlineId, obsidianFacts, packAnswer } from "./compare.mts";
+import { compareNote, fold, obsidianFacts, packAnswer } from "./compare.mts";
 import { generateBroadNotes, generateNotes } from "./generate.mjs";
 import { judge, metadataVsReadingView, readRendering, renderText } from "./reading-view.mjs";
 
@@ -68,12 +68,9 @@ async function parseAll(notes) {
     return results;
 }
 
-const fold = (name) => name.toLowerCase();
-
 /** The metadata cache's definitions with their last lines, and its live references (appendix-resolved), for the Reading-view rulings. */
-function metadataReading(note, entry, comparison) {
-    const metaDefs = entry.first.footnotes.filter((f) => !isInlineId(f[0])).map((f) => ({ name: f[0], line: f[1], end: f[4] === 0 && f[3] > f[1] ? f[3] - 1 : f[3] }));
-    return { metaDefs, metaRefs: comparison.obsidianRefs, unknown: comparison.unknown, sections: entry.first.sections };
+function metadataReading(entry, comparison) {
+    return { metaDefs: comparison.obsidianDefs, metaRefs: comparison.obsidianRefs, unknown: comparison.unknown, sections: entry.first.sections };
 }
 
 async function renderAll(items) {
@@ -104,7 +101,7 @@ async function adjudicate(records) {
     const rvs = await renderAll(records.map((r) => ({ note: r.text, entry: r.entry })));
     records.forEach((rec, k) => {
         const rv = rvs[k];
-        const { metaDefs, metaRefs, unknown } = metadataReading(rec.text, rec.entry, rec.comparison);
+        const { metaDefs, metaRefs, unknown } = metadataReading(rec.entry, rec.comparison);
         rec.rv = rv;
         rec.readingView = { defs: rv.defs.map((d) => ({ name: d.name, line: d.line, text: d.text.slice(0, 120) })), unknownNames: rv.unknownNames };
         rec.metadataVsReadingView = metadataVsReadingView(metaDefs, metaRefs, rv, unknown);
@@ -232,7 +229,7 @@ async function main() {
         if (render) await adjudicate(records);
         for (const r of records) {
             if (!r.claims) continue;
-            const meta = metadataReading(r.text, r.entry, r.comparison);
+            const meta = metadataReading(r.entry, r.comparison);
             r.claimResults = r.claims.map((c) => ({
                 ...c,
                 plugin: pluginReading(c, r.plugin, r.text),

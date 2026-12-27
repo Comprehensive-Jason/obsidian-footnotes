@@ -21,7 +21,7 @@
 (async (id) => {
     const dir = ".footnote-oracle";
     const folder = "Footnote Oracle";
-    const out = { id, isMobile: app.isMobile, results: [] };
+    const out = { id, results: [] };
     const before = app.workspace.activeLeaf;
     try {
         const job = JSON.parse(await app.vault.adapter.read(`${dir}/job-${id}.json`));
@@ -80,7 +80,7 @@
                 const blocks = sections
                     .filter((s) => !s.el.querySelector(".mod-header, .mod-footer, section.footnotes") && !s.el.matches(".mod-header, .mod-footer"))
                     .map((s) => [s.start, s.end]);
-                out.results.push({ defs, refs, sections: blocks, bomDropped: view.data !== text });
+                out.results.push({ defs, refs, sections: blocks });
             } finally {
                 leaf.detach();
                 await app.vault.delete(file);

@@ -8,9 +8,7 @@
 //   {"type":"protected","line":3,"is":true}                  (inside code or math)
 // Each judge answers "agrees", "disagrees", or "no opinion", with a reason.
 
-import { trimmedEnd } from "./compare.mts";
-
-const fold = (name) => name.toLowerCase();
+import { fold, trimmedEnd } from "./compare.mts";
 
 // top-level section types that are ordinary markdown, and the ones that
 // protect their lines; containers (lists, quotes, definitions) hide what
@@ -79,6 +77,29 @@ export function hiddenReferences(rv, name) {
     return def.backrefs - visible - 1;
 }
 
+/**
+ * Which rendered container holds note line `line`: the definition (by the
+ * metadata cache's extent) whose rendered item would hold a reference there,
+ * else the Reading-view section. Returns a counter for references named
+ * `name` in that container, applied to any list of {line, name}.
+ */
+export function containerOf(line, metaDefs, rv) {
+    const def = metaDefs.find((d) => d.line <= line && line <= d.end);
+    if (def) {
+        const shown = rv.defs.find((d) => d.line === def.line);
+        if (!shown) return { shadowed: true, def };
+        return { def, rvCount: (name) => rv.defRefs.filter((r) => r.defLine === def.line && fold(r.name) === fold(name)).length, has: (l) => def.line <= l && l <= def.end };
+    }
+    // the innermost (shortest) rendered section holding the line
+    const section = rv.sections.filter(([s, e]) => s <= line && line <= e).sort((a, b) => a[1] - a[0] - (b[1] - b[0]))[0];
+    const start = section ? section[0] : line;
+    const end = section ? section[1] : line;
+    return {
+        rvCount: (name) => rv.refs.filter((r) => r.start === start && fold(r.name) === fold(name)).length,
+        has: (l) => start <= l && l <= end && !metaDefs.some((d) => d.line <= l && l <= d.end),
+    };
+}
+
 function refsOnLine(list, claim) {
     return list.filter((r) => r.line === claim.line && fold(r.name) === fold(claim.name) && (claim.column === undefined || r.column === claim.column));
 }
@@ -137,22 +158,12 @@ export function judgeWithReadingView(claim, note, meta, rv) {
     }
     if (claim.type === "reference") {
         if (rv.unknownNames.includes(fold(claim.name))) return noOpinion("the probe definition did not render");
-        const def = meta.metaDefs.find((d) => d.line <= claim.line && claim.line <= d.end);
-        let rvCount;
-        let inContainer;
-        if (def) {
-            if (!rv.defs.some((d) => d.line === def.line)) return noOpinion(`the reference sits in the definition on line ${def.line + 1}, which does not render`);
-            rvCount = rv.defRefs.filter((r) => r.defLine === def.line && fold(r.name) === fold(claim.name)).length;
-            inContainer = (l) => def.line <= l && l <= def.end;
-        } else {
-            const s = rv.sections.filter(([a, b]) => a <= claim.line && claim.line <= b)[0];
-            const [a, b] = s ?? [claim.line, claim.line];
-            rvCount = rv.refs.filter((r) => r.start === a && fold(r.name) === fold(claim.name)).length;
-            inContainer = (l) => a <= l && l <= b && !meta.metaDefs.some((d) => d.line <= l && l <= d.end);
-        }
+        const container = containerOf(claim.line, meta.metaDefs, rv);
+        if (container.shadowed) return noOpinion(`the reference sits in the definition on line ${container.def.line + 1}, which does not render`);
+        const rvCount = container.rvCount(claim.name);
         // the other live references to the name in the same container, as
         // the metadata cache counts them, and the raw occurrences on this line
-        const others = meta.metaRefs.filter((r) => inContainer(r.line) && r.line !== claim.line && fold(r.name) === fold(claim.name)).length;
+        const others = meta.metaRefs.filter((r) => container.has(r.line) && r.line !== claim.line && fold(r.name) === fold(claim.name)).length;
         const here = [...(noteLines[claim.line] ?? "").matchAll(/\[\^([^[\]\n]+)\]/g)].filter((m) => fold(m[1]) === fold(claim.name)).length;
         const hidden = hiddenReferences(rv, claim.name);
         if (rvCount === others && hidden > 0) {
@@ -172,7 +183,7 @@ export function pluginReading(claim, plugin, note) {
     if (claim.type === "definitionEnd") {
         const d = plugin.definitions.find((x) => x.line === claim.line && fold(x.name) === fold(claim.name));
         if (!d) return "no definition";
-        return d.end === null ? `${d.kind} definition, extent not modelled` : `ends on line ${trimmedEnd(note, d.line, d.end) + 1}`;
+        return `ends on line ${trimmedEnd(note, d.line, d.end) + 1}`;
     }
     if (claim.type === "reference") return refsOnLine(plugin.references, claim).length > 0 ? "live" : "dead";
     if (claim.type === "protected") {

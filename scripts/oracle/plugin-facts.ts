@@ -11,41 +11,21 @@
 
 import { normalizeEol } from "../../src/parsing/line-edits";
 import { readNote } from "../../src/parsing/note-reading";
+import type { ReaderFacts } from "./compare.mjs";
 
-/** One definition as the plugin reads it, by what holds it: the note itself, a quote, or a list item. `end` is null where the plugin does not model the extent (no longer the case since the runtime swap of 2026-10-03). */
-export interface PluginDefinition {
-    name: string;
-    kind: "block" | "quoted" | "in-item";
-    line: number;
-    end: number | null;
-}
-
-/** One reference the plugin counts as live text: not protected, not a definition's own label. */
-export interface PluginReference {
-    name: string;
-    line: number;
-    column: number;
-}
-
-export interface PluginFacts {
-    definitions: PluginDefinition[];
-    references: PluginReference[];
-    /** Per line: the kind of protected text covering the line through and through, "percent-comment" on a "%%" block comment's line, or "" for ordinary text. */
-    lineKinds: string[];
-}
-
-export function pluginFacts(text: string): PluginFacts {
+/** Per definition, `kind` is what holds it: "block" for the note itself, "quoted", or "in-item". Per line, `lineKinds` is the kind of protected text covering the line through and through, "percent-comment" on a "%%" block comment's line, or "" for ordinary text. */
+export function pluginFacts(text: string): ReaderFacts {
     const lines = normalizeEol(text).text.split("\n");
     const reading = readNote(lines);
 
-    const definitions: PluginDefinition[] = reading.definitions.map((definition) => ({
+    const definitions = reading.definitions.map((definition) => ({
         name: definition.name,
         kind: definition.container.listItems > 0 ? "in-item" : definition.container.quotes > 0 ? "quoted" : "block",
         line: definition.start,
         end: definition.end,
     }));
 
-    const references: PluginReference[] = [];
+    const references: ReaderFacts["references"] = [];
     for (let i = 0; i < lines.length; i++) {
         for (const occurrence of reading.referencesOn(i)) {
             references.push({ name: occurrence.name, line: i, column: occurrence.start });

@@ -65,7 +65,7 @@ export function appFacts() {
  * for its result file. The script is copied into the vault dotfolder; the
  * eval only reads and starts it, then returns the sentinel at once.
  */
-export async function runInApp(script, job, { timeoutMs = 600000, pollMs = 500 } = {}) {
+export async function runInApp(script, job, { timeoutMs = 600000 } = {}) {
     // a bare name is a script next to this file; an absolute path is an ad hoc probe
     const source = isAbsolute(script) ? script : join(HERE, script);
     const scriptName = basename(source);
@@ -89,7 +89,7 @@ export async function runInApp(script, job, { timeoutMs = 600000, pollMs = 500 }
                 result = JSON.parse(readFileSync(resultPath, "utf8"));
             } catch {
                 // the app may still be writing it
-                await sleep(pollMs);
+                await sleep(500);
                 continue;
             }
             rmSync(resultPath, { force: true });
@@ -97,7 +97,7 @@ export async function runInApp(script, job, { timeoutMs = 600000, pollMs = 500 }
             if (result.error) throw new Error(`in-app ${scriptName} failed: ${result.error}`);
             return result;
         }
-        await sleep(pollMs);
+        await sleep(500);
     }
     throw new Error(`timed out waiting for ${scriptName} (job ${id}); the app may be busy or the window asleep`);
 }

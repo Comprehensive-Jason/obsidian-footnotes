@@ -11,13 +11,11 @@
 // The top paragraph shifts the note down two lines; the readings below undo
 // that shift.
 
-import { hiddenReferences, visibleWords } from "./claims.mjs";
-import { trimmedEnd } from "./compare.mts";
-
-const fold = (name) => name.toLowerCase();
+import { containerOf, hiddenReferences, visibleWords } from "./claims.mjs";
+import { fold, isInlineId, trimmedEnd } from "./compare.mts";
 
 // an inline footnote "^[text]" renders in the same list, under a made-up name
-const isInline = (name) => name === null || /^\[inline\d+\]?$/.test(name);
+const isInline = (name) => name === null || isInlineId(name);
 
 /** Every reference-shaped name in the note, first spelling of each, the way inapp-parse.js collects them. */
 function namesIn(note) {
@@ -50,14 +48,14 @@ export function renderText(note, definedFolded) {
     // more than the dashes, the rest is ordinary Markdown that the next line
     // may continue, so nothing can go in between: the paragraph goes at the
     // end of the note instead, behind a blank line.
-    const noteLines = lines.length - (note.endsWith("\n") ? 1 : 0);
+    const noteLineCount = lines.length - (note.endsWith("\n") ? 1 : 0);
     let insertAt = 0;
     let atEnd = false;
     if (/^---\r?$/.test(lines[0])) {
         const close = lines.findIndex((l, i) => i > 0 && l.startsWith("---"));
         if (close > 0) {
             atEnd = lines[close].slice(3).trim() !== "";
-            insertAt = atEnd ? noteLines : close + 1;
+            insertAt = atEnd ? noteLineCount : close + 1;
         }
     }
     const top = names.length > 0 ? [...(atEnd ? [""] : []), names.map((n) => `[^${n}]`).join(" "), ""] : [];
@@ -65,8 +63,7 @@ export function renderText(note, definedFolded) {
     const undefinedNames = names.filter((n) => !definedFolded.has(fold(n)));
     const base = body.endsWith("\n") ? body : `${body}\n`;
     const text = undefinedNames.length > 0 ? `${base}\n${undefinedNames.map((n) => `[^${n}]: oracle appendix\n\n`).join("")}` : body;
-    const noteLineCount = lines.length - (note.endsWith("\n") ? 1 : 0);
-    return { text, insertAt, shift: top.length, noteLineCount, undefinedNames, topLines: top.length };
+    return { text, insertAt, shift: top.length, noteLineCount, undefinedNames };
 }
 
 /**
@@ -79,7 +76,7 @@ export function renderText(note, definedFolded) {
  */
 export function readRendering(layout, result) {
     const toNote = (line) => (line < layout.insertAt ? line : line - layout.shift);
-    const inTop = (line) => line >= layout.insertAt && line < layout.insertAt + layout.topLines;
+    const inTop = (line) => line >= layout.insertAt && line < layout.insertAt + layout.shift;
     const inNote = (line) => !inTop(line) && toNote(line) < layout.noteLineCount;
     const defs = result.defs.filter((d) => !isInline(d.name) && inNote(d.line)).map((d) => ({ ...d, line: toNote(d.line) }));
     const appended = new Set(result.defs.filter((d) => !inTop(d.line) && toNote(d.line) >= layout.noteLineCount && d.name).map((d) => fold(d.name)));
@@ -96,29 +93,6 @@ export function readRendering(layout, result) {
     }
     const sections = (result.sections ?? []).filter(([start]) => !inTop(start) && inNote(start)).map(([start, end]) => [toNote(start), toNote(end)]);
     return { defs, refs, defRefs, sections, unknownNames };
-}
-
-/**
- * Which rendered container holds note line `line`: the definition (by the
- * metadata cache's extent) whose rendered item would hold a reference there,
- * else the Reading-view section. Returns a counter for references named
- * `name` in that container, applied to any list of {line, name}.
- */
-function containerOf(line, metaDefs, rv) {
-    const def = metaDefs.find((d) => d.line <= line && line <= d.end);
-    if (def) {
-        const shown = rv.defs.find((d) => d.line === def.line);
-        if (!shown) return { shadowed: true, def };
-        return { def, rvCount: (name) => rv.defRefs.filter((r) => r.defLine === def.line && fold(r.name) === fold(name)).length, has: (l) => def.line <= l && l <= def.end };
-    }
-    // the innermost (shortest) rendered section holding the line
-    const section = rv.sections.filter(([s, e]) => s <= line && line <= e).sort((a, b) => a[1] - a[0] - (b[1] - b[0]))[0];
-    const start = section ? section[0] : line;
-    const end = section ? section[1] : line;
-    return {
-        rvCount: (name) => rv.refs.filter((r) => r.start === start && fold(r.name) === fold(name)).length,
-        has: (l) => start <= l && l <= end && !metaDefs.some((d) => d.line <= l && l <= d.end),
-    };
 }
 
 /**
@@ -182,7 +156,7 @@ export function metadataVsReadingView(metaDefs, metaRefs, rv, unknownMetaNames) 
     const lastOf = new Map();
     for (const d of metaDefs) lastOf.set(fold(d.name), d);
     const metaShown = new Map([...lastOf].map(([n, d]) => [n, d.line]));
-    const rvShown = new Map(rv.defs.filter((d) => d.name).map((d) => [fold(d.name), d.line]));
+    const rvShown = new Map(rv.defs.map((d) => [fold(d.name), d.line]));
     for (const [n, line] of metaShown) {
         if (rvShown.get(n) !== line) out.push(`definition [^${n}]: metadata cache line ${line + 1}, Reading view ${rvShown.has(n) ? `line ${rvShown.get(n) + 1}` : "none"}`);
     }
@@ -201,7 +175,7 @@ export function metadataVsReadingView(metaDefs, metaRefs, rv, unknownMetaNames) 
     const rvTally = tally([...rv.refs, ...rv.defRefs]);
     // a reference inside a "%%" comment renders nothing, but its back-arrow counts it
     for (const d of rv.defs) {
-        const hidden = d.name ? hiddenReferences(rv, d.name) : 0;
+        const hidden = hiddenReferences(rv, d.name);
         if (hidden > 0) rvTally.set(fold(d.name), (rvTally.get(fold(d.name)) ?? 0) + hidden);
     }
     for (const n of new Set([...metaTally.keys(), ...rvTally.keys()])) {
