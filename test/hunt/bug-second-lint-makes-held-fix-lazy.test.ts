@@ -86,6 +86,7 @@ describe("a lazy label fix-lazy must hold, on the second lint", () => {
     // Now: the second lint gives "Text[^1] here.\n\nMore text.[^2]\n\n[^1]: note\n\n    ```\n    code\n    ```\n[^2]: other".
     it("the code-block shape: linting twice changes nothing", () => {
         const first = lintFootnotes(Code);
+        expect(first).toBe("Text[^1] here.\n[^1]: note\n\n    ```\n    code\n    ```\n\nMore text.[^2]\n\n[^2]: other");
         expect(lintFootnotes(first)).toBe(first);
     });
 

@@ -44,4 +44,14 @@ describe("the partial-undo notice", () => {
             'The undo removed the footnote definition, but the footnote reference "[^cell]" is still in the note.',
         );
     });
+
+    it("a split without a note snapshot clears the previous promise", () => {
+        const note = "| a[^Cell] |\n| --- |\n";
+        noteSplitCreation("Cell", note);
+        noteSplitCreation("Cell");
+        expect(undoOrphanMessage(["cell"], '"[^cell]"', note)).toBe(
+            'The undo removed the footnote definition, but the footnote reference "[^cell]" is still in the note.',
+        );
+        expect(undoOrphanMessage(["cell"], '"[^cell]"')).not.toContain("Undo again");
+    });
 });

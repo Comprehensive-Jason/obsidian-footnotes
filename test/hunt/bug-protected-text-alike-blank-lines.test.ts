@@ -71,6 +71,7 @@ describe("a lazy %% tail blocks the merge and the reindex swap", () => {
     it("merge on: the lint settles a note whose last copy ends in a %% line", () => {
         const note = "Text[^a]\n\n[^a]: one\n\nMiddle\n\n[^a]: two\n%%";
         const once = lintFootnotes(note, { mergeDuplicateDefinitions: true });
+        expect(once).toBe("Text[^a]\n\nMiddle\n\n[^a]: one\n    two\n%%");
         expect(lintFootnotes(once, { mergeDuplicateDefinitions: true })).toBe(once);
     });
 });

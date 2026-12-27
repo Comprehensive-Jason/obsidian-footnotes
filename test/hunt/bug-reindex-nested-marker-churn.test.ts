@@ -29,6 +29,7 @@ describe("bug: reindex not idempotent with references nested in reordered defini
 
     it("reindex(reindex(doc)) === reindex(doc)", () => {
         const once = reindexFootnotes(doc);
+        expect(once).toBe("body[^b] text[^a].\n\n[^b]: has [^1] inside\n[^a]: has [^2] inside\n\n[^1]: two\n[^2]: one");
         expect(reindexFootnotes(once)).toBe(once);
     });
 });
