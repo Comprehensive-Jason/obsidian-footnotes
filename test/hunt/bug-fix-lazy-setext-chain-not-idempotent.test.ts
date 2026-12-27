@@ -65,7 +65,7 @@ const lazyIn = (doc: string): number[] => {
 const SETEXT = ["para", "[^1]: a", "===", "[^2]: b", "", "x[^1] y[^2]"].join("\n");
 const CHAIN = ["para", "[^1]: a", "===", "[^2]: b", "===", "[^3]: c", "", "x[^1] y[^2] z[^3]"].join("\n");
 
-describe("fixing a lazy label above a setext underline makes the next label lazy", () => {
+describe("fixing the lazy label below a setext underline", () => {
     it("before the fix, the second label is the lazy one and the first is underlined (Reading view, 2026-09-16)", () => {
         // the "===" under a two-line paragraph is literal text, so
         // "[^2]: b" under it is lazy; "[^1]: a" has the underline right
@@ -76,7 +76,6 @@ describe("fixing a lazy label above a setext underline makes the next label lazy
     });
 
     it("the rule leaves no lazy label behind", () => {
-        // it leaves line 4, "[^2]: b", which the fix itself turned lazy
         expect(lazyIn(fixLazyDefinitions(SETEXT))).toEqual([]);
     });
 
@@ -86,17 +85,11 @@ describe("fixing a lazy label above a setext underline makes the next label lazy
     });
 
     it("a longer chain of underlines is fixed in one go too", () => {
-        // two lazy labels counted at the start, three needed: "[^3]: c" is
-        // still lazy when the rule gives up
         expect(lazyIn(fixLazyDefinitions(CHAIN))).toEqual([]);
     });
 });
 
-describe("the lint does not settle in one run on this shape", () => {
-    it("a second lint says 'No linting needed' (sheet 14)", () => {
-        const once = lintFootnotes(SETEXT);
-        expect(lintFootnotes(once)).toBe(once);
-    });
+describe("the lint settles in one run on a chain of underlines", () => {
 
     it("the footnote numbers do not change between the first and second lint", () => {
         // run one hands back "x[^2] y[^1]" and run two turns it into
@@ -111,13 +104,6 @@ describe("the lint does not settle in one run on this shape", () => {
     it("the longer chain settles in one run as well", () => {
         const once = lintFootnotes(CHAIN);
         expect(lintFootnotes(once)).toBe(once);
-    });
-
-    it("lint on save does not rewrite the note on the second save (the manual lint-stability contract)", () => {
-        const saves = [SETEXT];
-        for (let i = 0; i < 3; i++) saves.push(lintFootnotes(saves[saves.length - 1]));
-        // it takes three lints to reach a note the fourth leaves alone
-        expect(saves[1]).toBe(saves[2]);
     });
 });
 

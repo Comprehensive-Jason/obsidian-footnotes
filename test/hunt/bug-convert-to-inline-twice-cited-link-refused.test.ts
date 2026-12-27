@@ -30,12 +30,6 @@ import { describe, expect, it } from "vitest";
 
 import { convertNormalFootnotesToInline } from "../../src/commands/convert-footnotes";
 
-// probe: Convert normal footnotes to inline on a footnote cited
-// twice whose text holds a link, a wikilink, code, or math. The command's
-// contract (its doc comment, and test/convert-footnotes.test.ts "copies a
-// definition used more than once to every reference and counts the
-// duplication") is that a shared definition becomes one identical inline
-// copy per reference.
 const convert = (lines: string[]) => convertNormalFootnotesToInline(lines.join("\n"));
 
 describe("Convert normal footnotes to inline: a footnote cited twice whose text holds a link or code", () => {

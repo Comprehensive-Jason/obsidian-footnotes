@@ -38,8 +38,7 @@ describe("two clipboard definitions of one name, the first matching an existing 
         const plan = planCarriedPaste("z[^z]\n\n[^z]: one", "a[^1]", [one("1", "[^1]: one"), one("1", "[^1]: two")]);
         // The pasted [^1] must resolve to a definition the paste adds, the
         // one holding "two".
-        const defined = plan.definitions.map((d) => d.name.toLowerCase());
-        const target = /\[\^([^\]]+)\]/.exec(plan.body)?.[1] ?? "";
-        expect(target === "z" ? "one" : defined.includes(target.toLowerCase()) ? "defined" : "ORPHAN").toBe("defined");
+        expect(plan.body).toBe("a[^1]");
+        expect(plan.definitions).toEqual([one("1", "[^1]: one"), one("1", "[^1]: two")]);
     });
 });

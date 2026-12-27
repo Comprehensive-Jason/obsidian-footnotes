@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 
 import { invalidFootnoteNames, nestedFootnoteDefinitionNames } from "../../src/linting/lint-alerts";
-import { readNote } from "../../src/parsing/note-reading";
 
 // A user with a definition inside a blockquote or callout gets no warning
 // from two of the lint alerts that exist to protect them:
@@ -23,34 +22,26 @@ import { readNote } from "../../src/parsing/note-reading";
 // contract even covers the shape ("a live reference ... on the label line
 // after the label itself").
 
-const ctx = (markdown: string) => {
-    const lines = markdown.split("\n");
-    const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    const starts = readNote(lines).labelLines;
-    return { lines, reading, masked, starts };
-};
-
 describe("the invalid-name alert covers quoted definitions", () => {
     it("a quoted definition with an invalid name is reported", () => {
-        const { lines } = ctx("> [^my note]: x");
+        const lines = "> [^my note]: x".split("\n");
         expect(invalidFootnoteNames(lines)).toContain("my note");
     });
 
     it("control: a column-0 definition with an invalid name is reported", () => {
-        const { lines } = ctx("[^my note]: x");
+        const lines = "[^my note]: x".split("\n");
         expect(invalidFootnoteNames(lines)).toContain("my note");
     });
 });
 
 describe("the nested-footnote alert covers quoted definitions", () => {
     it("a footnote nested inside a quoted definition is reported", () => {
-        const { lines } = ctx("> [^1]: see [^2]\n\nuse[^1] use2[^2]");
+        const lines = "> [^1]: see [^2]\n\nuse[^1] use2[^2]".split("\n");
         expect(nestedFootnoteDefinitionNames(lines)).toContain("1");
     });
 
     it("control: a footnote nested inside a column-0 definition is reported", () => {
-        const { lines } = ctx("[^1]: see [^2]\n\nuse[^1] use2[^2]");
+        const lines = "[^1]: see [^2]\n\nuse[^1] use2[^2]".split("\n");
         expect(nestedFootnoteDefinitionNames(lines)).toContain("1");
     });
 });

@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { computeNextFootnoteNumber } from "../../src/parsing/footnote-grammar";
 
-// Spec questions surfaced by the hunt: the code is self-consistent, but the
-// behavior is surprising/undocumented. Each is pinned as it.fails so it flips
-// red if/when the behavior is deliberately changed. Jason decides bug vs
-// intended. Hunt: 2026-07-17.
-
-describe("spec questions (Jason decides: bug or intended?)", () => {
+describe("references hidden by code spans and HTML comments", () => {
     // RESOLVED 2026-09-16 (B30, Jason's check in Obsidian): Reading view
     // renders a backtick run that opens on one line and closes on the next
     // as ONE code span, with the "[^7]" shown literally inside it, and the
@@ -27,11 +22,4 @@ describe("spec questions (Jason decides: bug or intended?)", () => {
     it("a reference inside an HTML comment does not reserve a number", () => {
         expect(computeNextFootnoteNumber("<!-- old[^7] -->\nreal[^1]")).toBe(2);
     });
-
-    // RESOLVED 2026-08-07: the prefix work answered the old "reindex
-    // collapses a numeric footnote-prefix namespace" question by design -
-    // digit-ending prefixes like "12" are invalid (footnotePrefixProblem
-    // blocks them before any [^121]-style ambiguity can exist), and valid
-    // prefixes get namespace-aware reindexing via the prefix option
-    // (spec: prefix-aware-reindex tests).
 });

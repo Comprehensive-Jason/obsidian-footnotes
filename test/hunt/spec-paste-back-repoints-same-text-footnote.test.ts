@@ -1,9 +1,10 @@
+import { clipboardEvent, paste } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { resetNotices } from "../helpers/notices";
-import { handleCut, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
+import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 
 // spec question: two footnotes with the same text ("Ibid."): when the
 // paragraph citing the second is cut and pasted straight back, should it
@@ -29,33 +30,6 @@ import { handleCut, handlePaste, resetCarryRegister } from "../../src/commands/c
 //
 // Source of truth: the README's Paste paragraph (quoted above).
 
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 const settings = { carryFootnotesOnCopy: true, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
 type Pos = { line: number; ch: number };
 
@@ -65,14 +39,6 @@ function cut(lines: string[], from: Pos, to: Pos) {
     const event = clipboardEvent();
     handleCut(fakePlugin(settings, doc), event as never);
     return { lines: doc.lines.slice(), clip: event.written["text/plain"], caret: doc.cursor };
-}
-
-/** Pastes `clip` into a note holding `lines` with the caret at `at`; returns the note and whether the plugin took the paste over. */
-function paste(lines: string[], at: Pos, clip: string) {
-    const doc = fakeEditor(lines, { wholeDoc: true, edits: true, cursor: at, selection: { anchor: at, head: at } });
-    const event = clipboardEvent(clip);
-    handlePaste(fakePlugin(settings, doc), event as never, doc);
-    return { lines: doc.lines.slice(), taken: event.defaultPrevented };
 }
 
 beforeEach(() => {

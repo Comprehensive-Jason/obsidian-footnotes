@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-
 import { lintFootnotes } from "../../src/linting/linter";
 import { readNote } from "../../src/parsing/note-reading";
 
@@ -18,9 +17,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // (a line under prose that looks like a definition), the "[^2]" on the
 // line after "<span>" is read as hidden HTML instead of a live reference.
 //
-// Needs a Reading-view check: micromark gives the CommonMark reading;
-// Obsidian itself has not been probed for these shapes. The quoted twin
-// ("> <span>" under "> [^1]: body") is already read as footnote text.
+// Reading view answers for these notes are saved in pins.json under bug-scan-tag-line-under-label-html-block.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X5.
 //
@@ -31,8 +28,8 @@ import { readNote } from "../../src/parsing/note-reading";
 function facts(doc: string) {
     const lines = doc.split("\n");
     const reading = readNote(lines);
-    const blocks = readNote(lines).blocks;
-    const live = lines.flatMap((_, i) => readNote(lines).referencesOn(i).map((o) => `${i}:${o.name}`));
+    const blocks = reading.blocks;
+    const live = lines.flatMap((_, i) => reading.referencesOn(i).map((o) => `${i}:${o.name}`));
     return { reading, blocks, live };
 }
 
@@ -51,7 +48,7 @@ describe("a type-7 tag line under a definition's own paragraph", () => {
 
     it("the default lint keeps '<span>' and the line under it inside footnote 1's body", () => {
         const doc = "x[^1]\n\n[^1]: body\n<span>\nmore text\n\nlast paragraph";
-        // Today: "x[^1]\n\n<span>\nmore text\n\nlast paragraph\n\n[^1]: body".
+        // Before the fix: "x[^1]\n\n<span>\nmore text\n\nlast paragraph\n\n[^1]: body".
         expect(lintFootnotes(doc)).toContain("[^1]: body\n<span>\nmore text");
     });
 });

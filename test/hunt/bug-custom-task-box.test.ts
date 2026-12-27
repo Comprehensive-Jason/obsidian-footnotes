@@ -78,7 +78,7 @@ describe("a caret inside a custom task box refuses like one inside [ ] or [x]", 
     it("the numbered key right after a custom box's ']' gets the block-syntax notice, not the link one", async () => {
         const doc = await press(insertAutonumFootnote, ["- [/] task"], 0, 5);
         expect(doc.lines).toEqual(["- [/] task"]);
-        // Today: the link notice.
+        // Before the fix: the link notice.
         expect(messages()).toEqual([BlockSyntaxNotice]);
     });
 });
@@ -86,7 +86,7 @@ describe("a caret inside a custom task box refuses like one inside [ ] or [x]", 
 describe("a definition behind a custom task box", () => {
     it("reads as a definition, as it does behind '- [ ] '", () => {
         expect(readNote(["- [ ] [^a]: text"]).definitions.map((d) => d.name)).toEqual(["a"]);
-        // Today: no definition, and "[^a]" reads as a reference.
+        // Before the fix: no definition, and "[^a]" reads as a reference.
         expect(readNote(["- [/] [^a]: text"]).definitions.map((d) => d.name)).toEqual(["a"]);
         expect(readNote(["- [/] [^a]: text"]).referencesOn(0)).toEqual([]);
     });
@@ -94,7 +94,7 @@ describe("a definition behind a custom task box", () => {
     it("a press with the caret on its label appends no second definition", async () => {
         const lines = ["- [/] [^a]: text"];
         const doc = await press(insertAutonumFootnote, lines, 0, 8);
-        // Today: ["- [/] [^a]: text", "", "[^a]: "].
+        // Before the fix: ["- [/] [^a]: text", "", "[^a]: "].
         expect(doc.lines).toEqual(lines);
     });
 });

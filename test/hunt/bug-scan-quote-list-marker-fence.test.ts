@@ -27,7 +27,7 @@ import { readNote } from "../../src/parsing/note-reading";
 describe("a fence behind a quote then a list marker ('> - ```')", () => {
     it("the default lint never rewrites code inside a '> - ```' fence", () => {
         const doc = "> - ```\n>   code [^5]\n>   ```\n> after[^1]\n\n[^1]: d";
-        // Today: "> - ```\n>   code [^1]\n>   ```\n> after[^1]\n\n[^2]: d".
+        // Before the fix: "> - ```\n>   code [^1]\n>   ```\n> after[^1]\n\n[^2]: d".
         expect(lintFootnotes(doc)).toContain(">   code [^5]");
     });
 

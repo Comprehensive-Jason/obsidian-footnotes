@@ -51,14 +51,13 @@ import { lintFootnotes } from "../../src/linting/linter";
 const before = { placement: "before" as const };
 
 describe("the whole lint under Before punctuation, a reference after [sic].", () => {
-    // Now: "He said it was fine [sic][^1].\n\n[^1]: Quoted as written."
+    // Before the fix: "He said it was fine [sic][^1].\n\n[^1]: Quoted as written."
     it("a lazy label: the reference after [sic]. is not glued to the bracket", () => {
         const out = lintFootnotes("He said it was fine [sic].[^1]\n[^1]: Quoted as written.", before);
-        expect(out).not.toContain("[sic][^1]");
         expect(out).toBe("He said it was fine [sic].[^1]\n\n[^1]: Quoted as written.");
     });
 
-    // Now: "He said it was fine [sic][^1].\n\nMore text here.", the
+    // Before the fix: "He said it was fine [sic][^1].\n\nMore text here.", the
     // definition deleted.
     it("a lazy label, Delete orphaned definitions on: the definition's text is not deleted in the same lint", () => {
         const out = lintFootnotes("He said it was fine [sic].[^1]\n[^1]: Quoted as written.\n\nMore text here.", { ...before, removeOrphanedDefinitions: true });
@@ -66,7 +65,7 @@ describe("the whole lint under Before punctuation, a reference after [sic].", ()
         expect(out).not.toContain("[sic][^1]");
     });
 
-    // Now: "> He said it was fine [sic][^1].\n>\n> [^1]: Quoted as written."
+    // Before the fix: "> He said it was fine [sic][^1].\n>\n> [^1]: Quoted as written."
     it("a lazy label in a quote: the reference is not glued to the bracket", () => {
         const out = lintFootnotes("> He said it was fine [sic].[^1]\n> [^1]: Quoted as written.", before);
         expect(out).not.toContain("[sic][^1]");
@@ -74,7 +73,7 @@ describe("the whole lint under Before punctuation, a reference after [sic].", ()
 
     // No lazy label at all. The punctuation move kills the reference, the
     // orphan rule deletes the definition nothing references now, and the
-    // one judgment skips footnote 1 as removed. Now: "He said it was fine
+    // one judgment skips footnote 1 as removed. Before the fix: "He said it was fine
     // [sic][^1].\n\nMore text here."
     it("an ordinary note, Delete orphaned definitions on: one lint keeps the reference live and the definition", () => {
         const out = lintFootnotes("He said it was fine [sic].[^1]\n\n[^1]: Quoted as written.\n\nMore text here.", { ...before, removeOrphanedDefinitions: true });

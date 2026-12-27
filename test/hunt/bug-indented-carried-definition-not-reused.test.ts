@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -33,26 +34,6 @@ import { handleCopy, handlePaste, resetCarryRegister } from "../../src/commands/
 // found, nothing is stripped, and the key "[^1]: one" never equals the
 // destination's "one".
 
-/** A stand-in for the browser's clipboard event, holding `text` to paste and recording what the hook writes. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
@@ -79,15 +60,15 @@ describe("a carried definition indented 4 or more is reused when the destination
     }
 
     it("control: a definition on the list marker's line is reused", () => {
-        expect(pasteInto(["x[^1]", "", "- [^1]: one"]).filter((l) => l.endsWith(": one")).length).toBe(1);
+        expect(pasteInto(["x[^1]", "", "- [^1]: one"])).toEqual([...DEST, "x[^1]"]);
     });
 
     it("a definition at the list item's margin (4 spaces) is reused, not added as [^2]", () => {
-        // Today: ["y[^1]", "", "[^1]: one", "[^2]: one", "", "x[^2]"].
-        expect(pasteInto(["x[^1]", "", "- a", "", "    [^1]: one"]).filter((l) => l.endsWith(": one")).length).toBe(1);
+        // Before the fix: ["y[^1]", "", "[^1]: one", "[^2]: one", "", "x[^2]"].
+        expect(pasteInto(["x[^1]", "", "- a", "", "    [^1]: one"])).toEqual([...DEST, "x[^1]"]);
     });
 
     it("a definition nested in another footnote's body is reused, not added as [^2]", () => {
-        expect(pasteInto(["x[^1]", "", "[^a]: outer", "", "    [^1]: one"]).filter((l) => l.endsWith(": one")).length).toBe(1);
+        expect(pasteInto(["x[^1]", "", "[^a]: outer", "", "    [^1]: one"])).toEqual([...DEST, "x[^1]"]);
     });
 });

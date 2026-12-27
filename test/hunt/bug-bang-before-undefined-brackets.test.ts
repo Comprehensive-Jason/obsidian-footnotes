@@ -62,7 +62,7 @@ function liveReferences(lines: string[], line = 0): string[] {
 }
 
 describe("'!' before bracketed text that is no image", () => {
-    // Now: "Wow[^1]![x] more".
+    // Before the fix: "Wow[^1]![x] more".
     it("press at the end of 'Wow' in 'Wow![x] more' (no [x]: line) lands after the '!'", async () => {
         const doc = fakeEditor(["Wow![x] more"], { cursor: { line: 0, ch: 1 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(After, doc));
@@ -70,25 +70,19 @@ describe("'!' before bracketed text that is no image", () => {
         expect(liveReferences(doc.lines)).toEqual(["1"]);
     });
 
-    // Still expected to fail: the press, the selection, and the table cell
-    // now ask the note reading which "!" opens an image (imageStartsOn in
-    // src/parsing/landing.ts), but the punctuation rule
-    // (src/linting/rules/footnote-after-punctuation.ts, another fix group's
-    // file this round) does not hand the reading's answer to the walk yet,
-    // so the lint still takes every "!" before a "[" for an image's.
-    // Now: the line stays "Wow[^1]![x] more".
+    // The punctuation rule skips image openers. An undefined link leaves a literal "!".
     it("lint (after): 'Wow[^1]![x] more' moves the reference past the '!'", () => {
         const out = footnoteAfterPunctuation("Wow[^1]![x] more\n\n[^1]: a", "after");
         expect(out.split("\n")[0]).toBe("Wow![^1][x] more");
     });
 
-    // Now: "Wow![^1]![citation needed] more".
+    // Before the fix: "Wow![^1]![citation needed] more".
     it("lint (after): 'Wow[^1]!![citation needed] more' does not split the '!!'", () => {
         const out = footnoteAfterPunctuation("Wow[^1]!![citation needed] more\n\n[^1]: a", "after");
         expect(out.split("\n")[0]).toBe("Wow!![^1][citation needed] more");
     });
 
-    // Now: the footnote's text is "Wow" and the "!" stays behind.
+    // Before the fix: the footnote's text is "Wow" and the "!" stays behind.
     it("selection 'Wo' of 'Wow![x] more' expands to 'Wow!' under after", async () => {
         const doc = fakeEditor(["Wow![x] more"], {
             cursor: { line: 0, ch: 2 },
@@ -104,7 +98,7 @@ describe("'!' before bracketed text that is no image", () => {
 
 describe("'!' before bracketed text that is no image, table cell face", () => {
     // A table cell is edited in its own small editor; this stands in for
-    // it and records where the press writes. Now: at offset 3, before the
+    // it and records where the press writes. Before the fix: at offset 3, before the
     // "!".
     it("cell press at the end of 'Wow' in 'Wow![x] more' lands after the '!'", () => {
         const dispatched: { changes?: { from: number } }[] = [];

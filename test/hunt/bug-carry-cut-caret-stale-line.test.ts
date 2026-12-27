@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -33,26 +34,6 @@ import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnote
 // the note was left as its first line alone and the caret was moved into
 // it.
 
-/** A stand-in for the browser's clipboard event: it records what the hook writes and whether the hook took the event over. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to: { line: number; ch: number }) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
@@ -72,13 +53,8 @@ describe("cut: the caret afterwards", () => {
         expect(doc.cursor).toEqual({ line: 4, ch: 4 });
     });
 
-    // A variant from round 2 (lens interactions, cluster I5): the cut takes
-    // the only footnote's last reference, so the definition goes, the
-    // section is empty, and Remove empty section heading takes the heading
-    // and the blank lines above it, the cut's own emptied line among them.
-    // The note is left as "intro" alone, and the caret is left on line 2,
-    // past the end of the note.
-    it("keeps the caret inside the note when the heading removal takes the cut's own (now blank) line", () => {
+    // Removing the empty heading must preserve the cut line for the caret.
+    it("keeps the caret on the emptied line when the heading is removed", () => {
         const lines = ["intro", "", "a[^1] b", "", "# Footnotes", "", "[^1]: one"];
         const doc = editor(lines, { line: 2, ch: 0 }, { line: 2, ch: 7 });
         const plugin = fakePlugin(
@@ -96,13 +72,8 @@ describe("cut: the caret afterwards", () => {
         expect(doc.cursor).toEqual({ line: 2, ch: 0 });
     });
 
-    // A variant from round 3 (lens carry-model): the same thing at default
-    // settings, with no section heading at all. Cutting the whole line
-    // "Only[^1] here." orphans the definition, so it goes, and Remove blank
-    // last lines then takes the blank lines left behind, the cut's own
-    // emptied line among them. The note is left as "Intro." alone, and the
-    // caret is left on line 2, past the end of the note.
-    it("keeps the caret inside the note when the cut's own emptied line is trimmed away at default settings", () => {
+    // The cut line survives without a heading too.
+    it("keeps the caret on the emptied line at default settings", () => {
         const lines = ["Intro.", "", "Only[^1] here.", "", "[^1]: one"];
         const doc = editor(lines, { line: 2, ch: 0 }, { line: 2, ch: 14 });
         handleCut(fakePlugin({ carryFootnotesOnCopy: true }, doc), clipboardEvent() as never);

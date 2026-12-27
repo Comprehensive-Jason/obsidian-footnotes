@@ -52,7 +52,7 @@ const opts = { renumberNamedFootnotes: false };
 
 const protectedFlags = (doc: string): readonly boolean[] => readNote(doc.split("\n")).protectedLines;
 
-describe("a definition continuation under a label the block walker misreads stays masked", () => {
+describe("a definition continuation under a nonstandard label stays live", () => {
     it("reindex renames the nested reference inside the chunk when the label sits under a link reference definition", () => {
         const doc = "b[^2] a[^1].\n\n[foo]: /url\n[^1]: body cites [^2]\n\n    code [^2]\n\n[^2]: two\n[^1]: one";
         // the chunk is the definition's continuation, live, and the block

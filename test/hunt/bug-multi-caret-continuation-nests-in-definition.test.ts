@@ -1,10 +1,9 @@
+import { fakePlugin } from "./command-plugin";
 // Found by the multi-caret named-flow property in the 1500-run soak after Kimi hunt cycle 2 (2026-09-16); pinned red, then fixed the same day.
 import { describe, expect, it, beforeEach } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 import { noticeCalls } from "../mocks/obsidian";
 import { resetNotices } from "../helpers/notices";
 import { MultiCaretNestedNotice } from "../helpers/toasts";
@@ -25,21 +24,6 @@ import { MultiCaretNestedNotice } from "../helpers/toasts";
 // creates "[^name]:" at the bottom instead of refusing with the nested
 // footnote explanation, and the reference under the definition renders as
 // a footnote inside a footnote.
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 // the second "[^a]" sits under "[^1]: alpha" with no blank line between,
 // so it is the definition's lazy continuation

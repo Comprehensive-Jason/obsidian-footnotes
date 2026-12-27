@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { convertInlineFootnotesToNormal } from "../../src/commands/convert-footnotes";
@@ -40,25 +41,6 @@ import { messages, resetNotices } from "../helpers/notices";
 const long = "word ".repeat(210).trim(); // 1,049 characters
 const settings = { ...DEFAULT_SETTINGS, carryFootnotesOnCopy: true, enablePopupEditor: false, lintOnFootnoteCreation: false };
 const names = (text: string) => readNote(text.split("\n")).definitions.map((d) => d.name);
-
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 /** An editor on `lines` with the first line selected. */
 const selected = (lines: string[]) =>

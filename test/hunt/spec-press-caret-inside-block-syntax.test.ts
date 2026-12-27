@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { DEFAULT_SETTINGS } from "../../src/settings";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { noticed, resetNotices } from "../helpers/notices";
@@ -15,7 +14,7 @@ import { BlockSyntaxNotice } from "../helpers/toasts";
 // notice (BlockSyntaxNotice: "a footnote here would break the line's
 // formatting"), the same rule that now covers the quote marker and the
 // setext underline of rulings 4 and 5 (2026-09-20, commit f098798).
-// test/press-guards-quote-and-underline.test.ts holds the full set.
+// test/press-guards-quote-and-underline.test.ts covers the other markers.
 //
 // What the press did before the ruling: it wrote the reference where the
 // caret was, even with Insert at end of word on, and the construct
@@ -42,46 +41,16 @@ const settings = {
     lintOnFootnoteCreation: false,
 };
 
-/** Press the numbered key with the caret at line, ch of `lines`, under `s`, and hand back the editor. */
-async function press(lines: string[], line: number, ch: number, s: object = settings) {
-    const doc = fakeEditor([...lines], { cursor: { line, ch }, edits: true, wholeDoc: true, words: true });
-    await insertAutonumFootnote(fakePlugin(s, doc));
-    return doc;
-}
-
-describe("ruled: a caret in front of a list or heading marker refuses", () => {
+describe("block syntax in a nested list and a thematic break", () => {
     beforeEach(resetNotices);
-
-    for (const [line, ch] of [
-        ["- item", 0],
-        ["# Heading", 0],
-        ["> - quoted item", 2],
-        ["- > quoted in a list item", 0],
-    ] as [string, number][]) {
-        it(`refuses with the caret at ch ${ch} of ${JSON.stringify(line)}`, async () => {
-            const doc = await press([line], 0, ch);
-            expect(doc.lines).toEqual([line]);
-            expect(noticed(BlockSyntaxNotice)).toBe(true);
-        });
-    }
-});
-
-describe("ruled: a caret inside block syntax refuses", () => {
-    beforeEach(resetNotices);
-
-    it("between the hashes of '## Heading' (ch 1) the heading stays a heading", async () => {
-        const doc = await press(["## Heading", "", "More."], 0, 1, { ...DEFAULT_SETTINGS, enablePopupEditor: false });
-        expect(doc.lines[0]).toBe("## Heading");
-        expect(noticed(BlockSyntaxNotice)).toBe(true);
-    });
 
     for (const [lines, line, ch] of [
-        [["1. first", "2. second"], 1, 1],
-        [["- [ ] task"], 0, 3],
+        [["- > quoted in a list item"], 0, 0],
         [["Prose.", "", "---", "", "More prose."], 2, 1],
     ] as [string[], number, number][]) {
         it(`refuses with the caret at ch ${ch} of ${JSON.stringify(lines[line])}`, async () => {
-            const doc = await press(lines, line, ch);
+            const doc = fakeEditor([...lines], { cursor: { line, ch }, edits: true, wholeDoc: true, words: true });
+            await insertAutonumFootnote(fakePlugin(settings, doc));
             expect(doc.lines).toEqual(lines);
             expect(noticed(BlockSyntaxNotice)).toBe(true);
         });

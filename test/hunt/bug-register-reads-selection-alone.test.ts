@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -50,33 +51,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // register then holds an empty or shortened body and carries the line as
 // a definition, and the paste appends it at the bottom.
 
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 const settings = { carryFootnotesOnCopy: true, enableRemoveBlankLastLines: false, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
 
 /** A line and a character in it. */
@@ -138,12 +112,12 @@ beforeEach(() => {
     resetCarryRegister();
 });
 
-describe("a span copied out of a sentence or a comment is carried as a definition", () => {
+describe("a label copied from a sentence or comment stays text", () => {
     it("'[^1]: to define' cut out of a sentence and pasted back into its own line gives the sentence back", () => {
         const source = ["Use [^1]: to define, see[^1].", "", "[^1]: one"];
         const c = cut(source, { line: 0, ch: 4 }, { line: 0, ch: 19 });
         const back = paste(c.lines, { line: 0, ch: 4 }, c.clip);
-        // Today: ["Use , see[^1].", "", "[^1]: one", "[^2]: to define", "[^2]: one"]
+        // Before the fix: ["Use , see[^1].", "", "[^1]: one", "[^2]: to define", "[^2]: one"]
         expect(back.lines, JSON.stringify({ c, register: carryRegister(), back, toasts: messages() })).toEqual(source);
     });
 
@@ -153,7 +127,7 @@ describe("a span copied out of a sentence or a comment is carried as a definitio
         const back = paste(["dest abc def"], { line: 0, ch: 8 }, clip);
         const ctx = JSON.stringify({ clip, register: carryRegister(), back, toasts: messages() });
         expect(back.taken, ctx).toBe(true);
-        // Today: ["dest abc def", "", "[^1]: to define", "[^1]: one"]
+        // Before the fix: ["dest abc def", "", "[^1]: to define", "[^1]: one"]
         expect(back.lines, ctx).toEqual(["dest abc[^1]: to define def", "", "[^1]: one"]);
     });
 
@@ -217,13 +191,13 @@ describe("a line that is no definition in the note, cut and pasted back at the s
 describe("a line that is no definition in the note, copied and pasted over itself", () => {
     it("a lazy label under a paragraph", () => {
         const note = ["Para.", "[^x]: lazy text"];
-        // Today: ["Para.", "", "", "[^x]: lazy text"]
+        // Before the fix: ["Para.", "", "", "[^x]: lazy text"]
         expect(copyOverItself(note, { line: 1, ch: 0 }, { line: 1, ch: 15 })).toEqual(note);
     });
 
     it("a lazy label under a list item's text, copied in part", () => {
         const note = ["- item[^91]", "  [^91]: lazy under a list item"];
-        // Today: ["- item[^91]", "azy under a list item", "", "[^1]: l"]
+        // Before the fix: ["- item[^91]", "azy under a list item", "", "[^1]: l"]
         expect(copyOverItself(note, { line: 1, ch: 0 }, { line: 1, ch: 10 })).toEqual(note);
     });
 

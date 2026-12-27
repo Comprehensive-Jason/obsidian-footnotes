@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -32,26 +33,6 @@ import { DEFAULT_SETTINGS } from "../../src/settings";
 // clipboard text is the line itself; the range deleted is the line plus its
 // line break.
 
-/** A stand-in for the browser's clipboard event: it records what the hook writes and whether the hook took the event over. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 /** A fake editor holding `lines`, with only a caret at `at` (an empty selection). */
 function editor(lines: string[], at: { line: number; ch: number }) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: at, selection: { anchor: at, head: at } });
@@ -75,7 +56,7 @@ describe("Ctrl+X with only a caret keeps the editor's own cut", () => {
         expect(messages()).toEqual([]);
     });
 
-    it("the definition stays behind, and the lint alert names it", () => {
+    it("the lint alert names the orphan in the note after a native line cut", () => {
         // The note as the editor's own cut leaves it: the line and its line
         // break are gone, and the definition is still there. The default
         // settings keep an orphaned definition and alert about it.

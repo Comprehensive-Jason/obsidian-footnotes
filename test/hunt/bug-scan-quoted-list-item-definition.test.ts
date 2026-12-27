@@ -45,7 +45,7 @@ describe("a list-item definition inside a blockquote", () => {
 
     it("delete footnote everywhere removes the definition on a quoted list item, not just its label's brackets", () => {
         const plan = deleteFootnoteEverywhere("> - [^i]: quoted item\n\np[^i]", "i");
-        // Today: "> - : quoted item\n\np".
-        expect(plan.kind === "deleted" ? plan.markdown : plan.kind).not.toBe("> - : quoted item\n\np");
+        // Before the fix: "> - : quoted item\n\np".
+        expect(plan).toEqual({ kind: "deleted", markdown: "> - \n\np", references: 1, definitions: 1 });
     });
 });

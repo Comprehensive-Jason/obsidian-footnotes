@@ -32,7 +32,7 @@ import { footnoteAfterPunctuation } from "../../src/linting/rules/footnote-after
 
 describe("before: punctuation glued to an emphasis opener", () => {
     it("lint under before leaves 这是句子[^1]。**重点**内容 as it is", () => {
-        // Today: "这是句子。[^1]**重点**内容".
+        // Before the fix: "这是句子。[^1]**重点**内容".
         expect(footnoteAfterPunctuation("这是句子[^1]。**重点**内容", "before")).toBe("这是句子[^1]。**重点**内容");
     });
 

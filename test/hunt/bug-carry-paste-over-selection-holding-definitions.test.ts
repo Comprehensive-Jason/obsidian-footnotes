@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -45,27 +46,6 @@ import { PasteReadsDifferentlyNotice } from "../helpers/toasts";
 // paste's own refusal notice says why, and so nothing is spliced into the
 // label either.
 
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 type Pos = { line: number; ch: number };
 
 // A fake editor holding `lines`, with the selection running from `from`
@@ -75,35 +55,6 @@ function editor(lines: string[], from: Pos, to: Pos = from) {
 }
 
 const on = { carryFootnotesOnCopy: true };
-
-// An independent reading of a simple note (no code, no comments, no
-// quotes), written for the test so it does not share the plugin's code.
-// Definitions are column-0 "[^x]: body" lines plus 4-space continuation
-// lines; a label directly under a paragraph line is lazy, meaning
-// Obsidian reads it as more of that paragraph and not as a definition.
-// The LAST definition of a name wins, as in Obsidian, and names match
-// without regard to case. Returns every reference in the note and the
-// text each one would show (undefined when nothing defines it).
-function resolveAll(lines: string[]): { refs: string[]; texts: (string | undefined)[] } {
-    const defs = new Map<string, string>();
-    const defLine = new Set<number>();
-    for (let i = 0; i < lines.length; i++) {
-        const m = /^\[\^([^\]]+)\]:\s?(.*)$/.exec(lines[i]);
-        if (!m) continue;
-        if (i > 0 && lines[i - 1].trim() !== "" && !/^\[\^[^\]]+\]:/.test(lines[i - 1]) && !/^ {4}/.test(lines[i - 1])) continue;
-        defLine.add(i);
-        const body = [m[2]];
-        let j = i + 1;
-        while (j < lines.length && /^ {4}/.test(lines[j])) body.push(lines[j++].trim());
-        defs.set(m[1].toLowerCase(), body.join(" "));
-    }
-    const refs: string[] = [];
-    for (let i = 0; i < lines.length; i++) {
-        if (defLine.has(i)) continue;
-        for (const m of lines[i].matchAll(/\[\^([^\]]+)\]/g)) refs.push(m[1]);
-    }
-    return { refs, texts: refs.map((r) => defs.get(r.toLowerCase())) };
-}
 
 beforeEach(() => {
     resetNotices();
@@ -117,9 +68,7 @@ describe("paste over a selection that holds the destination's definitions", () =
         // Ctrl+A in a note whose own [^1] has the same text as the copy's.
         const dest = editor(["x[^1]", "", "[^1]: one"], { line: 0, ch: 0 }, { line: 2, ch: 9 });
         handlePaste(fakePlugin(on, dest), clipboardEvent(carryRegister()?.text ?? "") as never, dest);
-        // Today the note is just "a[^1] text": the definition was "reused"
-        // and deleted in the same paste.
-        expect(resolveAll(dest.lines).texts).toEqual(["one"]);
+        expect(dest.lines).toEqual(["a[^1] text", "", "[^1]: one"]);
     });
 
     it("lands a live definition (not a lazy label glued to the body) when the selection runs to the end of the last definition", () => {

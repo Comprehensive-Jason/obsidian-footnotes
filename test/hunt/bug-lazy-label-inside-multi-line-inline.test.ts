@@ -27,14 +27,8 @@ import { readNote } from "../../src/parsing/note-reading";
 // lines and comments but never asks whether the label sits inside an
 // inline footnote, and fix-lazy's trial guard only checks protected text.
 //
-// The second test is the same root through an inline HTML tag whose quoted
-// attribute value runs over the line break (remark-parse 8's inline HTML
-// allows it, and the plugin's reader reads no [^9] there). Whether Obsidian
-// reads such a tag the same way is not yet checked against the live app
-// (Cluster RG2); if it does not, that test is a probe error to drop. The
-// fix (label-shapes.ts offers a label only where the reader reads its
-// "[^name]" as a live reference) covers both, so the lint follows the
-// reader either way.
+// A quoted HTML attribute can cross a line break. Its label-shaped text
+// stays inside the tag (rule D6, saved answer h2:rg2-html-attribute-over-line).
 
 const DEFAULT_LINT: LintOptions = {
     fixPunctuation: true,
@@ -63,7 +57,7 @@ describe("a label-shaped line inside an inline construct running over two lines"
         expect(lintFootnotes(INLINE_NOTE, DEFAULT_LINT)).toContain("and^[inline\n[^9]: not a def] end.");
     });
 
-    it("the default lint keeps a multi-line inline HTML tag whole (needs a live check, RG2)", () => {
+    it("the default lint keeps a multi-line inline HTML tag whole", () => {
         // today: 'a <span title="x\n\n[^1]: one\n[^2]: y">z</span> b.[^1]\n'
         expect(lintFootnotes(INLINE_TAG, DEFAULT_LINT)).toContain('<span title="x\n[^9]: y">z</span>');
     });

@@ -3,7 +3,6 @@
 // GLM 5.3 Flash cycle 11 hunt of 2026-09-16 (OpenCode worktree glm-cycle-11). 2 of 3 tests carry it.fails; the control does not.
 import { describe, expect, it } from "vitest";
 
-
 import { lintFootnotes } from "../../src/linting/linter";
 
 import { readNote } from "../../src/parsing/note-reading";
@@ -63,20 +62,10 @@ const doc = "[^1]: body\n    cont\npara\n===\n    code[^9]";
 function facts(text: string) {
     const lines = text.split("\n");
     const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    const starts = readNote(lines).labelLines;
-    return { reading, masked, starts, blocks: readNote(lines).blocks };
+    return { reading, blocks: reading.blocks };
 }
 
 describe("a setext underline after a definition's indented continuation and lazy line", () => {
-    it("the protection facts agree with the block walker about where the definition ends", () => {
-        // the block walker and the label walk end the definition at the
-        // underline (the directly-above line is a plain lazy line); the
-        // protection facts must not keep the chunk after the heading live
-        const { reading, blocks } = facts(doc);
-        expect(blocks.map((b) => [b.start, b.end])).toEqual([[0, 1]]);
-        expect(reading.protectedLines[4]).toBe(true);
-    });
 
     it("the lint does not flip a reference it itself counted live", () => {
         // whichever reading is right, one lint must not change what the

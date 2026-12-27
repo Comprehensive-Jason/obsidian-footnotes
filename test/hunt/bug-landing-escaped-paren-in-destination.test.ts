@@ -1,3 +1,4 @@
+import { wordPlugin as fakePlugin } from "./command-plugin";
 // Imported from the GLM 5.3 Flash cycle 4 hunt of 2026-09-16 (OpenCode worktree); 2 of 4 tests carry it.fails: 0 were red there and marked on import, the rest the hunter marked itself.
 // Hunt cycle 8 (GLM 5.3 Flash, 2026-09-16): an ESCAPED round bracket
 // inside a link destination ends the landing walk's step-over early, so
@@ -47,10 +48,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 import { referenceLandingAfter } from "../../src/parsing/landing";
 
 const LINE = "see [docs](http://a.com/x\\)y).";
@@ -62,21 +61,6 @@ function fakeEditor(lines: string[], ch: number): FakeEditor {
         wholeDoc: true,
         words: true,
     });
-}
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
 }
 
 describe("an escaped paren inside a link destination does not end the link", () => {

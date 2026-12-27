@@ -49,7 +49,7 @@ import {
 
 const DUP_DOC = "text[^d] here\n\n%%\nhidden\n%% [^d]: first body\n\n[^d]: second body";
 
-describe("a duplicate whose one definition follows a %% closer is never reported", () => {
+describe("a duplicate with one definition after a %% closer", () => {
     beforeEach(resetNotices);
 
     it("the duplicate alert names the footnote defined twice (once after a closer)", () => {

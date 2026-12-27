@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 // BUG (wrong output): duplicating a block by pasting a copy at the block's
 // own start, or cutting the first of two identical blocks, is refused.
 //
@@ -32,48 +33,13 @@ import type FootnotePlugin from "../../src/main";
 import { handleCopy, handleCut, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 import { judgeEdit } from "../../src/editor/result-gate";
 
-// Probe (hunt cycle 8). A cut or a carried paste of whole
-// blocks that cite a footnote is refused when the text cut or pasted is
-// exactly the same as the text right after it. The commonest face:
-// duplicating a paragraph (or a callout, a table, a section) by copying it
-// with its blank line (Shift+Down twice) and pasting it at its own start.
-// "Nothing was pasted: it would change how Obsidian reads the text around
-// it." The same paste at the start of the next paragraph goes through, and
-// so does the editor's own paste of a paragraph with no footnote. The cut
-// face: cutting the first of two identical paragraphs with its blank line.
-//
 // Cause (judgeEdit): check 1, "other", "[^1]". The gate lines up the
 // notes before and after by their text, so of two identical runs it takes
 // the second for the new one (or, for a cut, the second for the one taken
 // out), while the action declared the first (insertedText or removedText).
 // The reference in the run it takes for untouched then looks added or
 // lost, and check 1 says an untouched footnote changed.
-//
-// Found by a move survey (kept in the scratch
-// folder): at 5 seeds x 1500 runs, 396 duplicates pasted at their own
-// start, 291 refused, every refusal check 1 (paragraphs 102, quotes and
-// callouts 110, tables 79); the cut face once.
-//
-// Origin: pre-existing (red at 34d5377 and at 3a47f7a).
 
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 type Pos = { line: number; ch: number };
 const settings = {
     carryFootnotesOnCopy: true,
@@ -130,14 +96,14 @@ describe("duplicating a block by copying it and pasting it at its own start", ()
     const note = ["Intro.", "", "Water[^1].", "", "End.", "", "[^1]: x"];
     const twice = ["Intro.", "", "Water[^1].", "", "Water[^1].", "", "End.", "", "[^1]: x"];
 
-    // Now: refused, "Nothing was pasted: it would change how Obsidian reads the text around it."
+    // Before the fix: refused, "Nothing was pasted: it would change how Obsidian reads the text around it."
     it("a paragraph", () => {
         const clip = copy(note, { line: 2, ch: 0 }, { line: 4, ch: 0 });
         const out = paste(note, { line: 2, ch: 0 }, clip);
         expect(out, state({ clip, out })).toEqual(twice);
     });
 
-    // Now: refused the same way.
+    // Before the fix: refused the same way.
     it("a section: heading and paragraph", () => {
         const n = ["## Log", "", "Rain fell[^1].", "", "Sun shone.", "", "[^1]: x"];
         const clip = copy(n, { line: 0, ch: 0 }, { line: 4, ch: 0 });
@@ -145,7 +111,7 @@ describe("duplicating a block by copying it and pasting it at its own start", ()
         expect(out, state({ clip, out })).toEqual(["## Log", "", "Rain fell[^1].", "", "## Log", "", "Rain fell[^1].", "", "Sun shone.", "", "[^1]: x"]);
     });
 
-    // Now: refused the same way.
+    // Before the fix: refused the same way.
     it("a callout", () => {
         const n = ["> [!quote] Source", "> Rain fell[^1].", "", "End.", "", "[^1]: x"];
         const clip = copy(n, { line: 0, ch: 0 }, { line: 3, ch: 0 });
@@ -169,7 +135,7 @@ describe("duplicating a block by copying it and pasting it at its own start", ()
 });
 
 describe("cutting the first of two identical blocks", () => {
-    // Now: refused, "Nothing was cut: it would change how Obsidian reads the text around it."
+    // Before the fix: refused, "Nothing was cut: it would change how Obsidian reads the text around it."
     it("two identical paragraphs: cut the first with its blank line", () => {
         const n = ["Water[^1].", "", "Water[^1].", "", "End[^1].", "", "[^1]: x"];
         const c = cut(n, { line: 0, ch: 0 }, { line: 2, ch: 0 });

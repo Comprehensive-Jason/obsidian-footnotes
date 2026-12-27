@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -38,26 +39,6 @@ import { lintFootnotes } from "../../src/linting/linter";
 // heading out. The test was it.fails until then. The setting's description now
 // says what the README says (Jason's wording, 2026-11-05).
 
-/** A stand-in for the browser's clipboard event: it records what the hook writes and whether the hook took the event over. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to: { line: number; ch: number }) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
@@ -69,7 +50,7 @@ beforeEach(() => {
 });
 
 describe("a cut whose selection is the section's last definition", () => {
-    it("is left to the editor, so the heading stays until the next lint takes it out", () => {
+    it("leaves the cut to the editor", () => {
         const doc = editor(["Body [^1] here", "", "# Footnotes", "", "[^1]: one"], { line: 4, ch: 0 }, { line: 4, ch: 9 });
         const settings = {
             carryFootnotesOnCopy: true,
@@ -80,11 +61,12 @@ describe("a cut whose selection is the section's last definition", () => {
         const event = clipboardEvent();
         handleCut(fakePlugin(settings, doc), event as never);
         expect(event.defaultPrevented).toBe(false);
-        // The hook left the cut alone, so do what the editor's own cut does:
-        // delete the selected text.
-        doc.transaction({ changes: [{ from: { line: 4, ch: 0 }, to: { line: 4, ch: 9 }, text: "" }] });
-        expect(doc.lines).toContain("# Footnotes");
-        const linted = lintFootnotes(doc.lines.join("\n"), { removeEmptySectionHeading: true, sectionHeading: "# Footnotes" });
+        expect(doc.transactions).toBe(0);
+        expect(event.written).toEqual({});
+    });
+
+    it("the next lint removes the heading after the editor cuts the definition", () => {
+        const linted = lintFootnotes("Body [^1] here\n\n# Footnotes\n\n", { removeEmptySectionHeading: true, sectionHeading: "# Footnotes" });
         expect(linted).not.toContain("# Footnotes");
     });
 });

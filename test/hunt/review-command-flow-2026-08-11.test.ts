@@ -2,7 +2,8 @@ import { EditorPosition } from "obsidian";
 import { describe, expect, it, vi } from "vitest";
 
 import { noticeCalls } from "../mocks/obsidian";
-import { resetNotices } from "../helpers/notices";
+import { messages, resetNotices } from "../helpers/notices";
+import { ProtectedCreationNotice } from "../helpers/toasts";
 
 import FootnotePlugin from "../../src/main";
 import { openFootnotePopup } from "../../src/commands/footnote-popup";
@@ -55,21 +56,24 @@ function fakePlugin(
 }
 
 describe("bug #6: the empty-[^] hop must be document-aware", () => {
-    it("a '[^]' inside a fence is plain text - the named command neither hops nor warns about it", async () => {
+    it("a '[^]' inside a fence gets only the protected text warning", async () => {
+        resetNotices();
         // originally pinned as "inserts instead of hopping"; since the
         // protected-caret guard (Jason's rule 2026-08-12) creation in a
         // fence is blocked outright - the point that survives is that the
         // caret never hops and the empty-reference toast never fires
         const doc = fakeEditor(["```", "x [^] y", "```", "prose"], { line: 1, ch: 4 });
         await insertNamedFootnote(fakePlugin(doc));
+        expect(messages()).toEqual([ProtectedCreationNotice]);
         expect(doc.appliedChanges).toEqual([]);
         expect(doc.cursor).toEqual({ line: 1, ch: 4 });
     });
 
-    it("a live '[^]' still gets the hop (control)", async () => {
+    it("a live '[^]' warns and stays (control)", async () => {
+        resetNotices();
         const doc = fakeEditor(["x [^] y"], { line: 0, ch: 4 });
         await insertNamedFootnote(fakePlugin(doc));
-        // the guard warns and stays - no changes, cursor untouched
+        expect(messages()).toEqual(["This footnote reference is empty. Type a name between the brackets."]);
         expect(doc.appliedChanges).toEqual([]);
         expect(doc.cursor).toEqual({ line: 0, ch: 4 });
     });
@@ -107,8 +111,10 @@ describe("bug #7: inline-footnote guards must mask", () => {
     });
 
     it("a live empty '^[]' still warns and stays (control)", async () => {
+        resetNotices();
         const doc = fakeEditor(["word ^[] more"], { line: 0, ch: 7 });
         await insertInlineFootnote(fakePlugin(doc));
+        expect(messages()).toEqual(["This inline footnote is empty. Type its text between the brackets."]);
         expect(doc.appliedChanges).toEqual([]);
         expect(doc.cursor).toEqual({ line: 0, ch: 7 });
     });

@@ -3,11 +3,7 @@
 // Imported from the GLM 5.3 Flash hunt cycle 12 of 2026-09-16 (this worktree); all pins flipped green 2026-09-16.
 import { describe, expect, it } from "vitest";
 
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
-import { gfmFootnote } from "micromark-extension-gfm-footnote";
 import { readNote } from "../../src/parsing/note-reading";
-
 
 // BUG (GLM hunt cycle 12, 2026-09-16), the scan half of the bug pinned in
 // bug-setext-paragraph-count-ignores-blocks.test.ts: oneLineParagraphAbove
@@ -52,16 +48,6 @@ const scanProtected = (doc: string) => readNote(doc.split("\n")).protectedLines;
 describe("an indented chunk under a setext heading whose paragraph is one line", () => {
 	it("is indented code after a link reference definition, as after any heading", () => {
 		const doc = "[ref]: /url\npara\n===\n    code[^7]";
-		const tree = fromMarkdown("[ref]: /url\npara\n===\nx", {
-			extensions: [gfmFootnote()],
-			mdastExtensions: [gfmFootnoteFromMarkdown()],
-		});
-		// the oracle agrees on the structure: a definition, then the setext
-		// heading, then the indented line outside it
-		expect(tree.children.map((node: { type: string }) => node.type).slice(0, 2)).toEqual([
-			"definition",
-			"heading",
-		]);
 		expect(scanProtected(doc)).toEqual([false, false, false, true]);
 	});
 

@@ -38,7 +38,7 @@ import { lintFootnotes } from "../../src/linting/linter";
 const labelLine = (text: string, name: string) => text.split("\n").findIndex((l) => l.startsWith(`[^${name}]:`));
 
 describe("equal-text definitions keep their own folds", () => {
-    // Now: the fold lands on [^1]'s definition (lines 4-5), not [^2]'s (6-7).
+    // Before the fix: the fold lands on [^1]'s definition (lines 4-5), not [^2]'s (6-7).
     it("two Ibid. definitions, both moved, listed out of order: the fold on [^2] stays on [^2]", () => {
         const before = ["See[^1] and[^2].", "", "[^2]: Ibid.", "    p. 4", "", "[^1]: Ibid.", "    p. 4", "", "Para."].join("\n");
         const after = lintFootnotes(before, {});
@@ -46,7 +46,7 @@ describe("equal-text definitions keep their own folds", () => {
         expect(mapFoldLines([{ from: 2, to: 3 }], lineDiffChanges(before, after), before)).toEqual([{ from: to, to: to + 1 }]);
     });
 
-    // Now: the fold lands on [^y]'s definition (lines 4-5), not [^x]'s (6-7).
+    // Before the fix: the fold lands on [^y]'s definition (lines 4-5), not [^x]'s (6-7).
     it("named twins listed out of reference order: the fold on [^x] stays on [^x]", () => {
         const before = ["Text[^y] then[^x]", "", "[^x]: same", "    cont", "[^y]: same", "    cont", "", "Para."].join("\n");
         const after = lintFootnotes(before, {});
@@ -54,7 +54,7 @@ describe("equal-text definitions keep their own folds", () => {
         expect(mapFoldLines([{ from: 2, to: 3 }], lineDiffChanges(before, after), before)).toEqual([{ from: to, to: to + 1 }]);
     });
 
-    // Now: the fold is dropped (an empty list).
+    // Before the fix: the fold is dropped (an empty list).
     it("an orphaned Ibid. definition the lint deletes, above a used Ibid. twin it moves: the fold on the used one follows it", () => {
         const before = ["Intro[^1]", "", "[^9]: Ibid.", "    p. 4", "", "[^1]: Ibid.", "    p. 4", "", "Para."].join("\n");
         const after = lintFootnotes(before, { removeOrphanedDefinitions: true });

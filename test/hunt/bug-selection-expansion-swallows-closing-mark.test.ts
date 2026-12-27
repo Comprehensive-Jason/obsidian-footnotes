@@ -27,15 +27,13 @@ import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-foo
 //    whole words first, plus one trailing punctuation mark".
 //  - selection-footnote.ts's own comment on the expansion, same wording:
 //    "The end moves to the end of its word plus one punctuation mark".
-//  - manual sheet 04, line ~20: only the period is taken.
+//  - the manual-selection-to-footnote tests: only the period is taken.
 //  - commit 5ec4b66 (2026-09-09), which grew the walk into the full run of
 //    closing marks, names only the reference-PLACEMENT consumers. It sets
 //    no rule for selections.
 //
-// The open question the fix has to settle is narrow: when a selection ends
-// at a closing mark, should the expansion take the punctuation that comes
-// after that mark, or nothing at all? Either answer forbids what happens
-// today, which is swallowing the closing mark itself.
+// Selection expansion stops before a closing quote or bold mark. A bare
+// phrase still takes its trailing full stop (control below).
 //
 // Cause: the expansion in selection-footnote.ts reuses endOfWordOffset,
 // which since 5ec4b66 ends in referenceLandingAfter, the whole closing
@@ -68,11 +66,6 @@ describe("a selection ending at a closing mark", () => {
         const doc = selecting(QUOTED, QUOTED.indexOf("some"), QUOTED.indexOf('"', 9));
         await insertAutonumFootnote(fakePlugin(settings, doc));
         expect(doc.lines[0]).toBe('This is "[^1]". End');
-    });
-
-    it("keeps the closing quote out of the definition", async () => {
-        const doc = selecting(QUOTED, QUOTED.indexOf("some"), QUOTED.indexOf('"', 9));
-        await insertAutonumFootnote(fakePlugin(settings, doc));
         expect(doc.lines.at(-1)).toBe("[^1]: some bravo");
     });
 
@@ -80,11 +73,6 @@ describe("a selection ending at a closing mark", () => {
         const doc = selecting(BOLD, BOLD.indexOf("some"), BOLD.indexOf("**", 9));
         await insertAutonumFootnote(fakePlugin(settings, doc));
         expect(doc.lines[0]).toBe("This is **[^1]** end");
-    });
-
-    it("keeps the closing bold markers out of the definition", async () => {
-        const doc = selecting(BOLD, BOLD.indexOf("some"), BOLD.indexOf("**", 9));
-        await insertAutonumFootnote(fakePlugin(settings, doc));
         expect(doc.lines.at(-1)).toBe("[^1]: some bravo");
     });
 

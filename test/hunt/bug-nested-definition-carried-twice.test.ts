@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -29,26 +30,6 @@ import { carriedDefinitions } from "../../src/commands/carry-footnotes";
 // carries [^b]'s own block as well, without checking whether that block
 // sits inside one it already carries.
 
-/** A stand-in for the browser's clipboard event, holding `text` to paste and recording what the hook writes. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
@@ -76,14 +57,14 @@ describe("a definition nested in another carried definition's body travels once"
 
     it("carriedDefinitions does not carry [^b] a second time", () => {
         const { carried } = carriedDefinitions(source.join("\n"), { line: 0, ch: 0 }, { line: 0, ch: 11 });
-        // Today: a: ["[^a]: outer", "", "    [^b]: inner"], and b: ["    [^b]: inner"].
+        // Before the fix: a: ["[^a]: outer", "", "    [^b]: inner"], and b: ["    [^b]: inner"].
         const lines = carried.flatMap((c) => c.lines);
         expect(lines.filter((l) => l.includes("[^b]:")).length).toBe(1);
     });
 
     it("the paste lands one [^b] definition, not two", () => {
         const dest = copyAndPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 11 });
-        // Today: [..., "[^a]: outer", "", "    [^b]: inner", "    [^b]: inner"].
+        // Before the fix: [..., "[^a]: outer", "", "    [^b]: inner", "    [^b]: inner"].
         expect(dest.filter((l) => l.includes("[^b]:")).length).toBe(1);
     });
 });

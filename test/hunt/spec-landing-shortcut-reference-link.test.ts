@@ -1,6 +1,3 @@
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
-import { gfmFootnote } from "micromark-extension-gfm-footnote";
 import { describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
@@ -39,15 +36,6 @@ import { InsideLinkNotice } from "../helpers/toasts";
 // and Jason's landing ruling (2026-09-15) that a reference never breaks a
 // link.
 
-/** The text of every working reference-style link in the note's first paragraph, read the way micromark with GFM footnotes reads it. */
-function linkTexts(md: string): string[] {
-    const tree = fromMarkdown(md, { extensions: [gfmFootnote()], mdastExtensions: [gfmFootnoteFromMarkdown()] });
-    const paragraph = tree.children[0] as { children?: { type: string; children?: { value?: string }[] }[] };
-    return (paragraph.children ?? [])
-        .filter((node) => node.type === "linkReference")
-        .map((node) => (node.children ?? []).map((child) => child.value ?? "").join(""));
-}
-
 const LinkAddress = "[text]: http://u";
 
 describe("a press on the last word of a shortcut reference link", () => {
@@ -85,7 +73,7 @@ describe("a press on the last word of a shortcut reference link", () => {
             ),
         );
         // Before: line 0 read "see [text][^1] now" and the link was gone
-        expect(linkTexts(doc.lines.join("\n"))).toContain("text");
+        expect(doc.lines).toEqual(lines);
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 });

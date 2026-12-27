@@ -6,7 +6,7 @@ import { fakeEditor } from "../helpers/fake-editor";
 // spec question: is a footnote name holding a no-break space (U+00A0) a
 // real footnote name?
 //
-// What it does now: the plugin treats every Unicode space as a space, so
+// Original report: the plugin treats every Unicode space as a space, so
 // "[^a b]: def" with a no-break space between "a" and "b" is not a
 // definition at all. It is missing from the definition list, creating or
 // renaming to such a name is refused, and the lint alerts about it. The
@@ -39,7 +39,7 @@ describe("spec question: a no-break space inside a footnote name", () => {
     it("the NBSP-named definition is listed", () => {
         const name = "a\u00A0b";
         const doc = fakeEditor([`x[^${name}] y`, "", `[^${name}]: def`], { cursor: { line: 0, ch: 3 } });
-        // Today: [], the definition is not seen
+        // Before the fix: [], the definition is not seen
         expect(listExistingFootnoteDefinitions(doc)).toEqual([name]);
     });
 });

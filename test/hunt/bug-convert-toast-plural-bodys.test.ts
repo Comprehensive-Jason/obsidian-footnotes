@@ -25,6 +25,6 @@ describe("the merge toast of inline to normal", () => {
     it("the merge toast spells the plural of body", () => {
         const doc = fakeEditor(["a^[s] b^[s] c^[s] d^[t] e^[t]"], { wholeDoc: true, edits: true, cursor: { line: 0, ch: 0 } });
         convertInlineFootnotesToNormal(fakePlugin({}, doc), doc);
-        expect(messages().join("\n")).not.toContain("bodys");
+        expect(messages()).toEqual(["Converted 5 inline footnotes into 2 normal footnotes (3 identical bodies merged)."]);
     });
 });

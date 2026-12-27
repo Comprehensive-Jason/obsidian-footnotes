@@ -1,10 +1,9 @@
+import { fakePlugin } from "./command-plugin";
 // Imported from the Kimi K3 cycle 1 hunt of 2026-09-16 (OpenCode worktree); 2 of 4 tests carry it.fails: 0 were red there and marked on import, the rest the hunter marked itself.
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 
 // A quoted definition owns its continuation the way a column-0 one does:
 // "> [^1]: x" followed by a blank ">" line and then an indented quoted
@@ -32,21 +31,6 @@ import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 // ordinary text).
 //
 // Settings involved: none (defaults; popup off so the landing is a jump).
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 const DOC = [
     "text[^1] here",
@@ -86,6 +70,7 @@ describe("a press inside a quoted definition's continuation across a blank quote
             wholeDoc: true,
         });
         await insertAutonumFootnote(fakePlugin(doc));
+        expect(doc.moves).toEqual([{ line: 0, ch: "text[^1]".length }]);
         expect(doc.lines.join("\n")).not.toContain("[^2]");
     });
 
@@ -95,6 +80,7 @@ describe("a press inside a quoted definition's continuation across a blank quote
             { cursor: { line: 3, ch: "> cont".length }, edits: true, wholeDoc: true },
         );
         await insertAutonumFootnote(fakePlugin(doc));
+        expect(doc.moves).toEqual([{ line: 0, ch: "text[^1]".length }]);
         expect(doc.lines.join("\n")).not.toContain("[^2]");
     });
 });

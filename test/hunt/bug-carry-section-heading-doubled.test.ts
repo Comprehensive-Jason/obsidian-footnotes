@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -26,27 +27,6 @@ import { handlePaste, resetCarryRegister } from "../../src/commands/carry-footno
 // then built against the empty destination, which has no heading and no
 // footnotes, so it adds the heading again under the body.
 
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 // A fake editor holding `lines`, with the selection running from `from`
 // to `to` (the same place when nothing is selected).
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
@@ -65,7 +45,7 @@ describe("a whole note with its section heading, pasted into an empty note", () 
         const doc = editor([""], { line: 0, ch: 0 });
         const plugin = fakePlugin({ ...on, enableFootnoteSectionHeading: true, footnoteSectionHeading: "# Footnotes" }, doc);
         handlePaste(plugin, clipboardEvent("text[^1]\n\n# Footnotes\n\n[^1]: one") as never, doc);
-        // Today: "text[^1]", "", "# Footnotes", "# Footnotes", "", "[^1]: one".
+        // Before the fix: "text[^1]", "", "# Footnotes", "# Footnotes", "", "[^1]: one".
         expect(doc.lines.filter((l) => l === "# Footnotes")).toHaveLength(1);
     });
 });

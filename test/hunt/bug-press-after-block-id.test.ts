@@ -69,23 +69,21 @@ async function press(key: Press, ch: number, footnotePlacement: FootnotePlacemen
     return doc;
 }
 
-/** The line still ends in its block id: either unchanged (refused), or with the reference right after "water." and the id after it. */
 function expectIdKept(written: string, reference: string) {
-    expect(written).toMatch(/ \^water1$/);
-    expect([line, `Oysters filter water.${reference} ^water1`]).toContain(written);
+    expect(written).toBe(`Oysters filter water.${reference} ^water1`);
 }
 
 beforeEach(resetNotices);
 
 describe("a press at the end of a line ending in a block id", () => {
-    // Now: the numbered key writes "Oysters filter water. ^water1[^1]", the
+    // Before the fix: the numbered key writes "Oysters filter water. ^water1[^1]", the
     // named key "... ^water1[^]", the inline key "... ^water1^[]".
     it.each(Keys)("the %s key keeps the block id at the end of the line", async (_name, key, reference) => {
         const doc = await press(key, line.length);
         expectIdKept(doc.lines[0], reference);
     });
 
-    // "none" is the setting shown as "Don't move". Now: "Oysters filter
+    // "none" is the setting shown as "Don't move". Before the fix: "Oysters filter
     // water. ^water1[^1]" under both placements.
     it.each(["before", "none"] as const)("the numbered key keeps the block id at the end of the line under the %s placement", async (placement) => {
         const doc = await press(insertAutonumFootnote, line.length, placement);

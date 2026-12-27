@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -35,33 +36,6 @@ import { handleCopy, handlePaste, resetCarryRegister } from "../../src/commands/
 // read on its own (where "[^1]: one" is a definition), so the two halves
 // of the register disagree about [^1].
 
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 const settings = { carryFootnotesOnCopy: true, enableRemoveBlankLastLines: true, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
 
 /** A line and a character in it. */
@@ -85,7 +59,7 @@ describe("the toast after pasting a copied lazy label", () => {
         const destination = editor(["Dest."], { line: 0, ch: 5 });
         handlePaste(fakePlugin(settings, destination), clipboardEvent(clip) as never, destination);
         const toast = messages().find((m) => m.startsWith("Pasted with")) ?? "";
-        // Today: 'Pasted with 1 footnote definition: 1 added. "[^1]" has no definition to carry.'
+        // Before the fix: 'Pasted with 1 footnote definition: 1 added. "[^1]" has no definition to carry.'
         expect(toast).not.toContain("no definition");
     });
 });

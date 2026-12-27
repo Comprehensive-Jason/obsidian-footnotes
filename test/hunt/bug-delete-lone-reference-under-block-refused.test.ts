@@ -103,7 +103,7 @@ describe("a reference alone on the first line of a paragraph", () => {
         expect(messages()).toEqual([]);
     });
 
-    // Now: refused with "Nothing was deleted: removing "[^1]" would change
+    // Before the fix: refused with "Nothing was deleted: removing "[^1]" would change
     // how Obsidian reads the text around it. Delete it by hand."
     it.each(Above)("Delete footnote everywhere under %s deletes it, and the note reads as before the press", (_what, above) => {
         expectDeletedWithItsLine(above);

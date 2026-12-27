@@ -3,7 +3,6 @@
 // Imported from the GLM 5.3 Flash hunt cycle 12 of 2026-09-16 (this worktree); all pins flipped green 2026-09-16.
 import { describe, expect, it } from "vitest";
 
-
 import {
 	lazyDefinitionLabelNames,
 } from "../../src/linting/rules/remove-orphaned-references";
@@ -63,8 +62,7 @@ import { readNote } from "../../src/parsing/note-reading";
 const scanFacts = (doc: string) => {
 	const lines = doc.split("\n");
 	const reading = readNote(lines);
-	const masked = [...readNote(lines).maskedLines()];
-	return { lines, reading, masked, starts: readNote(lines).labelLines };
+	return { lines, reading, starts: reading.labelLines };
 };
 
 describe("a footnote label directly under a setext underline that sits under the definition's own paragraph", () => {
@@ -94,7 +92,6 @@ describe("the reading's own definition state after a setext underline that is th
 		const { reading } = scanFacts("[^1]: x\n    y\n===\n    z[^9]");
 		// the block walker owns both the "===" and the line under it
 		// (the resolved spec question: "x y ===" is one footnote)
-		expect(reading.protectedLines[3]).toBe(false);
 		expect(reading.protectedLines).toEqual([false, false, false, false]);
 	});
 

@@ -33,13 +33,13 @@ import { removeLineRanges } from "../../src/parsing/line-edits";
 describe("a quote's trailing blank line after the definitions", () => {
     const doc = "a[^1]\n\n[^1]: def\n\n> q\n>";
 
-    // Now: once = "a[^1]\n\n> q\n>\n\n[^1]: def", twice = "a[^1]\n\n> q\n\n[^1]: def".
+    // Before the fix: once = "a[^1]\n\n> q\n>\n\n[^1]: def", twice = "a[^1]\n\n> q\n\n[^1]: def".
     it("the default lint is idempotent", () => {
         const once = lintFootnotes(doc);
         expect(lintFootnotes(once, {})).toBe(once);
     });
 
-    // Now: "a[^1]\n\n> q\n\n[^1]: def".
+    // Before the fix: "a[^1]\n\n> q\n\n[^1]: def".
     it("a note with its definitions already at the bottom under such a quote is left alone", () => {
         const gathered = "a[^1]\n\n> q\n>\n\n[^1]: def";
         expect(lintFootnotes(gathered)).toBe(gathered);

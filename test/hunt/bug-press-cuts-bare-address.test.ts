@@ -1,10 +1,9 @@
+import { InsideLinkNotice, MultiCaretLinkNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../../src/commands/create-footnote";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import type { TableCellEditor } from "../../src/editor/table-cursor";
-import { drawnAsLink } from "../../src/parsing/landing";
-import { readNote } from "../../src/parsing/note-reading";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
@@ -60,39 +59,30 @@ const EndOfWordOff = {
     lintOnFootnoteCreation: false,
 };
 
-/** The text of every link the note draws, sorted. */
-function drawnLinks(lines: string[]): string[] {
-    const r = readNote(lines);
-    return r.links
-        .filter((l) => drawnAsLink(l, r.linkLabels))
-        .map((l) => lines[l.startLine].slice(l.start, l.end))
-        .sort();
-}
-
-// Each test accepts a refusal (the note left as it was) or a press that
-// keeps every link pointing where it pointed.
 describe("a press inside a bare address never changes where it points", () => {
-    // Now: "contact b[^1]ob@example.com today", which links "ob@example.com".
+    // Before the fix: "contact b[^1]ob@example.com today", which links "ob@example.com".
     it("autonum, end of word off: caret after the 'b' of 'bob@example.com'", async () => {
         const lines = ["contact bob@example.com today"];
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 9 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
-        if (doc.lines.join("\n") === lines.join("\n")) return;
-        expect(drawnLinks(doc.lines), JSON.stringify({ out: doc.lines, notices: messages() })).toEqual(drawnLinks(lines));
+        expect(doc.lines).toEqual(lines);
+        // Characterization: a press that keeps every link pointing where it did would be fine too.
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 
-    // Now: "see ht[^1]tps://e.com/[t](u) end": the web address is gone and
+    // Before the fix: "see ht[^1]tps://e.com/[t](u) end": the web address is gone and
     // "[t](u)" is drawn alone.
     it("autonum, end of word off: caret in the scheme of an address that runs into a link", async () => {
         const lines = ["see https://e.com/[t](u) end"];
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 6 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
-        if (doc.lines.join("\n") === lines.join("\n")) return;
-        expect(drawnLinks(doc.lines), JSON.stringify({ out: doc.lines, notices: messages() })).toEqual(drawnLinks(lines));
+        expect(doc.lines).toEqual(lines);
+        // Characterization: a press that keeps every link pointing where it did would be fine too.
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 
     // A table cell is edited in its own small editor; this object stands in
-    // for it. Now: the cell press writes "b[^1]ob@example.com".
+    // for it. Before the fix: the cell press writes "b[^1]ob@example.com".
     it("table cell, end of word off: caret after the 'b' of 'bob@example.com' is refused", () => {
         const dispatched: { changes?: { from: number } }[] = [];
         const cell = {
@@ -103,7 +93,7 @@ describe("a press inside a bare address never changes where it points", () => {
         expect({ wrote, dispatched: dispatched.length }).toEqual({ wrote: false, dispatched: 0 });
     });
 
-    // A lone press at ch 10 is refused. Now: "[^1]h[^1]ttps://e.[^1]coma@b.co":
+    // A lone press at ch 10 is refused. Before the fix: "[^1]h[^1]ttps://e.[^1]coma@b.co":
     // the first two references break the web address, so the third comes
     // out live, and the line now links the email "coma@b.co".
     it("multi-caret, end of word off: carets at ch 0, 1, and 10 of 'https://e.coma@b.co'", async () => {
@@ -119,7 +109,8 @@ describe("a press inside a bare address never changes where it points", () => {
             words: true,
         });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
-        if (doc.lines.join("\n") === lines.join("\n")) return;
-        expect(drawnLinks(doc.lines), JSON.stringify({ out: doc.lines, notices: messages() })).toEqual(drawnLinks(lines));
+        expect(doc.lines).toEqual(lines);
+        // Characterization: a press that keeps every link pointing where it did would be fine too.
+        expect(messages()).toEqual([MultiCaretLinkNotice]);
     });
 });

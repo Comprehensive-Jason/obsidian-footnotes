@@ -29,7 +29,7 @@ describe("a '$$' math block directly under a definition is a block of its own", 
 
     it("quoted twin: deleting a quoted orphaned definition keeps the quoted math block", () => {
         const doc = "text\n\n> [^1]: quoted orphan\n> $$\n> x = 1\n> $$\n\nlast para";
-        // Today: "text\n\nlast para" - the math block went with the orphan.
+        // Before the fix: "text\n\nlast para" - the math block went with the orphan.
         expect(lintFootnotes(doc, { removeOrphanedDefinitions: true })).toContain("> $$\n> x = 1\n> $$");
     });
 });

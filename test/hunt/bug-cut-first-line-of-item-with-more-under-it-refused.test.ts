@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 // BUG (wrong output): cutting the first line of a list item that has more
 // under it (a sub-item, a second paragraph) is refused when the line cites
 // a footnote.
@@ -33,46 +34,14 @@ import { messages, resetNotices } from "../helpers/notices";
 import type FootnotePlugin from "../../src/main";
 import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 
-// Probe (hunt cycle 8). A harder variant of cluster Z19
-// (pin bug-cut-first-line-of-block-refused, fixed by e17bb02): a
-// Shift+Down cut of a list item's first line that cites a footnote is
-// refused with "Nothing was cut: it would change how Obsidian reads the
-// text around it." when the item has more under it: a sub-list, a second
-// paragraph, or a definition of its own. The editor's own cut (the same
-// line with no footnote) goes through. The line under the cut changes how
-// it reads only because the line above it was taken out, which is what
-// the cut means (ADR 0003: when the plugin cannot tell what the user
-// meant, it does what the editor would do). Found by hand and by this
-// a move survey (kept in the scratch): 35 of 36
-// cut refusals at 5 seeds x 1500 runs were the sub-list shape.
-//
+// The earlier fix for the adjacent line (e17bb02) missed deeper changes.
 // Gate verdicts (judgeEdit, with and without the definition taken): check
 // 5, "formatting". In the outline shapes, on the sub-bullet the cut leaves
 // ("  - up to 50 gallons a day" comes out of its parent item, its
 // containers change); with a second paragraph or an in-item definition, on
 // "- Tides rise.", which comes to start the list two lines below the cut,
 // out of reach of e17bb02's leeway for the line next to the cut text.
-//
-// Origin: pre-existing (red at 34d5377 and at 3a47f7a).
 
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 type Pos = { line: number; ch: number };
 const settings = {
     carryFootnotesOnCopy: true,
@@ -114,7 +83,7 @@ beforeEach(() => {
 });
 
 describe("a Shift+Down cut of a list item's first line, the item having more under it", () => {
-    // Now: refused, the note unchanged.
+    // Before the fix: refused, the note unchanged.
     it("outline: the first parent bullet, its sub-bullet left behind", () => {
         const note = ["- Oysters filter water[^1].", "  - up to 50 gallons a day", "- Tides rise.", "", "[^1]: Smith 2020."];
         const c = cut(note, { line: 0, ch: 0 }, { line: 1, ch: 0 });
@@ -124,7 +93,7 @@ describe("a Shift+Down cut of a list item's first line, the item having more und
         expect(c.clip, state(c)).toContain("[^1]: Smith 2020.");
     });
 
-    // Now: refused. Numbered and task lists are refused the same way (the survey).
+    // Before the fix: refused.
     it("outline, a numbered list: the first parent item", () => {
         const note = ["Steps:", "", "1. Collect oysters[^1].", "   - at low tide", "2. Measure them.", "", "[^1]: Smith 2020."];
         const c = cut(note, { line: 2, ch: 0 }, { line: 3, ch: 0 });
@@ -132,7 +101,7 @@ describe("a Shift+Down cut of a list item's first line, the item having more und
         expect(c.lines.join("\n"), state(c)).not.toContain("Collect oysters");
     });
 
-    // Now: refused.
+    // Before the fix: refused.
     it("a bullet with a second paragraph: its first line", () => {
         const note = ["- Oysters filter water[^1].", "", "  They also build reefs.", "- Tides rise.", "", "[^1]: Smith 2020."];
         const c = cut(note, { line: 0, ch: 0 }, { line: 1, ch: 0 });

@@ -1,9 +1,8 @@
+import { cut, paste } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { fakeEditor } from "../helpers/fake-editor";
-import { fakePlugin } from "../helpers/fake-plugin";
 import { resetNotices } from "../helpers/notices";
-import { handleCut, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
+import { resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 
 // BUG (wrong output): a cut through a line break that leaves its carried
 // definition right under the remaining text keeps the definition as
@@ -33,51 +32,6 @@ import { handleCut, handlePaste, resetCarryRegister } from "../../src/commands/c
 // There "[^1]: alpha" sits right under "B" and reads as paragraph text,
 // not as a definition, so it is never a candidate and stays, while the
 // clipboard still carries it.
-
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-const settings = { carryFootnotesOnCopy: true, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
-
-/** Cuts from..to out of a note holding `lines`; returns the note, the clipboard text, whether the plugin took the cut over, and the caret after the cut. */
-function cut(lines: string[], from: { line: number; ch: number }, to: { line: number; ch: number }) {
-    const doc = fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
-    const event = clipboardEvent();
-    handleCut(fakePlugin(settings, doc), event as never);
-    return { lines: doc.lines.slice(), clip: event.written["text/plain"], taken: event.defaultPrevented, caret: doc.cursor };
-}
-
-/** Pastes `clip` into a note holding `lines` with the caret at `at`; returns the note and whether the plugin took the paste over. */
-function paste(lines: string[], at: { line: number; ch: number }, clip: string) {
-    const doc = fakeEditor(lines, { wholeDoc: true, edits: true, cursor: at, selection: { anchor: at, head: at } });
-    const event = clipboardEvent(clip);
-    handlePaste(fakePlugin(settings, doc), event as never, doc);
-    return { lines: doc.lines.slice(), taken: event.defaultPrevented };
-}
 
 beforeEach(() => {
     resetNotices();

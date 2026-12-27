@@ -111,7 +111,7 @@ describe("a nested editor owns the focus but cannot be reached", () => {
         const cell = cellElement();
         const doc = editorWithFocusIn(cell);
         handleCut(pluginFor(doc, cell), clipboardEvent(cell) as never);
-        // Today: the note is left as [""], the old selection and its definition gone
+        // Before the fix: the note is left as [""], the old selection and its definition gone
         expect(doc.lines).toEqual(NOTE);
     });
 
@@ -119,7 +119,7 @@ describe("a nested editor owns the focus but cannot be reached", () => {
         const cell = cellElement();
         const doc = editorWithFocusIn(cell);
         handlePaste(pluginFor(doc, cell), clipboardEvent(cell, "c[^7]\n\n[^7]: seven") as never, doc);
-        // Today: ["c[^7]", "", "[^1]: one", "[^7]: seven"], the old selection replaced
+        // Before the fix: ["c[^7]", "", "[^1]: one", "[^7]: seven"], the old selection replaced
         expect(doc.lines).toEqual(NOTE);
     });
 });

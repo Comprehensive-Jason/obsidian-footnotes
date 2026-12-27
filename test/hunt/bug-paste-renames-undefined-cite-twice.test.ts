@@ -83,17 +83,17 @@ describe("a pasted reference cited twice, whose name the destination does not de
         expect(planCarriedPaste("Dest.", "a[^9] b[^1]", [one("1", "[^1]: one")])).toMatchObject({ body: "a[^9] b[^1]", renamedCites: new Map() });
     });
 
-    // Now: "a[^2] b[^1] c[^2]".
+    // Before the fix: "a[^2] b[^1] c[^2]".
     it("the planner keeps [^9] when the text cites it twice", () => {
         expect(planCarriedPaste("Dest.", "a[^9] b[^1] c[^9]", [one("1", "[^1]: one")])).toMatchObject({ body: "a[^9] b[^1] c[^9]", renamedCites: new Map() });
     });
 
-    // Now: "a[^2] b[^1]", and the carried definition cites [^2].
+    // Before the fix: "a[^2] b[^1]", and the carried definition cites [^2].
     it("the planner keeps [^9] when the text cites it once and a carried definition cites it once", () => {
         expect(planCarriedPaste("Dest.", "a[^9] b[^1]", [one("1", "[^1]: see [^9]")])).toMatchObject({ body: "a[^9] b[^1]", renamedCites: new Map() });
     });
 
-    // Now: "Dest.Smith says[^smith-2] and[^1] again[^smith-2].", and the
+    // Before the fix: "Dest.Smith says[^smith-2] and[^1] again[^smith-2].", and the
     // toast names "[^smith-2]".
     it("the plugin's copy pasted into another note: the text arrives as copied and the toast names [^smith]", () => {
         // [^smith]'s label has no blank line above it, so it carries on the
@@ -110,14 +110,14 @@ describe("a pasted reference cited twice, whose name the destination does not de
         expect(messages().find((m) => m.startsWith("Pasted"))).toContain('"[^smith]" has no definition to carry.');
     });
 
-    // Now: "Dest. a[^3] b[^1] c[^3]".
+    // Before the fix: "Dest. a[^3] b[^1] c[^3]".
     it("a clipboard from another app citing [^2] twice and defining [^1]", () => {
         const doc = editor(["Dest."], { line: 0, ch: 5 });
         handlePaste(pluginIn(doc), clipboardEvent(" a[^2] b[^1] c[^2]\n\n[^1]: one") as never, doc);
         expect(doc.lines[0], JSON.stringify({ lines: doc.lines, m: messages() })).toBe("Dest. a[^2] b[^1] c[^2]");
     });
 
-    // Now: "Dest. a[^3] b[^1] c[^3]".
+    // Before the fix: "Dest. a[^3] b[^1] c[^3]".
     it("the same text from the phone keyboard's clipboard history", () => {
         const doc = editor(["Dest."], { line: 0, ch: 5 });
         const off = doc.posToOffset({ line: 0, ch: 5 });
@@ -125,7 +125,7 @@ describe("a pasted reference cited twice, whose name the destination does not de
         expect(doc.lines[0], JSON.stringify({ lines: doc.lines, m: messages() })).toBe("Dest. a[^2] b[^1] c[^2]");
     });
 
-    // Now: "End.Move me[^x-2] and[^1] and again[^x-2].", while
+    // Before the fix: "End.Move me[^x-2] and[^1] and again[^x-2].", while
     // "Intro A[^x]." still cites [^x].
     it("drafting: a paragraph citing a not-yet-defined [^x] twice, cut and pasted elsewhere in its note, still cites the same [^x] as the paragraph left behind", () => {
         const note = ["Intro A[^x].", "", "Move me[^x] and[^1] and again[^x].", "", "[^1]: one", "", "End."];

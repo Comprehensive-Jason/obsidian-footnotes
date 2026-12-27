@@ -52,7 +52,7 @@ describe("a caret at column 0 of an untouched line, with lines inserted right ab
         // a definition; the label line itself is unchanged.
         const before = "prose[^1]\n[^1]: def";
         expect(lintFootnotes(before, {})).toBe("prose[^1]\n\n[^1]: def");
-        // Today: { line: 1, ch: 0, text: "" }, the caret is on the new blank line.
+        // Before the fix: { line: 1, ch: 0, text: "" }, the caret is on the new blank line.
         expect(caretAfterLint(before, {}, 1, 0)).toEqual({ line: 2, ch: 0, text: "[^1]: def" });
     });
 
@@ -60,7 +60,7 @@ describe("a caret at column 0 of an untouched line, with lines inserted right ab
         const before = "[^1]\n\n%% c %%\n[^94]: lazy under a comment line";
         const options: LintOptions = { removeOrphanedReferences: true };
         expect(lintFootnotes(before, options)).toBe("\n\n%% c %%\n\n[^1]: lazy under a comment line");
-        // Today: { line: 1, ch: 0, text: "" }.
+        // Before the fix: { line: 1, ch: 0, text: "" }.
         expect(caretAfterLint(before, options, 2, 0)).toEqual({ line: 2, ch: 0, text: "%% c %%" });
     });
 });

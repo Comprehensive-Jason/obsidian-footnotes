@@ -40,10 +40,8 @@ function withSaved(data: Record<string, unknown>): {
 }
 
 describe("a settingsVersion whose type does not match its default", () => {
-    it('a version saved as the string "2" leaves the heading alone', async () => {
-        // the parser keeps only values whose type matches the type of their
-        // default, so "2" is dropped, the version reads as 0, and the v1
-        // heading rewrite prepends "# " to a value the user chose on purpose
+    it('a version saved as the string "3" leaves the heading alone', async () => {
+        // Dropping the string version used to run the heading migration again.
         const { plugin, saves } = withSaved({
             settingsVersion: "3",
             footnoteSectionHeading: "**Footnotes**",

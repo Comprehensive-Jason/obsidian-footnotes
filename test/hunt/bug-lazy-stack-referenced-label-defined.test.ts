@@ -1,3 +1,4 @@
+import { PREFIXES } from "../helpers/prefixes";
 import { describe, expect, it } from "vitest";
 
 import { lintFootnotes, lintOptionsFromSettings } from "../../src/linting/linter";
@@ -42,7 +43,7 @@ describe("a referenced label stacked over an unreferenced one with lines under i
         expect(definedNames(lint(note))).toEqual(expect.arrayContaining(["1", "2"]));
     });
 
-    it.each(["2-", "2~", "3=", "4_", "ch2*", "a$", "2."])("with the prefix %s", (prefix) => {
+    it.each(PREFIXES)("with the prefix %s", (prefix) => {
         const note = `---\nfootnote-prefix: ${prefix}\n---\nPara[^${prefix}1] text.\n[^${prefix}1]: first\n[^${prefix}2]: second\n    more of two`;
         expect(definedNames(lint(note, { enableFootnotePrefix: true }))).toContain(`${prefix}1`);
     });

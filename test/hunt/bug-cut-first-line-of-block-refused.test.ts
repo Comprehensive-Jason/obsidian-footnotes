@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor, FakeEditor } from "../helpers/fake-editor";
@@ -48,25 +49,6 @@ import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnote
 // paragraph's carried-on line that comes to start it get no leeway, so the
 // gate reads "- b" as a line read differently and refuses the cut.
 
-/** A stand-in for the browser's clipboard event: it records what the plugin writes to the clipboard. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 type Pos = { line: number; ch: number };
 /** A fake plugin whose active note is `doc`. */
 function pluginIn(doc: FakeEditor): FootnotePlugin {

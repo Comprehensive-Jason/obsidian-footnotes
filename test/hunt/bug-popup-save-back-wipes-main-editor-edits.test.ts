@@ -1,14 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MarkdownView } from "obsidian";
-import type { EditorPosition } from "obsidian";
-
-import type FootnotePlugin from "../../src/main";
-import {
-    dismissFootnotePopup,
-    openFootnotePopup,
-    settleFootnotePopupWithFeedback,
-    toggleCloseFootnotePopup,
-} from "../../src/commands/footnote-popup";
+import { popupRound } from "./popup-save";
+import { usePopupWindow } from "./popup";
+import { describe, expect, it } from "vitest";
 
 // BUG (data loss, narrow window): when the footnote popup closes, its
 // save-back can wipe what the user did in the main editor in the moment
@@ -67,255 +59,7 @@ import {
 
 // The popup reaches for `window` and MutationObserver, which the test
 // environment lacks; stand-ins go in for the run and come out after.
-const g = globalThis as unknown as Record<string, unknown>;
-let hadWindow = false;
-let hadMO = false;
-beforeAll(() => {
-    hadWindow = "window" in g;
-    hadMO = "MutationObserver" in g;
-    if (!hadWindow) g.window = globalThis;
-    if (!hadMO)
-        g.MutationObserver = class {
-            observe() {}
-            disconnect() {}
-        };
-});
-afterAll(() => {
-    dismissFootnotePopup();
-    if (!hadMO) delete g.MutationObserver;
-});
-
-/** A main editor backed by one string: edits splice offsets, and nothing shares the plugin's own change simulation. */
-function valueEditor(initial: string, caret: EditorPosition) {
-    let value = initial;
-    let cursor = caret;
-    const lines = () => value.split("\n");
-    const posToOffset = (pos: EditorPosition) => {
-        const ls = lines();
-        let off = 0;
-        for (let i = 0; i < pos.line; i++) off += ls[i].length + 1;
-        return off + pos.ch;
-    };
-    const offsetToPos = (offset: number): EditorPosition => {
-        const ls = lines();
-        let rest = offset;
-        for (let i = 0; i < ls.length; i++) {
-            if (rest <= ls[i].length) return { line: i, ch: rest };
-            rest -= ls[i].length + 1;
-        }
-        return { line: ls.length - 1, ch: ls[ls.length - 1].length };
-    };
-    return {
-        getValue: () => value,
-        setValue: (v: string) => {
-            value = v;
-        },
-        getLine: (n: number) => lines()[n],
-        lineCount: () => lines().length,
-        lastLine: () => lines().length - 1,
-        getCursor: () => cursor,
-        setCursor: (pos: EditorPosition) => {
-            cursor = pos;
-        },
-        listSelections: () => [{ anchor: cursor, head: cursor }],
-        focus() {},
-        posToOffset,
-        offsetToPos,
-        getScrollInfo: () => ({ top: 0, left: 0 }),
-        transaction(spec: { changes?: { from: EditorPosition; to?: EditorPosition; text: string }[] }) {
-            const changes = (spec.changes ?? [])
-                .map((c) => ({ from: posToOffset(c.from), to: posToOffset(c.to ?? c.from), text: c.text }))
-                .sort((a, b) => b.from - a.from);
-            for (const c of changes) value = value.slice(0, c.from) + c.text + value.slice(c.to);
-        },
-        /** an edit the user (or another route) makes in the main editor */
-        insertAt(offset: number, text: string) {
-            value = value.slice(0, offset) + text + value.slice(offset);
-        },
-    };
-}
-
-/** A stand-in for a DOM element: every call the popup makes on one is accepted and does nothing. */
-function fakeEl(): Record<string, unknown> {
-    const el: Record<string, unknown> = {
-        offsetHeight: 0,
-        setCssProps() {},
-        addClass() {},
-        removeClass() {},
-        createDiv: () => fakeEl(),
-        querySelector: () => null,
-        contains: () => false,
-        remove() {},
-        empty() {},
-        style: {},
-    };
-    return el;
-}
-
-/** What the test reads back from the fake popup's embedded editor. */
-interface FakeEmbed {
-    popupText: string;
-    dirty: boolean;
-    saving: boolean;
-    saveAgain: boolean;
-    subpathNotFound: boolean;
-    before?: string;
-    after?: string;
-    data?: string;
-    text?: string;
-    saveGate: Promise<void>;
-    diskWrites: string[];
-}
-
-/**
- * The popup open on `name` over a note, with a modelled embed. `edit` runs
- * while the save-back's join is in flight: the moment B31 is about.
- */
-async function popupRound(opts: {
-    note: string[];
-    caret: EditorPosition;
-    name: string;
-    popupText: string;
-    /** what lands in the main editor after the popup closed, before the save-back reads the note */
-    edit: (editor: ReturnType<typeof valueEditor>) => void;
-}): Promise<{ text: string; diskWrites: string[] }> {
-    const editor = valueEditor(opts.note.join("\n"), opts.caret);
-    const win = {
-        setTimeout: (f: () => void, ms?: number) => window.setTimeout(f, ms),
-        clearTimeout: (t: ReturnType<typeof setTimeout>) => {
-            window.clearTimeout(t);
-        },
-        innerWidth: 1200,
-        innerHeight: 900,
-        ResizeObserver: class {
-            observe() {}
-            disconnect() {}
-        },
-        getSelection: () => null,
-        getComputedStyle: () => ({}),
-    };
-    const doc = {
-        body: { createDiv: () => fakeEl() },
-        defaultView: win,
-        activeElement: null,
-        addEventListener() {},
-        removeEventListener() {},
-    };
-    const file = { path: "note.md" };
-    let embed: FakeEmbed | null = null;
-    let releaseSave: () => void = () => {};
-    const app = {
-        workspace: {
-            getActiveViewOfType: () => mdView,
-            on: () => ({}),
-            offref() {},
-            getLeavesOfType: () => [],
-        },
-        keymap: { pushScope() {}, popScope() {} },
-        scope: {},
-        vault: { cachedRead: () => Promise.resolve(editor.getValue()) },
-        metadataCache: { on: () => ({}), offref() {} },
-        embedRegistry: {
-            embedByExtension: {
-                md: (_ctx: unknown, _file: unknown, subpath: string) => {
-                    const name = subpath.slice(3, -1); // "#[^name]"
-                    const e: FakeEmbed & Record<string, unknown> = {
-                        popupText: "",
-                        dirty: false,
-                        saving: false,
-                        saveAgain: false,
-                        subpathNotFound: false,
-                        saveGate: Promise.resolve(),
-                        diskWrites: [],
-                        editable: false,
-                        load() {},
-                        unload() {},
-                        showEditor() {},
-                        requestSave: { cancel() {} },
-                        requestSaveFolds: { cancel() {} },
-                        editMode: {
-                            editor: {
-                                focus() {},
-                                getValue: () => e.popupText,
-                                lastLine: () => 0,
-                                getLine: () => e.popupText,
-                                setCursor() {},
-                            },
-                        },
-                        loadFile: () => {
-                            // Obsidian's lookup: the FIRST label of that name, any casing
-                            const text = editor.getValue();
-                            const lines = text.split("\n");
-                            let off = 0;
-                            for (const line of lines) {
-                                const m = /^((?:> ?)*)\[\^([^\]]+)\]: ?/.exec(line);
-                                if (m && m[2].toLowerCase() === name) {
-                                    const labelEnd = off + m[0].length;
-                                    const lineEnd = off + line.length;
-                                    e.before = text.slice(0, labelEnd);
-                                    e.text = text.slice(labelEnd, lineEnd);
-                                    e.after = text.slice(lineEnd);
-                                    e.popupText = e.text;
-                                    return Promise.resolve();
-                                }
-                                off += line.length + 1;
-                            }
-                            e.subpathNotFound = true;
-                            return Promise.resolve();
-                        },
-                        save: async (t: string, write: boolean) => {
-                            await e.saveGate;
-                            e.data = `${e.before ?? ""}${t}${e.after ?? ""}`;
-                            if (write) {
-                                e.diskWrites.push(e.data);
-                                // Obsidian folds the written file back into the open view
-                                editor.setValue(e.data);
-                                e.dirty = false;
-                            }
-                        },
-                    };
-                    e.saveGate = new Promise<void>((resolve) => {
-                        releaseSave = resolve;
-                    });
-                    embed = e;
-                    return e;
-                },
-            },
-        },
-    };
-    const mdView = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
-        app,
-        file,
-        editor,
-        containerEl: { ownerDocument: doc, contains: () => false },
-        get data() {
-            return editor.getValue();
-        },
-        save: () => Promise.resolve(),
-        requestSave() {},
-        getMode: () => "source",
-    });
-    const plugin = { app, settings: { enablePopupEditor: true } } as unknown as FootnotePlugin;
-
-    await openFootnotePopup(plugin, opts.name, () => {
-        throw new Error("the popup fell back to the jump");
-    });
-    for (let i = 0; i < 20; i++) await Promise.resolve();
-    const shown = embed as FakeEmbed | null;
-    if (!shown) throw new Error("no embed was built");
-    // the user writes the definition in the popup
-    shown.popupText = opts.popupText;
-    shown.dirty = true;
-    // the user closes it with the hotkey; the save-back's join starts
-    expect(toggleCloseFootnotePopup()).toBe(true);
-    for (let i = 0; i < 5; i++) await Promise.resolve();
-    // while the join is in flight, the main editor changes
-    opts.edit(editor);
-    releaseSave();
-    await settleFootnotePopupWithFeedback();
-    await new Promise((resolve) => window.setTimeout(resolve, 80));
-    return { text: editor.getValue(), diskWrites: shown.diskWrites };
-}
+usePopupWindow();
 
 describe("U3: the popup's save-back and a definition appended below its own", () => {
     it("a definition that lands BELOW the popup's own (a carried paste right after closing) is not wiped", async () => {
@@ -335,8 +79,8 @@ describe("U3: the popup's save-back and a definition appended below its own", ()
                 ed.insertAt("Text[^1]".length, " pasted[^2]");
             },
         });
-        // Today: the "[^2]: carried" line is gone.
-        expect(result.text).toBe(["Text[^1] pasted[^2] more", "", "[^1]: the definition", "[^2]: carried"].join("\n"));
+        // Before the fix: the "[^2]: carried" line is gone.
+        expect(result).toBe(["Text[^1] pasted[^2] more", "", "[^1]: the definition", "[^2]: carried"].join("\n"));
     });
 });
 
@@ -351,7 +95,7 @@ describe("U4: the popup's save-back and a copy of the label below the definition
                 ed.insertAt("Text[^1]".length, " typed");
             },
         });
-        expect(result.text).toBe(["Text[^1] typed more", "", "[^1]: the definition"].join("\n"));
+        expect(result).toBe(["Text[^1] typed more", "", "[^1]: the definition"].join("\n"));
     });
 
     it("typing above survives when a fenced example of the same label sits below the definitions", async () => {
@@ -367,8 +111,8 @@ describe("U4: the popup's save-back and a copy of the label below the definition
                 ed.insertAt("Text[^1]".length, " typed");
             },
         });
-        // Today: " typed" is gone.
-        expect(result.text).toBe(
+        // Before the fix: " typed" is gone.
+        expect(result).toBe(
             ["Text[^1] typed more", "", "[^1]: the definition", "", "```", "[^1]: example", "```"].join("\n"),
         );
     });
@@ -383,8 +127,8 @@ describe("U4: the popup's save-back and a copy of the label below the definition
                 ed.insertAt("Text[^1]".length, " typed");
             },
         });
-        // Today: " typed" is gone.
-        expect(result.text).toBe(
+        // Before the fix: " typed" is gone.
+        expect(result).toBe(
             ["Text[^1] typed more", "", "[^1]: the definition", "", "%%", "[^1]: an old draft", "%%"].join("\n"),
         );
     });
@@ -403,8 +147,8 @@ describe("U5: the popup's save-back and a definition inside a callout", () => {
                 ed.insertAt(ed.getValue().length - " more".length, " typed");
             },
         });
-        // Today: " typed" is gone.
-        expect(result.text).toBe(["> [!note] Sources", "> [^1]: the definition", "", "Text[^1] typed more"].join("\n"));
+        // Before the fix: " typed" is gone.
+        expect(result).toBe(["> [!note] Sources", "> [^1]: the definition", "", "Text[^1] typed more"].join("\n"));
     });
 
     it("control: typing BELOW a column-0 definition survives (issue #55 layout)", async () => {
@@ -417,6 +161,6 @@ describe("U5: the popup's save-back and a definition inside a callout", () => {
                 ed.insertAt(ed.getValue().length - " more".length, " typed");
             },
         });
-        expect(result.text).toBe(["Intro.", "", "[^1]: the definition", "", "## Next", "Text[^1] typed more"].join("\n"));
+        expect(result).toBe(["Intro.", "", "[^1]: the definition", "", "## Next", "Text[^1] typed more"].join("\n"));
     });
 });

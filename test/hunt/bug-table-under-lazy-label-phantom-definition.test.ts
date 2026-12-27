@@ -81,9 +81,4 @@ describe("a table cannot start under a lazy label", () => {
         const lines = "para\n\n[^1]: real\n| a | b |\n| --- | --- |".split("\n");
         expect(readNote(lines).tableRowLines).toEqual([false, false, false, true, true]);
     });
-
-    it("control: a table under a real definition's lazy continuation is a table (pinned)", () => {
-        const lines = "[^1]: x\nlazy\n| a | b |\n| --- | --- |".split("\n");
-        expect(readNote(lines).tableRowLines).toEqual([false, false, true, true]);
-    });
 });

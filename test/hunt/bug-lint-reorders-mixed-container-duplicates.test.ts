@@ -42,7 +42,7 @@ describe("a top-level definition and a quoted or in-item copy of the same name",
     it("the default lint keeps the quoted copy (the last) as the one Obsidian renders", () => {
         const before = "Text[^d].\n\n[^d]: column zero first\n\n> [^d]: quoted last\n\nMore text.";
         const after = lintFootnotes(before, {});
-        // Today: "Text.[^d]\n\n> [^d]: quoted last\n\nMore text.\n\n[^d]: column zero first".
+        // Before the fix: "Text.[^d]\n\n> [^d]: quoted last\n\nMore text.\n\n[^d]: column zero first".
         // The top-level copy is now the last one, and the footnote reads "column zero first".
         expect(after.indexOf("[^d]: column zero first")).toBeLessThan(after.indexOf("> [^d]: quoted last"));
     });
@@ -56,7 +56,7 @@ describe("a top-level definition and a quoted or in-item copy of the same name",
     it("an in-item copy: the default lint keeps it the last one", () => {
         const before = "Text[^d].\n\n[^d]: column zero first\n\n- [^d]: item last\n\nMore text.";
         const after = lintFootnotes(before, {});
-        // Today: the top-level copy lands below the list item.
+        // Before the fix: the top-level copy lands below the list item.
         expect(after.indexOf("[^d]: column zero first")).toBeLessThan(after.indexOf("- [^d]: item last"));
     });
 

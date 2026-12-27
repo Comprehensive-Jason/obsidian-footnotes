@@ -12,7 +12,7 @@ import { reindexFootnotes } from "../../src/linting/rules/re-index-footnotes";
 // Root cause: the regular-reference regex double-parses the interior of an
 // inline footnote; nothing excludes spans already claimed by inlineFootnoteSpanAt.
 
-describe("fixed 2026-08-10: inline footnotes are double-parsed as regular references", () => {
+describe("inline footnotes are distinct from regular references", () => {
     it("an inline footnote is not also parsed as a regular reference", () => {
         // the note reading, since the runtime swap (step 3, 2026-10-03)
         expect(readNote(["inline ^[^literal]"]).referencesOn(0)).toEqual([]);

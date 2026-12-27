@@ -1,14 +1,12 @@
+import { selectionPlugin as fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
-import { messages, noticed, resetNotices } from "../helpers/notices";
+import { messages, resetNotices } from "../helpers/notices";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { ProtectedSelectionNotice } from "../../src/commands/selection-footnote";
-import { ProtectedCreationNotice } from "../helpers/toasts";
+const ProtectedSelectionNotice = "No footnote was created: the selection cuts through code, math, or other protected text. Select all of it or none of it.";
 
 // BUG (cosmetic): a selection that grabs one "%%" comment delimiter
 // without its partner is refused, correctly and with the note untouched,
@@ -54,23 +52,6 @@ function fakeEditor(
     });
 }
 
-function fakePlugin(doc: FakeEditor, overrides = {}): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
-}
-
 const LINES = [
     "above",
     "%%",
@@ -86,33 +67,19 @@ beforeEach(resetNotices);
 describe("a selection taking the %% closer plus the line under it", () => {
     // Green today, and the important half: the note is safe. Exactly one
     // refusal toast is shown, so only its wording is at issue.
-    it("refuses with a single toast and leaves the note untouched", async () => {
+    it("refuses with the selection notice alone and leaves the note untouched", async () => {
         const doc = fakeEditor(LINES, { line: 3, ch: 0 }, { line: 4, ch: 10 });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(doc.lines).toEqual(LINES);
-        expect(messages().length).toBe(1);
-    });
-
-    it("says the selection message, not the caret one", async () => {
-        const doc = fakeEditor(LINES, { line: 3, ch: 0 }, { line: 4, ch: 10 });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
-        expect(noticed(ProtectedCreationNotice)).toBe(false);
+        expect(messages()).toEqual([ProtectedSelectionNotice]);
     });
 });
 
 describe("a selection taking the line above plus the %% opener", () => {
-    it("refuses with a single toast and leaves the note untouched", async () => {
+    it("refuses with the selection notice alone and leaves the note untouched", async () => {
         const doc = fakeEditor(LINES, { line: 0, ch: 0 }, { line: 1, ch: 2 });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(doc.lines).toEqual(LINES);
-        expect(messages().length).toBe(1);
-    });
-
-    it("says the selection message, not the caret one", async () => {
-        const doc = fakeEditor(LINES, { line: 0, ch: 0 }, { line: 1, ch: 2 });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
-        expect(noticed(ProtectedCreationNotice)).toBe(false);
+        expect(messages()).toEqual([ProtectedSelectionNotice]);
     });
 });

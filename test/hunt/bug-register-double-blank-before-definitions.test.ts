@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -35,33 +36,6 @@ import { carryRegister, handleCopy, handlePaste, resetCarryRegister } from "../.
 // the first trailing definition (`bodyEnd`) and leaves any more on the end
 // of the register's body, which the paste then writes as line breaks.
 
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 const settings = { carryFootnotesOnCopy: true, enableRemoveBlankLastLines: true, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
 
 /** A line and a character in it. */
@@ -108,7 +82,7 @@ describe("two blank lines between a copied text and its own definition", () => {
 
     it("the register's text for that selection holds no line break", () => {
         copy(source, { line: 0, ch: 0 }, { line: 3, ch: 9 });
-        // Today: "See[^1].\n"
+        // Before the fix: "See[^1].\n"
         expect(carryRegister()?.body).toBe("See[^1].");
     });
 
@@ -117,7 +91,7 @@ describe("two blank lines between a copied text and its own definition", () => {
         const clip = copy(withTail, { line: 0, ch: 0 }, { line: 4, ch: 0 });
         const back = paste(["dest", "x"], { line: 1, ch: 0 }, clip);
         expect(back.taken).toBe(true);
-        // Today: ["dest", "See[^1].", "", "x", "", "[^1]: one"]
+        // Before the fix: ["dest", "See[^1].", "", "x", "", "[^1]: one"]
         expect(back.lines, JSON.stringify({ clip, register: carryRegister() })).toEqual(["dest", "See[^1].", "x", "", "[^1]: one"]);
     });
 });

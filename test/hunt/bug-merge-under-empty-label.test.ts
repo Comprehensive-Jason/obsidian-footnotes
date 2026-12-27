@@ -45,7 +45,7 @@ describe("the merge appends under an empty first copy with a paragraph straight 
         expect(readNote(doc.split("\n")).definitionAt(1)).toBeNull();
     });
 
-    // Now: "[^a]:\n    alpha\nlazy tail", and [^a] runs over lines 0 to 2.
+    // Before the fix: "[^a]:\n    alpha\nlazy tail", and [^a] runs over lines 0 to 2.
     it("after the merge, 'lazy tail' is still outside every definition", () => {
         const merged = mergeDuplicateFootnoteDefinitions(doc);
         const lines = merged.split("\n");

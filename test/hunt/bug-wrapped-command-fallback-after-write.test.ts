@@ -49,13 +49,6 @@ function obsidianCommands(clip: { text: string; written: string[] }) {
                     e.replaceSelection("");
                 },
             },
-            "editor:copy": {
-                editorCallback: async (e: FakeEditor) => {
-                    calls.push("copy");
-                    clip.written.push(e.getSelection());
-                    await Promise.resolve();
-                },
-            },
             "editor:paste": {
                 editorCallback: async (e: FakeEditor) => {
                     calls.push("paste");
@@ -69,11 +62,10 @@ function obsidianCommands(clip: { text: string; written: string[] }) {
 
 /** A stand-in for the plugin on a phone: its settings, the command registry holding `commands`, and `doc` as the active editor. */
 function phonePlugin(doc: FakeEditor, settings: object, commands: object) {
-    const disposers: (() => void)[] = [];
     const plugin = {
         settings,
         app: { commands: { commands }, workspace: { getActiveViewOfType: () => ({ editor: doc }) }, vault: {} },
-        register: (dispose: () => void) => disposers.push(dispose),
+        register() {},
     } as unknown as FootnotePlugin;
     return plugin;
 }
@@ -139,7 +131,7 @@ describe("a wrapped command whose carry already wrote does not also run Obsidian
         wrapClipboardCommands(phonePlugin(doc, settings, commands));
         clip.text = "a[^1] b\n\n[^1]: one";
         await commands["editor:paste"].editorCallback(doc);
-        // Today: calls ["paste"], and "a[^1] b" plus the raw "[^1]: one" land twice.
+        // Before the fix: calls ["paste"], and "a[^1] b" plus the raw "[^1]: one" land twice.
         expect(calls).toEqual([]);
         expect(doc.lines.filter((l) => l.includes("a[^1] b")).length).toBe(1);
     });

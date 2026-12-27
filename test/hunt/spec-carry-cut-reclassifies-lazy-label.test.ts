@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -38,26 +39,6 @@ import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnote
 // refuse a deletion that changes how any other line reads (pinned by
 // test/hunt/bug-orphan-definition-delete-reclassifies.test.ts). handleCut
 // removes orphaned blocks without that check.
-
-/** A stand-in for the browser's clipboard event: it records what the hook writes and whether the hook took the event over. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 type Pos = { line: number; ch: number };
 

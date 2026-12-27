@@ -16,7 +16,7 @@ import { reindexFootnotes } from "../../src/linting/rules/re-index-footnotes";
 // post-permutation nested-reference order settles within a single call.
 // Provenance: iteration-1/eval-0/with_skill/run-1 (transforms hunt), lens: properties.
 
-describe("bug: reindex not idempotent with references nested in reordered definitions", () => {
+describe("reindex with references nested in reordered definitions", () => {
     const doc = [
         "body[^b] text[^a].",
         "",
@@ -29,6 +29,7 @@ describe("bug: reindex not idempotent with references nested in reordered defini
 
     it("reindex(reindex(doc)) === reindex(doc)", () => {
         const once = reindexFootnotes(doc);
+        expect(once).toBe("body[^b] text[^a].\n\n[^b]: has [^1] inside\n[^a]: has [^2] inside\n\n[^1]: two\n[^2]: one");
         expect(reindexFootnotes(once)).toBe(once);
     });
 });

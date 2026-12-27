@@ -46,7 +46,7 @@ describe("reindex fixpoint cap vs a deep nested-renumber chain", () => {
         expect(lintFootnotes(once)).toBe(once);
     });
 
-    it("control: a 30-deep chain still settles exactly at the cap", () => {
+    it("control: a 30-deep chain settles in one pass", () => {
         const once = reindexFootnotes(chainDoc(30));
         expect(reindexFootnotes(once)).toBe(once);
     });

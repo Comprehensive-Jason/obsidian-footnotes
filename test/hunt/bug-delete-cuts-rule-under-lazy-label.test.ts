@@ -70,11 +70,11 @@ describe("a lazy label over a '---' that is a horizontal rule of its own", () =>
             expect(underlinedDefinitionLabelLines(lines)).toEqual([label]);
         });
 
-        // Now the "---" is gone from the result. Keeping it, or refusing
-        // the deletion, would both be acceptable.
-        it(`${what}: Delete footnote everywhere keeps the horizontal rule (or refuses)`, () => {
-            const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-            expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes(lines[label + 1])).toBe(true);
+        it(`${what}: Delete footnote everywhere keeps the horizontal rule`, () => {
+            const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+            // Characterization: a refusal would keep the text safe too.
+            expect(plan.kind).toBe("deleted");
+            if (plan.kind === "deleted") expect(plan.markdown.split("\n")).toContain(lines[label + 1]);
         });
     }
 });

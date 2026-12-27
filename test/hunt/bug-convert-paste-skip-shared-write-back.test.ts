@@ -215,7 +215,7 @@ describe("a second pane on the same note after a carried paste", () => {
         // Obsidian copies the paste into the other pane a moment later.
         shared.value = doc.lines.join("\n");
         vi.advanceTimersByTime(500);
-        // Today: undefined (nothing puts the caret back).
+        // Before the fix: undefined (nothing puts the caret back).
         expect(other.placed.head).toEqual({ line: 0, ch: 5 });
     });
 });

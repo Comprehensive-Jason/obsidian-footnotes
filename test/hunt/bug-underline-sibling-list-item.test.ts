@@ -50,9 +50,14 @@ describe("bug: a sibling list item under a lazy label is taken for its underline
         });
 
         it(`${what}: Delete footnote everywhere keeps the line under the label`, () => {
-            const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-            // Today the plan deletes, and its note reads "- Text here", "", "More".
-            expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes(under)).toBe(true);
+            const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+            // Characterization: a refusal would keep the text safe too.
+            expect(plan).toEqual({
+                kind: "deleted",
+                markdown: `- Text here\n${under}\n\nMore`,
+                references: 1,
+                definitions: 1,
+            });
         });
     }
 });

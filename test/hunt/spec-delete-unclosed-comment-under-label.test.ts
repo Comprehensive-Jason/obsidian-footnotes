@@ -6,7 +6,7 @@ import { deleteFootnoteEverywhere } from "../../src/commands/delete-footnote";
 // never closes, should delete footnote everywhere refuse, rather than
 // delete everything to the end of the note?
 //
-// What it does now: under "[^1]: x" comes a lone "%%" at column 0 that is
+// Original report: under "[^1]: x" comes a lone "%%" at column 0 that is
 // never closed, then "comment to the end", a blank line and "after".
 // Obsidian hides everything from the "%%" on. The plugin counts the open
 // comment as part of footnote 1, so Delete footnote everywhere removes
@@ -32,7 +32,7 @@ function md(lines: string[], name: string): string {
 }
 
 describe("spec question: an unclosed %% opened right under the label line", () => {
-    it("keeps the lines after the comment, or refuses", () => {
+    it("keeps the lines after the comment", () => {
         const out = md(["p[^1]", "", "[^1]: x", "%%", "comment to the end", "", "after"], "1");
         expect(out).toContain("after");
     });

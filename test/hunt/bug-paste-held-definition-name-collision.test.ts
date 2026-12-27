@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -29,26 +30,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // travels as lines inside [^a]'s block. planCarriedPaste in
 // src/commands/carry-footnotes.ts checks and renames the carried blocks'
 // own names, not the names of definitions held inside them.
-
-/** A stand-in for the browser's clipboard event: what was written, and whether the editor's own action was stopped. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });

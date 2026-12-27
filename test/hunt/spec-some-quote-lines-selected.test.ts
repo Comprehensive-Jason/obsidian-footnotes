@@ -2,7 +2,7 @@
 // selected whole and the numbered key pressed. What should happen? (Q31's
 // twin for quotes.)
 //
-// What it does now: "Intro." / "" / "> One." / "> Two." / "> Three." / ""
+// Original report: "Intro." / "" / "> One." / "> Two." / "> Three." / ""
 // / "After.". Selecting the first two lines whole is refused with "No
 // footnote was created: the selection takes part of the line's formatting.
 // Select the whole line, or only its text.", advice the user already
@@ -32,32 +32,6 @@
 // Q25, Q27 (quote lines), and Q31.
 // Origin: pre-existing (red at 34d5377 and 3a47f7a).
 
-// SPEC QUESTION: some but not all of a
-// quote's or a callout's lines, each whole, selected and converted.
-//
-// Ruling Q27 (for quote lines, 2026-10-08): one quote line selected whole
-// keeps its "> " and moves only its text ("> One." gives "> [^1]" with
-// "[^1]: One."). Ruling Q31: some but not all of a list's items, each
-// whole, are refused with "select one item's text, or the whole list."
-// Ruling Q25: whole blocks convert as whole blocks. Two or more whole lines
-// of a longer quote fall between them, as two whole bullets did before Q31
-// (cluster Y12), and get two different answers depending on where they sit:
-//
-// - the first two of three lines of a quote are refused with "Select the
-//   whole line, or only its text." (SelectionFormattingNotice), advice the
-//   user already followed, Y12's shape for quotes;
-// - the last two of three lines convert, and their "> " markers go into
-//   the footnote: "> One." / "[^1]" with "[^1]: > Two." / "    > Three.",
-//   so the footnote draws a quote box the user's text was not in as a
-//   footnote of its own, and the "[^1]" line has lost its "> " (it still
-//   reads as more of the quote, by laziness);
-// - every body line of a callout (its title not selected) converts the same
-//   way: "> [!note] Title" / "[^1]" with the body as a quote in the footnote.
-//
-// The assertions were fix-shape-neutral until the ruling: either the press
-// is refused with advice the user has not already followed, or it converts
-// the way Q27 does, the "> " staying on the reference's line and out of
-// the footnote.
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
