@@ -95,8 +95,6 @@ export function pieceOf(embed: MarkdownEmbed, text: string): PopupPiece | null {
  * without its ">". So when one of `written`, the popup's own texts, still
  * stands there whole, all of it is the popup's. Otherwise the next save put
  * its lines in front of the ones already there, which then stood twice.
- * Spaces typed at the start of the popup are the popup's as well, not the
- * label's: each save used to put them in once more (2026-12-27).
  */
 function definitionSection(text: string, name: string, written: readonly string[]): { start: number; end: number } | null {
     const lines = text.split("\n");
@@ -109,16 +107,11 @@ function definitionSection(text: string, name: string, written: readonly string[
     const lineStart = (n: number) => lines.slice(0, n).reduce((sum, line) => sum + line.length + 1, 0);
     const parsedEnd = lineStart(block.end) + lines[block.end].length;
     const labelEnd = lineStart(block.start) + block.labelEnd;
-    const firstLetter = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
-    let start = firstLetter;
+    const start = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
     let end = parsedEnd;
     for (const own of written) {
-        const ownStart = firstLetter - (own.length - own.trimStart().length);
-        const ownEnd = ownStart + own.length;
-        if (ownStart < labelEnd || !text.startsWith(own, ownStart)) continue;
-        if (ownEnd < text.length && text[ownEnd] !== "\n") continue;
-        start = Math.min(start, ownStart);
-        end = Math.max(end, ownEnd);
+        const ownEnd = start + own.length;
+        if (ownEnd > end && text.startsWith(own, start) && (ownEnd === text.length || text[ownEnd] === "\n")) end = ownEnd;
     }
     return { start, end };
 }
@@ -165,7 +158,8 @@ export function withPopupPiece(current: string, name: string, piece: PopupPiece)
  * file has Windows line endings: Obsidian's join gives the popup's lines
  * plain ones.
  *
- * `beforeWrite` runs just before the note as changed goes to the file.
+ * `beforeWrite` runs just before the changed note goes to the file, with
+ * the file's text before and after the change.
  */
 export async function writePopupPieceToDisk(
     vault: Vault,
@@ -173,15 +167,27 @@ export async function writePopupPieceToDisk(
     name: string,
     piece: PopupPiece,
     known?: { note: string; joined: WrittenNote },
-    beforeWrite: () => void = () => {},
+    beforeWrite: (onDisk: string, note: string) => void = () => {},
 ): Promise<WrittenNote | null> {
     let written: WrittenNote | null = null;
     await vault.process(file, (onDisk) => {
         written = known && onDisk === known.note && !onDisk.includes("\r\n") ? known.joined : joinPiece(onDisk, name, piece);
-        if (written !== null) beforeWrite();
+        if (written !== null) beforeWrite(onDisk, written.note);
         return written?.note ?? onDisk;
     });
     return written;
+}
+
+/** Whether `shown`, the main editor's text, holds `piece` as footnote `name`'s text. */
+function showsPiece(shown: string, name: string, piece: PopupPiece): boolean {
+    if (withPopupPiece(shown, name, piece) === shown) return true;
+    // A definition's text is read from its first letter on, so spaces typed
+    // at the start of the popup are compared separately.
+    const letters = piece.section.trimStart();
+    const spaces = normalizeEol(piece.section.slice(0, piece.section.length - letters.length)).text;
+    const around = aroundPiece(shown, name, { ...piece, section: letters });
+    if (around === null) return false;
+    return around.before.endsWith(piece.label + spaces) && around.before + normalizeEol(letters).text + around.after === shown;
 }
 
 /**
@@ -199,16 +205,23 @@ export async function writePopupPieceToDisk(
  * after the popup closes" (2026-12-27, read off Obsidian 1.16.2's
  * loadFileInternal). With the popup's text in the remembered note too, it is
  * new on neither side, and a sync tool's change still comes in.
+ *
+ * `onDisk` is the file's text before the popup's write, and `note` after it.
  */
-function rememberPiece(mainView: () => SavedNoteView | null, name: string, piece: PopupPiece): () => void {
+function rememberPiece(
+    mainView: () => SavedNoteView | null,
+    name: string,
+    piece: PopupPiece,
+    onDisk: string,
+    note: string,
+): () => void {
     const view = mainView();
     const last = view?.lastSavedData;
     if (!view || typeof last !== "string") return () => {};
     // Only when the main editor really shows the popup's text. If it does
     // not, Obsidian has to bring that text in from the file.
-    const shown = view.editor.getValue();
-    if (withPopupPiece(shown, name, piece) !== shown) return () => {};
-    const remembered = withPopupPiece(last, name, piece);
+    if (!showsPiece(view.editor.getValue(), name, piece)) return () => {};
+    const remembered = last === onDisk ? note : withPopupPiece(last, name, piece);
     if (remembered === null) return () => {};
     view.lastSavedData = remembered;
     return () => {
@@ -288,8 +301,8 @@ export function confineEmbedWrites(
             let written: WrittenNote | null;
             let forgetPiece = () => {};
             try {
-                written = await writePopupPieceToDisk(vault, file, name, own, known, () => {
-                    forgetPiece = rememberPiece(mainView, name, own);
+                written = await writePopupPieceToDisk(vault, file, name, own, known, (onDisk, note) => {
+                    forgetPiece = rememberPiece(mainView, name, own, onDisk, note);
                 });
             } catch (error) {
                 forgetPiece();
