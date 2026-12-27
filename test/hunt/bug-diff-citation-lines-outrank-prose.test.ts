@@ -1,4 +1,4 @@
-import { ChangeSet } from "@codemirror/state";
+import { caretMiss } from "./caret";
 import { describe, expect, it } from "vitest";
 
 import { lineDiffChanges, lineMapper } from "../../src/editor/document-diff";
@@ -39,63 +39,6 @@ import { lintFootnotes } from "../../src/linting/linter";
 // that reads the same, and to make the rest fit it rewrites unchanged
 // paragraph lines into their neighbours' text.
 
-/** Whether a line is a definition's label line, such as "[^1]: one". */
-const isLabel = (l: string) => /^\[\^[^\]]+\]:/.test(l);
-
-/** The prose lines of a note: text that is no definition line and no "    cont" continuation. */
-const proseIndexes = (lines: string[]) => lines.flatMap((l, i) => (l.trim() !== "" && !isLabel(l) && l !== "    cont" ? [i] : []));
-
-/**
- * Where the editor puts a caret at (line, ch) of `before` once the edits
- * are applied, as CodeMirror maps it (with assoc -1, as when the lint's
- * transaction carries no selection).
- */
-function mapCaret(before: string, after: string, changes: ReturnType<typeof lineDiffChanges>, line: number, ch: number) {
-    const a = before.split("\n");
-    let off = ch;
-    for (let i = 0; i < line; i++) off += a[i].length + 1;
-    const set = ChangeSet.of(changes.map((c) => ({ from: c.from, to: c.to, insert: c.text })), before.length);
-    const mapped = set.mapPos(off, -1);
-    const b = after.split("\n");
-    let l = 0;
-    let rest = mapped;
-    while (l < b.length - 1 && rest > b[l].length) {
-        rest -= b[l].length + 1;
-        l++;
-    }
-    return { line: l, ch: rest };
-}
-
-/**
- * The first caret on a prose line that does not keep its place, or null.
- * It tries every column before the first changed character and after the
- * last one on each prose line.
- */
-function caretMiss(before: string, after: string) {
-    const changes = lineDiffChanges(before, after);
-    const a = before.split("\n");
-    const b = after.split("\n");
-    const pa = proseIndexes(a);
-    const pb = proseIndexes(b);
-    if (pa.length !== pb.length) return null;
-    for (let k = 0; k < pa.length; k++) {
-        const x = a[pa[k]];
-        const y = b[pb[k]];
-        let head = 0;
-        while (head < x.length && head < y.length && x[head] === y[head]) head++;
-        let tail = 0;
-        while (tail < Math.min(x.length, y.length) - head && x[x.length - 1 - tail] === y[y.length - 1 - tail]) tail++;
-        const cols: [number, number][] = [];
-        for (let c = 0; c <= head; c++) cols.push([c, c]);
-        for (let t = 0; t <= tail; t++) cols.push([x.length - t, y.length - t]);
-        for (const [c, expectCh] of cols) {
-            const got = mapCaret(before, after, changes, pa[k], c);
-            if (got.line !== pb[k] || got.ch !== expectCh) return { line: pa[k], text: x, newText: y, col: c, expected: { line: pb[k], ch: expectCh }, got };
-        }
-    }
-    return null;
-}
-
 const fourParagraphs = [
     "First paragraph.", "[^1]", "",
     "Second paragraph.", "[^4]", "",
@@ -105,7 +48,7 @@ const fourParagraphs = [
 ].join("\n");
 
 describe("citation lines renumbered by the lint keep the paragraphs around them in place", () => {
-    // Now: the caret at the end of "[^4]" on line 4 is the first to miss,
+    // Before the fix: the caret at the end of "[^4]" on line 4 is the first to miss,
     // and the one on "Fourth paragraph." ends on "Third paragraph.".
     it("a citation line under each paragraph, one added in the middle: every unchanged paragraph line keeps the caret", () => {
         const after = lintFootnotes(fourParagraphs, {});
@@ -113,7 +56,7 @@ describe("citation lines renumbered by the lint keep the paragraphs around them 
         expect(caretMiss(fourParagraphs, after)).toBeNull();
     });
 
-    // Now: lines 0, 3, 6, 9 map to 0, 3, 3, 6.
+    // Before the fix: lines 0, 3, 6, 9 map to 0, 3, 3, 6.
     it("a citation line under each paragraph, one added in the middle: another pane's caret on each paragraph stays on it", () => {
         const after = lintFootnotes(fourParagraphs, {});
         const map = lineMapper(lineDiffChanges(fourParagraphs, after), fourParagraphs);
@@ -121,7 +64,7 @@ describe("citation lines renumbered by the lint keep the paragraphs around them 
         expect([0, 3, 6, 9].map(map)).toEqual([0, 3, 6, 9]);
     });
 
-    // Now: one edit deletes the stretch from "[^3]" through the second
+    // Before the fix: one edit deletes the stretch from "[^3]" through the second
     // "Para line" and writes it back further down.
     it("two paragraphs ending in renumbered reference-only lines: the unchanged prose line between keeps the caret", () => {
         const before = ["Para line", "[^1]", "", "[^3]", "", "Para line", "[^2]"].join("\n");

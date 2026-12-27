@@ -1,7 +1,7 @@
+import { fakeCell } from "./fake-cell";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../../src/commands/create-footnote";
-import type { TableCellEditor } from "../../src/editor/table-cursor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
 
@@ -41,18 +41,6 @@ import { messages, resetNotices } from "../helpers/notices";
 // safeInsertionCh). It never calls adjustFootnotePosition, where Q30's
 // landing in front of the period lives, so it lands after the period, the
 // link would take the period, and the result gate refuses.
-
-/** A stand-in for a cell's editor holding `text` with the caret at `head`, which records what the plugin sends it. */
-function fakeCell(text: string, head: number) {
-    const dispatched: unknown[] = [];
-    const cell: TableCellEditor = {
-        state: { doc: { toString: () => text }, selection: { main: { head, anchor: head } } },
-        dispatch: (spec) => {
-            dispatched.push(spec);
-        },
-    };
-    return { cell, dispatched };
-}
 
 beforeEach(resetNotices);
 

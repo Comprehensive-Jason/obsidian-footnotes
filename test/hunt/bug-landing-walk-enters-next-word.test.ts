@@ -33,13 +33,7 @@ import { footnoteAfterPunctuation } from "../../src/linting/rules/footnote-after
 //    class is TRAILING punctuation, which an apostrophe or a full stop in
 //    the middle of a word is not.
 //
-// WHAT IS PINNED HERE, and what deliberately is not: the exact landing is
-// Jason's ruling and two readings are still open. One says the walk should
-// resume over the rest of the word ("don't" to 5, "U.S." to 8); the other
-// says it should stop BEFORE a mark that has a word character after it,
-// which is what keeps lint from touching "Marx[^1]'s" at all. The two give
-// different offsets, so this file asserts only the part both agree on: the
-// landing is never between a mark and a word character.
+// A mark joining two parts of a word keeps the walk going (2026-09-15).
 //
 // Scope: the table-cell path is endOfWordOffset itself, so those cases are
 // certain. The main-editor press below runs on the fake editor's word
@@ -49,14 +43,6 @@ import { footnoteAfterPunctuation } from "../../src/linting/rules/footnote-after
 //
 // Note the commoner press is already fine: with the caret AFTER the
 // apostrophe, the walk starts past it and lands at the end of the word.
-
-const WordChar = /[\p{L}\p{N}]/u;
-
-/** true when the landing splits a word: a mark behind it, a word character in front of it */
-function landsBetweenMarkAndWord(text: string, at: number): boolean {
-    if (at <= 0 || at >= text.length) return false;
-    return "'\u2019.".includes(text[at - 1]) && WordChar.test(text[at]);
-}
 
 const pressSettings = {
     insertAtEndOfWord: true,
@@ -69,43 +55,33 @@ const pressSettings = {
 describe("the walk never stops between a mark and a word character", () => {
     it("a straight-apostrophe contraction", () => {
         const line = "don't worry";
-        expect(landsBetweenMarkAndWord(line, endOfWordOffset(line, 1))).toBe(false);
+        expect(endOfWordOffset(line, 1)).toBe(5);
     });
 
     it("a curly-apostrophe contraction", () => {
         const line = "don\u2019t worry";
-        expect(landsBetweenMarkAndWord(line, endOfWordOffset(line, 1))).toBe(false);
+        expect(endOfWordOffset(line, 1)).toBe(5);
     });
 
     it("an abbreviation", () => {
         const line = "the U.S. said";
-        expect(
-            landsBetweenMarkAndWord(line, endOfWordOffset(line, line.indexOf("U"))),
-        ).toBe(false);
+        expect(endOfWordOffset(line, line.indexOf("U"))).toBe("the U.S.".length);
     });
 
     it("a bare domain name", () => {
         const line = "visit example.com today";
-        expect(
-            landsBetweenMarkAndWord(
-                line,
-                endOfWordOffset(line, line.indexOf("example") + 2),
-            ),
-        ).toBe(false);
+        expect(endOfWordOffset(line, line.indexOf("example") + 2)).toBe("visit example.com".length);
     });
 
-    // Controls, green today and green under either ruling.
     it("a caret already past the apostrophe lands at the word's end (control)", () => {
         const line = "don't worry";
         const at = endOfWordOffset(line, 4);
-        expect(landsBetweenMarkAndWord(line, at)).toBe(false);
         expect(at).toBe("don't".length);
     });
 
     it("a plural possessive's closing apostrophe is a real word end (control)", () => {
         const line = "the words' edge";
         const at = endOfWordOffset(line, 5);
-        expect(landsBetweenMarkAndWord(line, at)).toBe(false);
         expect(at).toBe("the words'".length);
     });
 });
@@ -119,17 +95,17 @@ describe("the numbered press never splits a word", () => {
             words: true,
         });
         await insertAutonumFootnote(fakePlugin(pressSettings, doc));
-        expect(doc.lines[0]).not.toContain("'[^1]t");
+        expect(doc.lines).toEqual(["I don't[^1] worry", "", "[^1]: "]);
     });
 });
 
 describe("the punctuation lint rule never splits a word", () => {
     it("a possessive keeps its apostrophe and its s together", () => {
-        expect(footnoteAfterPunctuation("Marx[^1]'s theory")).not.toContain("'[^1]s");
+        expect(footnoteAfterPunctuation("Marx[^1]'s theory")).toBe("Marx[^1]'s theory");
     });
 
     it("an abbreviation is not cut open", () => {
-        expect(footnoteAfterPunctuation("the U[^1].S. said")).not.toContain(".[^1]S");
+        expect(footnoteAfterPunctuation("the U[^1].S. said")).toBe("the U[^1].S. said");
     });
 
     // The control: a reference at the end of a real word, with a real

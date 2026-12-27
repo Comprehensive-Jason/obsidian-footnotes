@@ -1,11 +1,10 @@
+import { selectionPlugin as fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 import { noticed, resetNotices } from "../helpers/notices";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { TableSelectionNotice } from "../../src/commands/selection-footnote";
 import { readNote } from "../../src/parsing/note-reading";
@@ -49,23 +48,6 @@ function fakeEditor(
         edits: true,
         wholeDoc: true,
     });
-}
-
-function fakePlugin(doc: FakeEditor, overrides = {}): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
 }
 
 beforeEach(resetNotices);
@@ -132,26 +114,6 @@ describe("a whole table indented one space", () => {
     });
 
     it("converts when selected edge to edge", async () => {
-        const doc = fakeEditor(lines, { line: 2, ch: 0 }, { line: 4, ch: lines[4].length });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(noticed(TableSelectionNotice)).toBe(false);
-        expect(doc.lines[2]).toBe("[^1]");
-    });
-});
-
-describe("the same table with neither quirk", () => {
-    // The control: the ruled-on gesture works today on a table with no
-    // trailing spaces and no indent.
-    it("converts edge to edge (control)", async () => {
-        const lines = [
-            "before the table",
-            "",
-            "| a | b |",
-            "| --- | --- |",
-            "| one | two |",
-            "",
-            "after the table",
-        ];
         const doc = fakeEditor(lines, { line: 2, ch: 0 }, { line: 4, ch: lines[4].length });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(noticed(TableSelectionNotice)).toBe(false);

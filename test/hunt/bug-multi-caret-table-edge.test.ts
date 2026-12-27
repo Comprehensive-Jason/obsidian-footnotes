@@ -1,10 +1,9 @@
+import { fakePlugin } from "./command-plugin";
 // Imported from the Kimi K3 cycle 1 hunt of 2026-09-16 (OpenCode worktree); 3 of 4 tests carry it.fails: 0 were red there and marked on import, the rest the hunter marked itself.
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 import { resetNotices } from "../helpers/notices";
 
 // The single-caret press refuses to create a footnote at the edge of a
@@ -34,21 +33,6 @@ import { resetNotices } from "../helpers/notices";
 // the lot") and the manual multiple-cursors tests.
 //
 // Settings involved: none (multi-caret is always on).
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 const TABLE = ["| a | b |", "| --- | --- |", "| c | d |", "", "plain text"];
 
@@ -107,6 +91,7 @@ describe("a multi-caret press with one caret at a table edge", () => {
         await insertAutonumFootnote(fakePlugin(doc));
         // not refused: one shared footnote landed (the table guard never
         // fired, and the reference went into both cells)
-        expect(doc.lines[2]).toContain("[^1]");
+        // Characterization: where in each cell the reference lands is pinned as it is.
+        expect(doc.lines).toEqual(["| a | b |", "| --- | --- |", "| c[^1] | d [^1]|", "", "plain text", "", "[^1]: "]);
     });
 });

@@ -53,13 +53,15 @@ function editor() {
 beforeEach(resetNotices);
 
 describe("Delete footnote everywhere and the definition it leaves orphaned", () => {
-    it("with Delete orphaned definitions on, the definition left orphaned is either deleted or named", async () => {
+    it("with Delete orphaned definitions on, the remaining definition is named", async () => {
         const doc = editor();
         await deleteFootnote(fakePlugin({ ...DEFAULT_SETTINGS, lintDeleteOrphanedDefinitions: true }, doc));
         const stillThere = doc.getValue().includes("[^m]: cited only by n");
         const named = messages().some((m) => m.includes('"[^m]"') && m.includes("nothing references"));
         // Before the fix: still there, and not named.
-        expect(!stillThere || named).toBe(true);
+        // Characterization: deleting the orphan would be fine too.
+        expect(stillThere).toBe(true);
+        expect(named).toBe(true);
     });
 
     it("control: with the toggle off it is named", async () => {

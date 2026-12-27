@@ -15,7 +15,7 @@ import { removeOrphanedFootnoteDefinitions } from "../../src/linting/rules/remov
 // drop a paragraph directly onto a "---"/"===" setext underline.
 // Provenance: iteration-1/eval-0/without_skill/run-1 (transform bug hunt, Bug 2).
 
-describe("bug: removing definition lines can silently create a setext heading", () => {
+describe("preventing a new setext heading when removing definition lines", () => {
     // Since the prose-label rule (2026-09-09) a label directly under a prose
     // line is lazy paragraph text, so the hazard these two pinned - a
     // definition deleted or moved from BETWEEN a paragraph line and "---",

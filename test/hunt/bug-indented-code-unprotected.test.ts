@@ -8,12 +8,8 @@ import { reindexFootnotes } from "../../src/linting/rules/re-index-footnotes";
 // Scenario: unambiguous four-space-indented CommonMark code blocks at document
 // start are treated as live footnote syntax and rewritten by lint transforms.
 // Hunt: 2026-08-10. Lens: contexts.
-// protectedLines deliberately does NOT detect indented code (documented:
-// "indentation is how definition continuations work"), so the inert reference
-// reserves a number (computeNextFootnoteNumber returns 91, not 3) and
-// reindex / punctuation / apply-prefix rewrite inside the code block. A
-// Protecting these blocks must remain context-aware because indentation is
-// also valid for footnote-definition continuation lines.
+// Standalone indented code reserves no numbers. The scanner also has to
+// recognize indented lines that continue a footnote definition.
 
 describe("fixed 2026-08-10: standalone indented code is protected", () => {
     it("autonumbering ignores standalone indented code", () => {

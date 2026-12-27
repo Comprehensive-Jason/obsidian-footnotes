@@ -45,14 +45,14 @@ function live(lines: string[], line = 0) {
 }
 
 describe("two kind changes on one line pass the count check", () => {
-    // Now: refs ["[note"] and the inline footnote "^[^1]".
+    // Before the fix: refs ["[note"] and the inline footnote "^[^1]".
     it("before: 'mc^.[^1] and [.^[note]' keeps [^1] a reference and ^[note] an inline footnote", () => {
         const doc = "e = mc^.[^1] and [.^[note]\n\n[^1]: a";
         const out = footnoteAfterPunctuation(doc, "before");
         expect(live(out.split("\n"))).toEqual(live(doc.split("\n")));
     });
 
-    // Now: "e = mc^[^1]. and [^[note]." with the definition deleted.
+    // Before the fix: "e = mc^[^1]. and [^[note]." with the definition deleted.
     it("two lints (before, delete orphaned definitions on), as on two saves, keep footnote 1's text", () => {
         const doc = "e = mc^.[^1] and [.^[note]\n\n[^1]: the source";
         const opts: LintOptions = { placement: "before", removeOrphanedDefinitions: true };
@@ -60,7 +60,7 @@ describe("two kind changes on one line pass the count check", () => {
         expect(out).toContain("the source");
     });
 
-    // Now: "e = mc^[^1]. and ." with "note" deleted.
+    // Before the fix: "e = mc^[^1]. and ." with "note" deleted.
     it("one lint (before, delete orphaned references on) keeps the inline footnote's text", () => {
         const doc = "e = mc^.[^1] and [.^[note]\n\n[^1]: the source";
         const out = lintFootnotes(doc, { placement: "before", removeOrphanedReferences: true });

@@ -100,7 +100,7 @@ describe("inline presses inside a definition label (bug-inline-press-breaks-defi
         expect(doc.cursor).toEqual({ line: 0, ch: "use[^1]".length });
     });
 
-    it("a definition-shaped label inside a fence is plain text and stays insertable... blocked by the protected-caret guard instead", async () => {
+    it("the protected-caret guard blocks insertion on a label inside a fence", async () => {
         const doc = fakeEditor(["```", "[^1]: alpha", "```", "x"], {
             line: 1,
             ch: 0,

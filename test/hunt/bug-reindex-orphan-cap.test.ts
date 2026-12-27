@@ -10,7 +10,7 @@ import { removeOrphanedFootnoteDefinitions } from "../../src/linting/rules/remov
 // anything: its keepOrphanedDefinitions option is gone, and these tests
 // run the orphan rule and then reindex, which is the lint's only route.
 
-describe("fixed 2026-08-10: transitive-orphan chains outrun the 20-iteration reindex fixpoint cap", () => {
+describe("deleting long chains of orphaned definitions", () => {
     const chain = (depth: number) =>
         Array.from({ length: depth }, (_, i) =>
             i === depth - 1

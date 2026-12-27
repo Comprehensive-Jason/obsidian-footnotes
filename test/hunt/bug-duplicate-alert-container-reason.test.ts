@@ -49,7 +49,7 @@ describe("the merge-on duplicate alert for an in-container copy", () => {
         noticeLintAlerts(fakePlugin(mergeOn), note.join("\n"));
         const dup = messages().find((m) => m.startsWith("This note defines"));
         expect(dup).toBeDefined();
-        // Today: the reason names a comment's closer or a table.
+        // Before the fix: the reason names a comment's closer or a table.
         expect(dup).not.toMatch(/comment's closer|holds a table/);
         expect(dup).toBe(Expected);
     });

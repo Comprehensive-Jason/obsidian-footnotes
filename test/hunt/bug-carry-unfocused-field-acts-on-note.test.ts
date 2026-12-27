@@ -120,7 +120,7 @@ describe("copy and cut whose focus is not in the note's editor", () => {
         const doc = staleEditor(field);
         const event = clipboardEvent(field);
         handleCut(pluginFor(doc, field), event as never);
-        // Today: the note is left as [""], the line and its definition gone
+        // Before the fix: the note is left as [""], the line and its definition gone
         expect(doc.lines).toEqual(NOTE);
         expect(event.defaultPrevented).toBe(false);
     });
@@ -130,7 +130,7 @@ describe("copy and cut whose focus is not in the note's editor", () => {
         const doc = staleEditor(field);
         const event = clipboardEvent(field);
         handleCopy(pluginFor(doc, field), event as never);
-        // Today: the clipboard is overwritten with "a[^1] b" and its definition
+        // Before the fix: the clipboard is overwritten with "a[^1] b" and its definition
         expect(event.written).toEqual({});
         expect(event.defaultPrevented).toBe(false);
     });
@@ -140,7 +140,7 @@ describe("copy and cut whose focus is not in the note's editor", () => {
         const doc = staleEditor(field);
         const event = clipboardEvent(field);
         handleCut(pluginFor(doc, field), event as never);
-        // Today: the note is left as [""]
+        // Before the fix: the note is left as [""]
         expect(doc.lines).toEqual(NOTE);
         expect(event.defaultPrevented).toBe(false);
     });
@@ -150,7 +150,7 @@ describe("copy and cut whose focus is not in the note's editor", () => {
         const doc = staleEditor(field);
         const event = clipboardEvent(field);
         handleCopy(pluginFor(doc, field), event as never);
-        // Today: the clipboard holds the note's text, not the field's
+        // Before the fix: the clipboard holds the note's text, not the field's
         expect(event.written).toEqual({});
     });
 
@@ -160,7 +160,7 @@ describe("copy and cut whose focus is not in the note's editor", () => {
         const doc = staleEditor(popover);
         const event = clipboardEvent(popover);
         handleCut(pluginFor(doc, popover), event as never);
-        // Today: the note under the popover is left as [""]
+        // Before the fix: the note under the popover is left as [""]
         expect(doc.lines).toEqual(NOTE);
     });
 });

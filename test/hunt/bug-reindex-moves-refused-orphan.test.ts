@@ -38,7 +38,7 @@ beforeEach(resetNotices);
 const NOTE = ["Text[^1].", "", "- one", "", "[^b]: orphan", "", "- two", "", "[^1]: used"].join("\n");
 const OPTIONS = { sectionHeading: "# Footnotes", removeOrphanedDefinitions: true };
 
-describe("reindex moves an orphan the orphan rule refused", () => {
+describe("reindex after a refused orphan deletion", () => {
     it("lint is idempotent", () => {
         const once = lintFootnotes(NOTE, OPTIONS);
         // Before the fix, once ="Text.[^1]\n\n- one\n\n[^1]: used\n\n- two\n\n[^b]: orphan", and lint 2 deleted "[^b]: orphan".

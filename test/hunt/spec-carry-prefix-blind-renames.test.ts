@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -31,27 +32,6 @@ import type { FootnotePluginSettings } from "../../src/settings";
 // already uses for something else is renamed, a number to the next free
 // number, a name to name-2", and the README's prefix section, where the
 // linter "renumbers [^2-x] footnotes within their own namespace".
-
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 type Pos = { line: number; ch: number };
 

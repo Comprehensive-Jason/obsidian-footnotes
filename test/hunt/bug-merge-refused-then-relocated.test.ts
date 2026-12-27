@@ -49,28 +49,28 @@ describe("merge refused between two lists, then reindex moves the copies", () =>
         expect(duplicateFootnoteDefinitionNames(doc)).toEqual(["a"]);
     });
 
-    // Now: once = "x[^1]\n\n[^1]: nine\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
+    // Before the fix: once = "x[^1]\n\n[^1]: nine\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
     // twice = "x[^1]\n\n[^1]: nine\n\n- x\n\n[^a]: one\n    two\n\n- y".
     it("the lint with Merge duplicate definitions on is idempotent", () => {
         const once = lintFootnotes(doc, options);
         expect(lintFootnotes(once, options)).toBe(once);
     });
 
-    // Now: no alert at all after the first lint, though [^a] is still
+    // Before the fix: no alert at all after the first lint, though [^a] is still
     // defined twice.
     it("the duplicate alert after one lint names [^a] (never silent)", () => {
         resetNotices();
         const once = lintFootnotes(doc, options);
         noticeLintAlerts(fakePlugin({ lintMergeDuplicateDefinitions: true }), once);
-        // When the first lint did merge the copies, there is nothing to say.
-        if (duplicateFootnoteDefinitionNames(once).length === 0) return;
+        // Characterization: merging the copies on the first lint would be fine too.
+        expect(duplicateFootnoteDefinitionNames(once)).toEqual(["a"]);
         // the duplicate alert says what is wrong as well since 2026-11-05 (Jason)
         expect(messages()).toContain('This note defines "[^a]" more than once. Obsidian renders only the last definition. The lint left them as they are, because merging them would change how Obsidian reads the text around them. Merge them by hand.');
     });
 
     // The same shape with named footnotes only, so reindex swaps the slots
     // without renumbering anything.
-    // Now: once = "Text[^b]\n\n[^b]: three\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
+    // Before the fix: once = "Text[^b]\n\n[^b]: three\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
     // and the second lint merges the copies. (Fixed by leaving both copies
     // in their slots, so the test name says what it checks: one lint
     // settles the note.)

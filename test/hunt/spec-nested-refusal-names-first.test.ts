@@ -29,8 +29,6 @@ describe("the nested refusal names the held definitions", () => {
         const plan = deleteFootnoteEverywhere(note, "a");
         expect(plan.kind).toBe("refused");
         const reason = plan.kind === "refused" ? plan.reason : "";
-        expect(reason).toContain('"[^b]:"');
-        expect(reason).toContain('"[^c]:"');
         expect(reason).toBe(
             'Nothing was deleted: the "[^b]:" and "[^c]:" definitions sit inside the "[^a]:" definition, which cutting it would take too. Move them out, or delete them by hand.',
         );

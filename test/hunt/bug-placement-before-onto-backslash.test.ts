@@ -30,7 +30,7 @@ import { footnoteAfterPunctuation } from "../../src/linting/rules/footnote-after
 describe("placement 'before' moves a reference onto a backslash", () => {
     it("an escaped period: the reference must stay live", () => {
         const out = footnoteAfterPunctuation("Version 2\\.[^1] shipped\n\n[^1]: one", "before");
-        // Today: "Version 2\[^1]. shipped" - the backslash now escapes the reference.
+        // Before the fix: "Version 2\[^1]. shipped" - the backslash now escapes the reference.
         expect(out).not.toContain("\\[^1]");
     });
 

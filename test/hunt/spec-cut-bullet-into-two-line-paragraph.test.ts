@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 // spec question Q34 (cluster V8): a cut from the end of a bullet into a
 // two-line paragraph under the list is refused. Should it go through as the
 // editor's own cut does?
@@ -41,24 +42,7 @@ import { NothingCutNotice } from "../helpers/toasts";
 // is what the editor's own cut does with the same selection.
 
 type Pos = { line: number; ch: number };
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
+
 function pluginIn(doc: FakeEditor): FootnotePlugin {
     const plugin = fakePlugin({ carryFootnotesOnCopy: true, lintOnFootnoteCreation: false }, doc);
     (plugin.app as unknown as { workspace: unknown }).workspace = { getActiveViewOfType: () => ({ editor: doc, file: { path: "note.md" } }), getLeavesOfType: () => [] };

@@ -55,7 +55,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // Settings involved: `Move definitions to the bottom` (default ON),
 // `Fix definitions hidden by a missing blank line` (default ON).
 
-describe("the block walker ends a definition at paragraph lines Obsidian keeps inside it", () => {
+describe("paragraph lines that continue a definition", () => {
     it("move-to-bottom keeps a backtick-info 'fence' line in the footnote body", () => {
         const doc = "text[^1] here\n\n[^1]: body\n``` `x`\nmore";
         expect(moveFootnoteDefinitionsToBottom(doc, "")).toBe(doc);

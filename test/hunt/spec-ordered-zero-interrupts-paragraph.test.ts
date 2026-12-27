@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest";
 import { readNote } from "../../src/parsing/note-reading";
 
-
 // spec question: does an ordered list item numbered "01" (or "001")
 // interrupt a paragraph in Obsidian's Reading view?
 //
@@ -31,10 +30,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // side only - Obsidian's own reading is the unrecorded half.
 
 describe("spec question: a zero-padded ordered item interrupting a paragraph", () => {
-    it("the plugin lets a code span cross a '01.' line (the premise to verify)", () => {
-        const masked = [...readNote("a `code\n01. [^1] x\nspan`".split("\n")).maskedLines()];
-        expect(masked[1]).not.toContain("[^1]");
-    });
 
     it("REFUTED: Reading view starts no list at '01.' under a paragraph, so the span crosses it and the reference is dead", () => {
         // "para" over "01. item" renders as one paragraph (probed

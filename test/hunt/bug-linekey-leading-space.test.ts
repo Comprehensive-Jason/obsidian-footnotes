@@ -1,4 +1,4 @@
-import { ChangeSet } from "@codemirror/state";
+import { mapCaret } from "./caret";
 import { describe, expect, it } from "vitest";
 
 import { lineDiffChanges, lineMapper } from "../../src/editor/document-diff";
@@ -39,30 +39,6 @@ import { lintFootnotes } from "../../src/linting/linter";
 // carried to the moved definition. Trimming the key at both ends would
 // pair them.
 
-/**
- * Where the editor puts a caret at (line, ch) of `before` once the lint's
- * edits are applied. CodeMirror carries the caret through the edits with
- * "assoc -1" (a caret where text is replaced goes to the start of the new
- * text), as it does when the plugin's Editor.transaction carries no
- * selection.
- */
-function mapCaret(before: string, after: string, line: number, ch: number) {
-    const changes = lineDiffChanges(before, after);
-    const a = before.split("\n");
-    let off = ch;
-    for (let i = 0; i < line; i++) off += a[i].length + 1;
-    const set = ChangeSet.of(changes.map((c) => ({ from: c.from, to: c.to, insert: c.text })), before.length);
-    const mapped = set.mapPos(off, -1);
-    const b = after.split("\n");
-    let l = 0;
-    let rest = mapped;
-    while (l < b.length - 1 && rest > b[l].length) {
-        rest -= b[l].length + 1;
-        l++;
-    }
-    return { line: l, ch: rest };
-}
-
 /** The lines joined into one note. */
 const L = (...lines: string[]) => lines.join("\n");
 
@@ -74,14 +50,14 @@ describe("an orphaned reference at a line's start, taken out while a definition 
         expect(lintFootnotes(before, options)).toBe(L("alpha[^1] bravo.", "", "[^1]: one"));
     });
 
-    // Now: the caret at the end of the line being typed lands at the end of
+    // Before the fix: the caret at the end of the line being typed lands at the end of
     // "[^1]: one" (line 2).
     it("the caret at the end of the line being typed stays on it", () => {
         const after = lintFootnotes(before, options);
         expect(mapCaret(before, after, 2, before.split("\n")[2].length)).toEqual({ line: 0, ch: "alpha[^1] bravo.".length });
     });
 
-    // Now: line 2 maps to line 2 (the moved definition).
+    // Before the fix: line 2 maps to line 2 (the moved definition).
     it("a second pane's caret on the line stays on it", () => {
         const after = lintFootnotes(before, options);
         expect(lineMapper(lineDiffChanges(before, after), before)(2)).toBe(0);

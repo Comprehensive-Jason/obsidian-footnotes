@@ -51,7 +51,7 @@ describe("the move alert with a section heading and a list after it", () => {
         expect(defs(moved)).toEqual(["c@4-4"]);
     });
 
-    // Now: "This note has a footnote definition the lint could not move to
+    // Before the fix: "This note has a footnote definition the lint could not move to
     // the bottom ("[^c]"), and the lint left it in place, because moving
     // it would change how Obsidian reads the lines around it. ..."
     it("after the lint gathered [^c] under the heading, the move alert does not name it", () => {
@@ -61,7 +61,7 @@ describe("the move alert with a section heading and a list after it", () => {
         expect(messages().filter((m) => m.startsWith("The lint left"))).toEqual([]);
     });
 
-    // Now: ["c"]. Told the heading the lint used (the pin first called it
+    // Before the fix: ["c"]. Told the heading the lint used (the pin first called it
     // without one, which asks about gathering at the end of the note, where
     // [^c] would join the list: the cause above is that it was never told).
     it("definitionsHoldingTheMoveBack on the gathered note is empty", () => {
@@ -71,7 +71,7 @@ describe("the move alert with a section heading and a list after it", () => {
 
     // The same with text between the heading and the list, and the
     // heading one level down.
-    // Now: ["c"].
+    // Before the fix: ["c"].
     it("with text under the heading: no move alert for a definition the lint gathered there", () => {
         const note = "Text[^c].\n\n  [^c]: def\n\n## Footnotes\n\nAfter\n- item";
         const linted = lintFootnotes(note, { sectionHeading: "## Footnotes" });

@@ -38,14 +38,14 @@ import { messages, resetNotices } from "../helpers/notices";
 
 beforeEach(resetNotices);
 
-describe("the '[^]]' check reads the raw line only", () => {
+describe("a named press on '[^]]' in code", () => {
     it("a named press between '[^]' and ']' inside inline code gets the protected-text toast", async () => {
         const text = "Type `[^]]` to see.";
         const ch = text.indexOf("[^]") + 3;
         const doc = fakeEditor([text], { cursor: { line: 0, ch }, edits: true, wholeDoc: true, words: true });
         await insertNamedFootnote(fakePlugin({ ...DEFAULT_SETTINGS, enablePopupEditor: false }, doc));
         expect(doc.lines).toEqual([text]);
-        // Today: "Footnote names can't contain spaces, ..." (the invalid-name toast).
+        // Before the fix: "Footnote names can't contain spaces, ..." (the invalid-name toast).
         expect(messages().join(" ")).toMatch(/protected|code/i);
     });
 });

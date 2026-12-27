@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -33,28 +34,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // blank line between them. A block that starts at column 0 with "[^2]:"
 // interrupts the block above it; one that starts indented 4 columns or
 // with an ordered marker other than "1." does not, so it joins the block
-// above. How carried in-item definitions should land is the open
-// question pinned in spec-carried-in-item-definitions-landing-shape.
-
-/** A stand-in for the browser's clipboard event, holding `text` to paste and recording what the hook writes. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
+// above. The landing rule is pinned in spec-carried-in-item-definitions-landing-shape.
 
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
@@ -113,7 +93,7 @@ describe("a second carried definition that sat in a list item lands as a definit
         const source = ["x[^1] y[^2]", "", "[^1]: one", "", "- item", "", "    [^2]: two"];
         expect(definedNames(source)).toEqual(["1", "2"]);
         const dest = copyAndPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 11 });
-        // Today: ["dest", "x[^1] y[^2]", "", "[^1]: one", "    [^2]: two"], [^2] undefined.
+        // Before the fix: ["dest", "x[^1] y[^2]", "", "[^1]: one", "    [^2]: two"], [^2] undefined.
         expect(definedNames(dest)).toContain("2");
     });
 
@@ -121,7 +101,7 @@ describe("a second carried definition that sat in a list item lands as a definit
         const source = ["x[^1] y[^2]", "", "[^1]: one", "", "3. [^2]: two"];
         expect(definedNames(source)).toEqual(["1", "2"]);
         const dest = copyAndPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 11 });
-        // Today: ["dest", "x[^1] y[^2]", "", "[^1]: one", "3. [^2]: two"], [^2] undefined.
+        // Before the fix: ["dest", "x[^1] y[^2]", "", "[^1]: one", "3. [^2]: two"], [^2] undefined.
         expect(definedNames(dest)).toContain("2");
     });
 
@@ -131,19 +111,21 @@ describe("a second carried definition that sat in a list item lands as a definit
         const copy = clipboardEvent();
         handleCopy(fakePlugin(on, doc), copy as never);
         const text = copy.written["text/plain"];
-        // Today: "x[^1] y[^2]\n\n[^1]: one\n    [^2]: two".
+        // Before the fix: "x[^1] y[^2]\n\n[^1]: one\n    [^2]: two".
         expect(definedNames(text.split("\n"))).toEqual(["1", "2"]);
     });
 
     it("two definitions in an ordered list (2. ...) pasted into a plain note: both still define their footnotes", () => {
         const source = ["a[^i] b[^j] c", "", "1. [^i]: one", "2. [^j]: two"];
         const doc = copyThenPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 13 }, ["Dest text", ""], { line: 1, ch: 0 });
-        expect({ lines: doc.lines, problems: soundness(doc.lines) }).toEqual({ lines: doc.lines, problems: [] });
+        expect(doc.lines).toEqual(["Dest text", "a[^i] b[^j] c", "", "[^i]: one", "[^j]: two"]);
+        expect(soundness(doc.lines)).toEqual([]);
     });
 
     it("an in-item definition after a top-level one, into a note that has definitions: both still define their footnotes", () => {
         const source = ["a[^t] b[^j] c", "", "[^t]: top", "", "3. [^j]: third item"];
         const doc = copyThenPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 13 }, ["Dest[^d] text", "", "[^d]: dee"], { line: 0, ch: 13 });
-        expect({ lines: doc.lines, problems: soundness(doc.lines) }).toEqual({ lines: doc.lines, problems: [] });
+        expect(doc.lines).toEqual(["Dest[^d] texta[^t] b[^j] c", "", "[^d]: dee", "[^t]: top", "[^j]: third item"]);
+        expect(soundness(doc.lines)).toEqual([]);
     });
 });

@@ -1,3 +1,4 @@
+import { fakeEl } from "./popup";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MarkdownView } from "obsidian";
 import type { EditorPosition } from "obsidian";
@@ -56,21 +57,6 @@ afterAll(() => {
     dismissFootnotePopup();
     if (hadMO) delete g.MutationObserver;
 });
-
-function fakeEl(): Record<string, unknown> {
-    return {
-        offsetHeight: 0,
-        setCssProps() {},
-        addClass() {},
-        removeClass() {},
-        createDiv: () => fakeEl(),
-        querySelector: () => null,
-        contains: () => false,
-        remove() {},
-        empty() {},
-        style: {},
-    };
-}
 
 describe("the popup teardown when its own window's timers never fire", () => {
     it("settleFootnotePopupWithFeedback does not hang for ever behind a dead window's timer", async () => {
@@ -189,14 +175,14 @@ describe("the popup teardown when its own window's timers never fire", () => {
 
         // however long the user waits, the settle must finish (it is the
         // only gate every footnote command passes through). Race it
-        // against a 500 ms timer on the MAIN window, which is alive.
+        // against a 3000 ms timer on the MAIN window, which is alive.
         const settled = await Promise.race([
             settleFootnotePopupWithFeedback().then(() => true, () => true),
             new Promise<boolean>((resolve) => window.setTimeout(() => {
                 resolve(false);
             }, 3000)),
         ]);
-        // Today: false - the settle never finishes; the press that awaits
+        // Before the fix: false - the settle never finishes; the press that awaits
         // it never runs, and the "Saving the previous footnote…" toast
         // (duration 0) never hides.
         expect(settled).toBe(true);

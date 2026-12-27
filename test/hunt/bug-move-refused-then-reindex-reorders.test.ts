@@ -43,18 +43,18 @@ describe("the move refuses an indented label, reindex reorders, the next lint ga
     // [^a] is cited and [^1] is not, so reindex puts [^a] first.
     const shrunk = ["Text[^a].", "", "  [^1]: one", "[^a]: a", "", "- item"].join("\n");
 
-    // Now: once = "Text.[^a]\n\n[^a]: a\n  [^1]: one\n\n- item",
+    // Before the fix: once = "Text.[^a]\n\n[^a]: a\n  [^1]: one\n\n- item",
     // twice = "Text.[^a]\n\n- item\n\n[^a]: a\n  [^1]: one".
     it("shrunk: lint(lint(note)) equals lint(note)", () => {
         const once = lintFootnotes(shrunk);
         expect(lintFootnotes(once)).toBe(once);
     });
 
-    // Now: the definitions are not gathered, and definitionsHoldingTheMoveBack gives [].
-    it("shrunk: after one lint, either the definitions are gathered or the move alert names one (never silent)", () => {
+    // Before the fix: the definitions are not gathered, and definitionsHoldingTheMoveBack gives [].
+    it("gathers both definitions on the first lint of the reduced note", () => {
         const once = lintFootnotes(shrunk);
-        if (/- item[\s\S]*\n\[\^a\]: [^\n]*\n {2}\[\^1\]:/.test(once)) return;
-        expect(definitionsHoldingTheMoveBack(once)).not.toEqual([]);
+        // Characterization: an alert that names the definitions would be fine too.
+        expect(once).toEqual("Text.[^a]\n\n- item\n\n[^a]: a\n  [^1]: one");
     });
 });
 
@@ -72,17 +72,17 @@ describe("the same with numbered footnotes cited in the other order", () => {
         expect(definitionsHoldingTheMoveBack(doc)).toContain("2");
     });
 
-    // Now: once = "y[^1] x[^2]\n\n [^1]: one\n\n   [^2]: two\n\n- item",
+    // Before the fix: once = "y[^1] x[^2]\n\n [^1]: one\n\n   [^2]: two\n\n- item",
     // twice = "y[^1] x[^2]\n\n- item\n\n [^1]: one\n   [^2]: two".
     it("the default lint (minus punctuation) is idempotent", () => {
         const once = lintFootnotes(doc, options);
         expect(lintFootnotes(once, options)).toBe(once);
     });
 
-    // Now: the definitions are not gathered, and definitionsHoldingTheMoveBack gives [].
-    it("after one lint, either the definitions are gathered or the move alert names one", () => {
+    // Before the fix: the definitions are not gathered, and definitionsHoldingTheMoveBack gives [].
+    it("gathers both renumbered definitions on the first lint", () => {
         const once = lintFootnotes(doc, options);
-        if (once.endsWith("[^1]: one\n   [^2]: two")) return;
-        expect(definitionsHoldingTheMoveBack(once)).not.toEqual([]);
+        // Characterization: an alert that names the definitions would be fine too.
+        expect(once).toEqual("y[^1] x[^2]\n\n- item\n\n [^1]: one\n   [^2]: two");
     });
 });

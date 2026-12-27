@@ -1,5 +1,5 @@
 import { EditorPosition } from "obsidian";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
@@ -96,7 +96,6 @@ describe("unchanged by the fix", () => {
         expect(await pressOver(lines, { line: 2, ch: 0 }, { line: 3, ch: 3 })).toEqual(lines);
         expect(messages()).toEqual([PartOfListNotice]);
     });
-
 });
 
 // No text above can hold the reference here, so the whole sub-list converts
@@ -109,8 +108,4 @@ describe("converted in place", () => {
         expect(await pressOver(lines, { line: 1, ch: 0 }, { line: 2, ch: 6 })).toEqual(["-", "  [^1]", "- B", "", "[^1]: - s1", "    - s2"]);
         expect(messages()).toEqual([]);
     });
-});
-
-afterEach(() => {
-    vi.restoreAllMocks();
 });

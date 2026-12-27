@@ -2,7 +2,6 @@
 import { readNote } from "../../src/parsing/note-reading";
 import { describe, expect, it } from "vitest";
 
-
 import { removeOrphanedFootnoteDefinitions } from "../../src/linting/rules/remove-orphaned-definitions";
 
 // A setext underline directly under a definition's LAZY CONTINUATION line
@@ -42,7 +41,7 @@ describe("a quoted definition with a setext underline under its lazy continuatio
     it("quotedDefinitionEnd stops before the underlined line, like the column-0 walker", () => {
         const starts = readNote(quoted).labelLines;
         expect(starts[0]).toBe(true);
-        expect((readNote(quoted).labelOn(0)?.end ?? 0)).toBe(0);
+        expect(readNote(quoted).labelOn(0)?.end).toBe(0);
     });
 
     it("orphan deletion keeps the heading", () => {

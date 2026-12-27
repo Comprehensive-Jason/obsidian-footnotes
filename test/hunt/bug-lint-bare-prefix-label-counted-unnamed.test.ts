@@ -31,12 +31,12 @@ const FRONTMATTER = "---\nfootnote-prefix: 3.\n---\n";
 
 describe("the unnamed-reference count and a bare-prefix definition label", () => {
     it("one bare-prefix reference and its definition are ONE unnamed reference", () => {
-        // Today: 2.
+        // Before the fix: 2.
         expect(countEmptyFootnoteReferences(`${FRONTMATTER}x[^3.]\n\n[^3.]: body\n`, "3.")).toBe(1);
     });
 
     it("a bare-prefix definition with no reference is not an unnamed reference", () => {
-        // Today: 1.
+        // Before the fix: 1.
         expect(countEmptyFootnoteReferences(`${FRONTMATTER}x\n\n[^3.]: body\n`, "3.")).toBe(0);
     });
 });

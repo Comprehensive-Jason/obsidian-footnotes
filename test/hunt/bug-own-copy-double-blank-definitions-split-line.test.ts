@@ -1,9 +1,10 @@
+import { clipboardEvent, pasteTrimmingBlankLines as paste } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { resetNotices } from "../helpers/notices";
-import { handleCopy, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
+import { handleCopy, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 
 // BUG (wrong output): a copied selection that ends in its own definitions,
 // spaced by two blank lines, splits the line it is pasted into.
@@ -39,33 +40,6 @@ import { handleCopy, handlePaste, resetCarryRegister } from "../../src/commands/
 // phone keyboard's clipboard history keeps the line whole too
 // (test/whole-line-copy.test.ts holds the three routes agreeing).
 
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 const settings = { carryFootnotesOnCopy: true, enableRemoveBlankLastLines: true, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
 type Pos = { line: number; ch: number };
 
@@ -83,14 +57,6 @@ function copy(lines: string[], from: Pos, to: Pos) {
     picked[picked.length - 1] = picked[picked.length - 1].slice(0, to.ch);
     picked[0] = picked[0].slice(from.ch);
     return picked.join("\n");
-}
-
-/** Pastes `clip` into a note holding `lines` with the caret at `at`; returns the note and whether the plugin took the paste over. */
-function paste(lines: string[], at: Pos, clip: string) {
-    const doc = fakeEditor(lines, { wholeDoc: true, edits: true, cursor: at, selection: { anchor: at, head: at } });
-    const event = clipboardEvent(clip);
-    handlePaste(fakePlugin(settings, doc), event as never, doc);
-    return { lines: doc.lines.slice(), taken: event.defaultPrevented };
 }
 
 beforeEach(() => {

@@ -14,12 +14,14 @@ describe("fixed 2026-08-10: reindex cycles on definition blocks split by a refer
 
     it("reindex is idempotent (f(f(doc)) === f(doc))", () => {
         const once = reindexFootnotes(CYCLIC);
+        expect(once).toBe("[^1]: a [^3]\n\nx[^2]\n\n[^2]: c [^1]\n[^3]: b");
         expect(reindexFootnotes(once)).toBe(once);
     });
 
     it("lint with moveDefinitionsToBottom:false is idempotent", () => {
         const opt = { moveDefinitionsToBottom: false };
         const once = lintFootnotes(CYCLIC, opt);
+        expect(once).toBe("[^1]: a [^3]\n\nx[^2]\n\n[^2]: c [^1]\n[^3]: b");
         expect(lintFootnotes(once, opt)).toBe(once);
     });
 });

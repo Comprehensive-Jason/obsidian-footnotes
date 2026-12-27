@@ -21,15 +21,8 @@ import { readNote } from "../../src/parsing/note-reading";
 //    ruling). The search stops at the inline-comment line, so a closer
 //    right after it pairs with nothing: the reference after the opener
 //    stays live where Reading view hides it in the comment.
-// 3. The same for an unclosed "$$" opened mid-line: the closer line then
-//    opens a phantom math BLOCK at its own content start, dead to the end
-//    of the note, swallowing everything below.
-//
-// What the user sees: references inside real code spans and comments get
-// counted, renumbered, and alerted on as if they were live, and in the
-// math case the note's whole tail goes dead to the linter - move-to-
-// bottom refuses to run at all (endsProtected), so their definitions are
-// never gathered.
+// The math case differs. A line starting with "$$ b" opens a block
+// through the end of the note, so the lint must leave it alone (1c658e2).
 //
 // Source of truth: manual sheet 11 ("a comment-only line is still a
 // paragraph line", and B30: a wrapped code span is one span to Reading
@@ -78,10 +71,6 @@ describe("a code span / comment / math region crossing an inline %% pair line", 
     it("the math block the \"$$ b\" line opens runs to the end of the note: the lint leaves it alone", () => {
         const doc = "x $$ a\n%% c %%\n$$ b [^3]\n\n[^4]: def\n\ntext[^4]";
         const once = lintFootnotes(doc, {});
-        // the "$$ b" line closes the math opened on line 0, so "[^3]"
-        // after the closer is a live (orphaned) reference, the note ends
-        // live, and the definition is gathered at the bottom; reindex
-        // numbers the two references in order on the way
         expect(once).toBe(doc);
     });
 });

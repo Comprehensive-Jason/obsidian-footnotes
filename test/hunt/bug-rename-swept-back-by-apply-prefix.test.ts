@@ -50,7 +50,7 @@ describe("rename under an ARMED apply-prefix sweep", () => {
         expect(doc.lines[5]).toBe("[^p.5]: body");
     });
 
-    it("the prefixed rename is already what the next lint wants (nothing swept)", () => {
+    it("the next lint reindexes the renamed footnote within its prefix", () => {
         const doc = docWithPrefix();
         const plan = planFootnoteRename(doc, "p.1", "5", undefined, {
             sweepPrefix: "p.",

@@ -35,7 +35,7 @@ describe("openRegionFrom for an open link-definition label", () => {
     beforeEach(resetNotices);
 
     it("says the region starts at the line of the open '['", () => {
-        // Today: 4, the note's last line.
+        // Before the fix: 4, the note's last line.
         expect(readNote(["text here", "", "[", "", "para"]).openRegionFrom).toBe(2);
         expect(readNote(["text here", "", "[a", "", "b"]).openRegionFrom).toBe(2);
     });
@@ -45,7 +45,7 @@ describe("openRegionFrom for an open link-definition label", () => {
         const lines = ["text here", "", "[", "", "para"];
         const doc = fakeEditor(lines, { wholeDoc: true, edits: true, words: true, cursor: { line: 0, ch: 9 } });
         await insertAutonumFootnote(fakePlugin({}, doc));
-        // Today: the protected-text toast, and the note is unchanged.
+        // Before the fix: the protected-text toast, and the note is unchanged.
         expect(messages()).toEqual([]);
         expect(doc.lines[0]).toBe("text here[^1]");
         const typed = doc.lines.map((line) => (line === "[^1]: " ? "[^1]: body" : line));

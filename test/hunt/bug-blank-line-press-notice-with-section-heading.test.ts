@@ -81,7 +81,7 @@ describe("ruling B2's refusal keeps its notice with the Section heading setting 
         expect(messages()).toEqual([Formatting]);
     });
 
-    // Now: refused, the note unchanged, with "No footnote was created: it
+    // Before the fix: refused, the note unchanged, with "No footnote was created: it
     // would change how Obsidian reads the text around it."
     it("Section heading on, no heading in the note yet: the same refusal shows the block-syntax notice", async () => {
         expect(await pressAt(note, 1, 0, headingOn)).toEqual(note);
@@ -97,10 +97,10 @@ describe("ruling B2's refusal keeps its notice with the Section heading setting 
 
     it("control: Section heading on, the blank line above a table: the same notice as with it off", async () => {
         const table = ["Some text.", "", "| a | b |", "| --- | --- |", "| c | d |"];
-        await pressAt(table, 1, 0, {});
-        const off = messages().slice();
+        expect(await pressAt(table, 1, 0, {})).toEqual(table);
+        expect(messages()).toEqual([Formatting]);
         resetNotices();
-        await pressAt(table, 1, 0, headingOn);
-        expect(messages()).toEqual(off);
+        expect(await pressAt(table, 1, 0, headingOn)).toEqual(table);
+        expect(messages()).toEqual([Formatting]);
     });
 });

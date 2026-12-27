@@ -16,8 +16,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // line ("lazy" under "- item") keeps the item open and a definition
 // follows after a blank line.
 //
-// Needs a Reading-view check for the lazy-line face only: the fence face
-// follows from CommonMark directly.
+// Reading view answers for these notes are saved in pins.json under bug-scan-in-item-reader-false-negatives.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X13.
 //
@@ -42,7 +41,7 @@ function facts(doc: string) {
     return { inItem: inItemDefinitionLabels(lines), blocks: readNote(lines).blocks };
 }
 
-describe("in-item labels the reader misses", () => {
+describe("in-item labels after a fence or lazy line", () => {
     it("a label directly under a fence closed inside the item is an in-item definition, not a document-level block", () => {
         const f = facts("- item\n\n  ```\n  code\n  ```\n  [^x]: def\n\nuse[^x]");
         expect(f.inItem.map((h) => h.line)).toEqual([5]);

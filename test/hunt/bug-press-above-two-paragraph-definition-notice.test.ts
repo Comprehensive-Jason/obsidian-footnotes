@@ -16,22 +16,9 @@
 // edit would make out of nothing as formatting.
 // Origin: pre-existing (red at 34d5377 and 3a47f7a).
 
-// Annoyance: a press on the blank line
-// between the text and a footnote with a second paragraph is refused with
-// the protected-text notice.
-//
-// "Text with a long note[^1] and more." / "" / "[^1]: First paragraph." /
-// "" / "    Second paragraph." / "" / "After." The caret is on the blank
-// line 1, between the text and the definition, and the numbered key is
-// pressed. Ruling B2 (runs/gate-s3.report.md, "What a user sees change"):
-// a press on an empty line above a definition is refused with the
-// block-syntax notice ("a footnote here would break the line's formatting"),
-// and only one above indented code gets the protected-text notice. Here the
-// caret is above a definition and the notice says "footnotes can't go
-// inside code, math, or other protected text", though no code is in sight:
-// the "[^2]" the press would write makes "[^1]: First paragraph." lazy text
-// of a paragraph, so the definition's indented second paragraph would turn
-// into indented code, and check 3 (protected text) runs before check 5.
+// Inserting the reference would turn the second paragraph into code.
+// Only a press above existing indented code warrants the protected-text
+// warning. Here the formatting change is what prevents the edit (B2).
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";

@@ -1,10 +1,9 @@
+import { minimalPlugin as fakePlugin } from "./command-plugin";
 // Imported from the Kimi K3 cycle 3 hunt of 2026-09-16 (OpenCode worktree); 4 of 6 tests carry it.fails: 0 were red there and marked on import, the rest the hunter marked itself.
 import { beforeEach, describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 import { noticeCalls } from "../mocks/obsidian";
 import { resetNotices } from "../helpers/notices";
 import { MultiCaretNestedNotice } from "../helpers/toasts";
@@ -35,19 +34,6 @@ import { MultiCaretNestedNotice } from "../helpers/toasts";
 // same hole for a column-0 definition's lazy continuation.
 //
 // Settings involved: none; the multi-caret claim is always on.
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 const QUOTED = ["plain", "", "> [^q]: quoted body", "> continuation here"];
 

@@ -36,23 +36,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // as occurrence one, so "[^2]" in the body keeps its number instead of
 // becoming "[^1]".
 //
-// This is the same unknown the earlier BOM pin turns on - whether Obsidian
-// strips a leading byte order mark before parsing - but the blast radius is
-// larger, so it is worth stating on its own. If Obsidian strips it (as
-// every CommonMark implementation does), the frontmatter is real, the
-// plugin is editing protected text, and the never-destroy policy (ADR 0002)
-// is broken. If Obsidian does not strip it, Obsidian shows no properties
-// either, the "---" lines are thematic breaks, and the lint is right.
-//
-// NEEDS A LIVE CHECK: save a note with a byte order mark in front of its
-// frontmatter and see whether the Properties panel shows the properties.
-// The same probe settles spec-bom-before-line-zero-label.
-//
-// Settings involved: `Delete orphaned references` for the metadata edit,
-// `Reindex` for the numbering shift, and the per-note prefix feature (a
-// "footnote-prefix" property behind a byte order mark is not read either).
-//
-// The tests below assert the strip-the-mark reading, so they fail today.
+// The leading mark must leave both metadata and footnote numbering intact.
 
 const BOM = "﻿";
 const NOTE = `${BOM}---\nalias: see[^1] here\n---\n\nbody[^2].\n\n[^2]: d`;

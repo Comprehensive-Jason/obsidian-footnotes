@@ -37,7 +37,7 @@ describe("columns on the frontmatter closer line", () => {
         const lines = ["---", "a: 1", "---[^1]: body [^2] tail", "", "x[^1]", "", "[^2]: two"];
         const reading = readNote(lines);
         const refs = reading.referencesOn(2);
-        // Today: ["dy ["], the slice 3 characters left of "[^2]".
+        // Before the fix: ["dy ["], the slice 3 characters left of "[^2]".
         expect(refs.map((r) => lines[2].slice(r.start, r.end))).toEqual(["[^2]"]);
         expect(reading.referenceAt(2, lines[2].indexOf("[^2]") + 1)?.name).toBe("2");
     });
@@ -48,7 +48,7 @@ describe("columns on the frontmatter closer line", () => {
         const reading = readNote(lines);
         const def = reading.labelOn(2);
         expect(def?.name).toBe("2");
-        // Today: "] [^2", the slice 3 characters left of the label.
+        // Before the fix: "] [^2", the slice 3 characters left of the label.
         expect(lines[2].slice(def?.labelStart, def?.labelEnd)).toBe("[^2]:");
         expect(reading.labelsOn(2).map((l) => lines[2].slice(l.start, l.end))).toEqual(["[^2]"]);
     });
@@ -69,7 +69,7 @@ describe("columns on the frontmatter closer line", () => {
         const lines = ["---", "a: 1", "---[^1]: body [^2] tail", "", "x[^1]", "", "[^2]: two"];
         const doc = fakeEditor(lines, { wholeDoc: true, cursor: { line: 6, ch: 2 } });
         const plan = planFootnoteRename(doc, "2", "renamed");
-        // Today: "dead", the rename is refused.
+        // Before the fix: "dead", the rename is refused.
         expect(plan.kind).toBe("renamed");
         if (plan.kind === "renamed") {
             const onLine2 = plan.changes.filter((c) => c.from.line === 2);
@@ -102,7 +102,7 @@ describe("columns on the frontmatter closer line", () => {
         // blockSyntaxEnd is the column where a line's block syntax (quote
         // marker, list marker, label) ends and its text begins.
         const at = (line: string) => readNote(["---", "a: 1", line]).blockSyntaxEnd(2);
-        // The text starts after "---> ", "---- ", and "---[^1]: ". Today: [2, 2, 6].
+        // The text starts after "---> ", "---- ", and "---[^1]: ". Before the fix: [2, 2, 6].
         expect([at("---> quoted"), at("---- item"), at("---[^1]: x")]).toEqual([5, 5, 9]);
     });
 

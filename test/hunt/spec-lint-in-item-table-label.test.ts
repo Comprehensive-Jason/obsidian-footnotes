@@ -8,7 +8,7 @@ import { fakePlugin } from "../helpers/fake-plugin";
 // inside a list item: should the lint leave the table alone, as it does
 // for the same table at the left margin or in a blockquote?
 //
-// What it does now: a list item holds a table, and "[^1]: x" is typed under
+// Original report: a list item holds a table, and "[^1]: x" is typed under
 // its delimiter row, with one more row below. With Move definitions to
 // bottom off, the fix-lazy rule inserts a blank line between the delimiter
 // row and the label, splitting the item's table. The in-table alert stays
@@ -35,7 +35,7 @@ describe("spec question: a definition inside a table inside a list item", () => 
     it("the lint inserts nothing into the item's table", () => {
         const doc = "use[^1]\n\n- | a | b |\n  | - | - |\n  [^1]: x\n  | e | f |\n";
         const plugin = fakePlugin({ ...DEFAULT_SETTINGS, lintMoveToBottom: false });
-        // Today: a blank line lands between "  | - | - |" and "  [^1]: x".
+        // Before the fix: a blank line lands between "  | - | - |" and "  [^1]: x".
         expect(lintFootnotes(doc, lintOptionsFromSettings(plugin, "", doc))).toBe(doc);
     });
 });

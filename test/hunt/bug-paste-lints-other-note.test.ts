@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -32,33 +33,13 @@ import { handlePaste, resetCarryRegister } from "../../src/commands/carry-footno
 // then calls lintAfterFootnoteCreation, which lints the active tab's note
 // (workspace.getActiveViewOfType(MarkdownView)), not that editor.
 
-/** A stand-in for the browser's clipboard event: it reads `text` and records whether the hook took the event over. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 beforeEach(() => {
     resetNotices();
     resetCarryRegister();
 });
 
 describe("lint on creation after a carried paste", () => {
-    it("lints the note the paste landed in, never the active view's other note", () => {
+    it("leaves the active view's other note untouched", () => {
         // the note in the active tab behind the popover: its definition
         // sits above its reference, so Move to bottom WOULD rewrite it
         const main = fakeEditor(["[^1]: one", "", "text[^1]"], { wholeDoc: true, edits: true, cursor: { line: 2, ch: 0 } });
@@ -78,7 +59,7 @@ describe("lint on creation after a carried paste", () => {
         } as unknown as FootnotePlugin;
         handlePaste(plugin, clipboardEvent("c[^7]\n\n[^7]: seven") as never, popover);
         expect(popover.lines).toEqual(["pc[^7]", "", "[^7]: seven"]);
-        // Today: the main note is rewritten to ["text[^1]", "", "[^1]: one"]
+        // Before the fix: the main note is rewritten to ["text[^1]", "", "[^1]: one"]
         expect(main.lines).toEqual(["[^1]: one", "", "text[^1]"]);
     });
 });

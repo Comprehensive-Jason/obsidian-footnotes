@@ -83,7 +83,7 @@ describe("copy with carried definitions, then the paste-as-inline key", () => {
         stubClipboard(clip);
         const doc = fakeEditor(["x"], { wholeDoc: true, edits: true, cursor: { line: 0, ch: 1 } });
         await pasteInlineFootnote(fakePlugin({ ...base }, doc));
-        // Today: "x^[a[^1] b [^1]: one]".
+        // Before the fix: "x^[a[^1] b [^1]: one]".
         expect(doc.lines.join("\n")).not.toContain("[^1]: one]");
     });
 

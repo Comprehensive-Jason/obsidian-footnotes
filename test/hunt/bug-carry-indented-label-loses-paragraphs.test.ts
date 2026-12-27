@@ -1,10 +1,11 @@
+import { defContents } from "./definition-contents";
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { carriedInputHandler, handleCopy, handleCut, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
-import { parseObsidianNote, MarkdownNode } from "../../src/parsing/obsidian-markdown";
 
 // BUG (wrong output, near data loss): a carried definition whose label is
 // indented loses its later paragraphs.
@@ -45,26 +46,6 @@ beforeEach(() => {
 });
 
 const on = { carryFootnotesOnCopy: true };
-
-/** A stand-in for the browser's clipboard event: what was written, and whether the editor's own action was stopped. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 type Pos = { line: number; ch: number };
 
@@ -111,31 +92,6 @@ function cut(source: string[], from: Pos, to: Pos): { lines: string[]; text: str
         return { lines: doc.lines, text: t };
     }
     return { lines: doc.lines, text: ev.written["text/plain"] ?? null };
-}
-
-/** A footnote definition's content as the reader's tree holds it: every leaf's depth, type, and value, so code, paragraph, and quote differ. */
-function content(node: MarkdownNode): string[] {
-    const out: string[] = [];
-    const walk = (n: MarkdownNode, depth: number) => {
-        if (n.type === "footnoteReference") out.push(`${depth}:ref:${n.label}`);
-        else if (n.value !== undefined) out.push(`${depth}:${n.type}:${n.value.replace(/\s+/g, " ").trim()}`);
-        else if (n.type !== "paragraph" && n.type !== "text") out.push(`${depth}:${n.type}${n.ordered ? ".o" : ""}`);
-        for (const c of n.children ?? []) walk(c, depth + 1);
-    };
-    for (const c of node.children ?? []) walk(c, 0);
-    return out;
-}
-
-/** Every footnote definition in the note by lower-cased name (the last one wins, as Obsidian draws it), with its content. */
-function defContents(lines: string[]): Record<string, string[]> {
-    const { tree } = parseObsidianNote(lines.join("\n"));
-    const out: Record<string, string[]> = {};
-    const walk = (n: MarkdownNode) => {
-        if (n.type === "footnoteDefinition" && n.label) out[n.label.toLowerCase()] = content(n);
-        for (const c of n.children ?? []) walk(c);
-    };
-    walk(tree);
-    return out;
 }
 
 const T = "\t";

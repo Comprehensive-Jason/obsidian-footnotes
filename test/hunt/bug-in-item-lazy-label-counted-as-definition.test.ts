@@ -72,9 +72,11 @@ describe("a label inside a list item, directly under prose", () => {
         expect(readersOf(LAZY_ITEM).inItem).toEqual([]);
     });
 
-    it("leaves the reference in the body alerted, by one alert or the other", () => {
+    it("reports the lazy label and no orphan", () => {
         const { lazy, orphans } = readersOf(LAZY_ITEM);
-        expect([...lazy, ...orphans]).toContain("lc");
+        // Characterization: which of the two alerts names the label is pinned as it is.
+        expect(lazy).toEqual(["lc"]);
+        expect(orphans).toEqual([]);
     });
 
     it("the quoted spelling is not read as a definition either", () => {
@@ -83,7 +85,9 @@ describe("a label inside a list item, directly under prose", () => {
 
     it("the quoted spelling's reference is alerted too", () => {
         const { lazy, orphans } = readersOf(LAZY_QUOTED_ITEM);
-        expect([...lazy, ...orphans]).toContain("lb");
+        // Characterization: which of the two alerts names the label is pinned as it is.
+        expect(lazy).toEqual(["lb"]);
+        expect(orphans).toEqual([]);
     });
 
     it("control: under a blank line the in-item definition is real and nothing is alerted", () => {

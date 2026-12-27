@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -36,26 +37,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // clipboard text no longer defines [^1], and splitCarriedText (the
 // reader for the routes with no copy register) finds nothing carried.
 
-/** A stand-in for the browser's clipboard event, holding `text` to paste and recording what the hook writes. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
     return fakeEditor(lines, { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
@@ -81,7 +62,7 @@ describe("a carried definition from a list item's margin keeps being a definitio
         const doc = editor(source, { line: 0, ch: 0 }, { line: 0, ch: 5 });
         const copy = clipboardEvent();
         handleCopy(fakePlugin(on, doc), copy as never);
-        // Today: "x[^1]\n\n    [^1]: one", an indented code block.
+        // Before the fix: "x[^1]\n\n    [^1]: one", an indented code block.
         expect(definedNames(copy.written["text/plain"].split("\n"))).toEqual(["1"]);
     });
 
@@ -94,7 +75,7 @@ describe("a carried definition from a list item's margin keeps being a definitio
         resetCarryRegister();
         const dest = editor(["dest", ""], { line: 1, ch: 0 });
         const took = handlePaste(fakePlugin(on, dest), clipboardEvent(copy.written["text/plain"]) as never, dest);
-        // Today: false; the editor's own paste lands "    [^1]: one" as code.
+        // Before the fix: false; the editor's own paste lands "    [^1]: one" as code.
         expect(took).toBe(true);
     });
 });

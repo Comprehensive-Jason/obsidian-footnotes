@@ -1,3 +1,4 @@
+import { clipboardEvent as clip } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -33,26 +34,6 @@ import { planCarriedPaste } from "../../src/commands/carry-footnotes";
 // out of the quote, reads "one two". The two never match.
 
 type Pos = { line: number; ch: number };
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clip(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (t: string) => (t === "text/plain" ? text : ""),
-            setData: (t: string, v: string) => {
-                event.written[t] = v;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 /** Pastes `text` into a note holding `dest` with the caret at `at`; returns the note's lines. */
 function paste(dest: string[], at: Pos, text: string) {

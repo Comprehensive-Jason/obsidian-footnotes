@@ -46,10 +46,10 @@ describe("a label-shaped last row of a pipeless table over a '===' paragraph", (
         expect(reading.lineBlocks[3]).toBe("^paragraph");
     });
 
-    // Now the "===" line is gone from the result. Keeping it, or refusing
-    // the deletion, would both be acceptable.
-    it("Delete footnote everywhere keeps the '===' line (or refuses)", () => {
+    // Before the fix: the "===" line was gone from the result.
+    it("Delete footnote everywhere keeps the '===' line", () => {
         const plan = deleteFootnoteEverywhere(Lines.join("\n"), "1") as { kind: string; markdown?: string };
-        expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes("===")).toBe(true);
+        // Characterization: a refusal would keep the text safe too.
+        expect(plan).toMatchObject({ kind: "deleted", markdown: "a | b\n--- | ---\n\n===\n\nMore" });
     });
 });

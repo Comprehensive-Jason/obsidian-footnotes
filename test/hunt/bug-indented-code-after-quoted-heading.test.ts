@@ -41,7 +41,7 @@ function liveFlags(lines: string[]): boolean[] {
     return readNote(lines).protectedLines.map((p) => !p);
 }
 
-describe("indented code after a quoted heading or thematic break is misread as live text", () => {
+describe("indented code after a quoted heading or thematic break", () => {
     it("document-level heading and thematic break set the boundary (control)", () => {
         expect(liveFlags(["# H", "    code[^1]"])).toEqual([true, false]);
         expect(liveFlags(["---", "    code[^1]"])).toEqual([true, false]);
@@ -81,13 +81,13 @@ describe("indented code after a quoted heading or thematic break is misread as l
     });
 });
 
-describe("what the misreading does through the lint", () => {
-    it("punctuation rule rewrites the code line", () => {
+describe("lint preserves the indented code", () => {
+    it("punctuation rule preserves the code line", () => {
         const doc = "> ---\n>     see [^1]. end";
         expect(footnoteAfterPunctuation(doc)).toBe(doc);
     });
 
-    it("delete orphaned references deletes text inside the code block", () => {
+    it("delete orphaned references preserves the code block", () => {
         const doc = "> # Notes\n>     see [^1] in code";
         expect(removeOrphanedFootnoteReferences(doc)).toBe(doc);
     });

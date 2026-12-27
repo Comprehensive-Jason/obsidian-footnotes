@@ -29,13 +29,8 @@ import { footnoteAfterPunctuation } from "../../src/linting/rules/footnote-after
 describe("before: two references separated by closing marks", () => {
     it("(see “this[^1]”[^2]) next settles in one pass", () => {
         const once = footnoteAfterPunctuation("(see “this[^1]”[^2]) next", "before");
+        expect(once).toBe("(see “this”)[^1][^2] next");
         expect(footnoteAfterPunctuation(once, "before")).toBe(once);
-    });
-});
-
-describe("before: the one-pass result", () => {
-    it("(see “this[^1]”[^2]) next gives both references after the bracket in one lint", () => {
-        expect(footnoteAfterPunctuation("(see “this[^1]”[^2]) next", "before")).toBe("(see “this”)[^1][^2] next");
     });
 
     it("control: under after the same line keeps both inside the bracket, as before the fix", () => {

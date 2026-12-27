@@ -89,7 +89,7 @@ describe("the vim jump point of a press whose definition lands above the caret",
         expect(doc.lines[5]).toBe("[^2]: ");
         expect(doc.lines[9]).toBe("More[^2] prose here.");
         expect(vimJumps).toHaveLength(1);
-        // Today: line 8, the blank line above "More[^2] prose here.".
+        // Before the fix: line 8, the blank line above "More[^2] prose here.".
         expect(vimJumps[0].from.line).toBe(9);
     });
 

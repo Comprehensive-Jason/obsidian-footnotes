@@ -39,11 +39,7 @@ describe("startOfWordOffset crosses an apostrophe or dot between word characters
         expect(startOfWordOffset("example.com", 8)).toBe(0);
     });
 
-    // OPEN 2026-09-16: offset 3 is the word's TRAILING dot (nothing but a
-    // space after it), which the word model does not count as part of the
-    // word; the end walk reaches it only through the landing convention
-    // (punctuation after the word). Whether a selection that starts at a
-    // trailing dot should grow back over the word is a ruling for Jason.
+    // A trailing dot also expands back to the start of the word (ruling 3, 2026-09-20).
     it("a selection starting after the dot in \"U.S.\" grows to the word's start", () => {
         expect(startOfWordOffset("U.S. Senate", 3)).toBe(0);
     });

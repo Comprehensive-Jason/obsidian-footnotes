@@ -44,6 +44,6 @@ describe("a carried rename lands on a name the pasted body already uses", () => 
         const plan = planCarriedPaste("x[^1]\n\n[^1]: other", "a[^1] b[^2]\n\n[^2]: two", [one("1", "[^1]: uno")]);
         // The carried [^1] must not become [^2], which the body already
         // defines as "two".
-        expect(plan.body).not.toContain("a[^2]");
+        expect(plan.body).toBe("a[^3] b[^2]\n\n[^2]: two");
     });
 });

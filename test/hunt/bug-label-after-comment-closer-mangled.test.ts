@@ -50,7 +50,7 @@ const PERCENT_QUOTED = "x[^1]\n\n> %%\n> hidden\n> %% [^1]: freed";
 
 const lineOf = (doc: string, index: number) => doc.split("\n")[index];
 
-describe("the punctuation rule rewrites a label that follows a comment closer", () => {
+describe("the punctuation rule preserves labels after comment closers", () => {
     it("a label after a multi-line HTML closer keeps its own colon", () => {
         expect(footnoteAfterPunctuation(HTML_MULTI)).toBe(HTML_MULTI);
     });
@@ -81,7 +81,7 @@ describe("the punctuation rule rewrites a label that follows a comment closer", 
     });
 });
 
-describe("orphaned-reference deletion cuts the label's own brackets", () => {
+describe("orphaned-reference deletion preserves the label's own brackets", () => {
     it("the %% shape is left alone completely", () => {
         expect(removeOrphanedFootnoteReferences(PERCENT)).toBe(PERCENT);
     });

@@ -1,3 +1,4 @@
+import { PREFIXES } from "../helpers/prefixes";
 import { describe, expect, it } from "vitest";
 
 import { lintFootnotes, lintOptionsFromSettings } from "../../src/linting/linter";
@@ -32,7 +33,7 @@ import { fakePlugin } from "../helpers/fake-plugin";
 describe("Numbered with Apply prefix off", () => {
     // The prefixes vary their separator, as every prefix test does (Jason's
     // ruling, 2026-08-08).
-    for (const prefix of ["2-", "2~", "3=", "4_", "ch2*", "a$", "2."]) {
+    for (const prefix of PREFIXES) {
         it(`characterization: prefixed footnotes are renumbered like any other (${prefix})`, () => {
             const plugin = fakePlugin({ ...DEFAULT_SETTINGS, footnoteNaming: "numbered", enableFootnotePrefix: true, lintApplyPrefix: false });
             const md = ["---", `footnote-prefix: ${prefix}`, "---", `a[^${prefix}1] b[^x]`, "", `[^${prefix}1]: one`, "[^x]: ex"].join("\n");

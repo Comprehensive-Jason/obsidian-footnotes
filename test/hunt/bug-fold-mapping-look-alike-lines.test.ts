@@ -77,7 +77,7 @@ describe("a folded section in a note whose definitions read alike once their nam
             "Text of section 2.[^7]",
         ]);
         // "# S1" was folded over lines 10 to 17; it is line 4 now, and its
-        // section runs to line 7. Today: [{ from: 10, to: 14 }], a fold that
+        // section runs to line 7. Before the fix: [{ from: 10, to: 14 }], a fold that
         // starts on S2's paragraph and hides it and three definitions, while
         // S1 comes back open.
         expect(mapFoldLines([{ from: 10, to: 17 }], lineDiffChanges(IBID_NOTE, after), IBID_NOTE)).toEqual([{ from: 4, to: 7 }]);
@@ -85,7 +85,7 @@ describe("a folded section in a note whose definitions read alike once their nam
 
     it("another pane's caret on the folded heading follows the heading", () => {
         const after = lintFootnotes(IBID_NOTE, {});
-        // Today: 10, S2's paragraph.
+        // Before the fix: 10, S2's paragraph.
         expect(lineMapper(lineDiffChanges(IBID_NOTE, after), IBID_NOTE)(10)).toBe(4);
     });
 });

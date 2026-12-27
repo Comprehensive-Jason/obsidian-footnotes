@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readNote } from "../../src/parsing/note-reading";
 
-
 // BUG (wrong output): a code fence inside a list item inside a blockquote
 // never ends with its item, so it hides the rest of the quote.
 //
@@ -12,8 +11,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // ended. The plugin still reads "> [^1]: x" as code: footnote 1 has no
 // definition to it, and the lint and the commands leave the line alone.
 //
-// Needs a Reading-view check: the unquoted list-item case was probed, the
-// quoted one has not been yet.
+// Reading view answers for these notes are saved in pins.json under bug-scan-quoted-list-fence-outlives-item.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X3.
 //
@@ -30,7 +28,7 @@ describe("a fence inside a quoted list item", () => {
     it("ends at the quoted line under the item's margin after a blank quote line", () => {
         const lines = "> - item\n>\n>   ```\n>   code\n>\n> [^1]: x\n\nuse[^1]".split("\n");
         const reading = readNote(lines);
-        const starts = readNote(lines).labelLines;
+        const starts = reading.labelLines;
         expect(reading.protectedLines[5]).toBe(false);
         expect(starts[5]).toBe(true);
     });

@@ -21,6 +21,9 @@ import { deleteFootnoteEverywhere } from "../../src/commands/delete-footnote";
 // paragraph and a one-item list, while "Sources:\n-" is
 // "<h2>Sources:</h2>" (an empty list item cannot interrupt a paragraph).
 // The plugin's own blockEnder reads it as a heading too.
+// That is a "-" with nothing after it. With the space kept, Obsidian's Reading
+// view shows an empty bullet (rule B7, docs/obsidian-reading-rules.md), so the
+// tests below expect "- ".
 //
 // Cause: cutOne, shared with the orphan-reference rule, empties the item,
 // and the readsDifferently guard does not notice that the line above
@@ -35,11 +38,11 @@ function md(lines: string[], name: string): string {
 describe("cutting a reference that is a bullet's whole content under a paragraph", () => {
     it("does not make the paragraph a heading", () => {
         const out = md(["Sources:", "- [^1]", "", "[^1]: x"], "1");
-        expect(out).not.toBe("Sources:\n-");
+        expect(out).toBe("Sources:\n- ");
     });
 
     it("the quoted twin: '> Sources:' over '> - [^1]'", () => {
         const out = md(["> Sources:", "> - [^1]", "", "[^1]: x"], "1");
-        expect(out).not.toBe("> Sources:\n> -");
+        expect(out).toBe("> Sources:\n> - ");
     });
 });

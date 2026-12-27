@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor, FakeEditor } from "../helpers/fake-editor";
@@ -55,25 +56,6 @@ import { handleCut, handlePaste, resetCarryRegister } from "../../src/commands/c
 // only for a paragraph (a line that started one may come to carry on the
 // one above it), never for a list, so the gate refuses the paste.
 
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 type Pos = { line: number; ch: number };
 const settings = { carryFootnotesOnCopy: true, lintOnFootnoteCreation: false };
 /** A fake plugin whose active note is `doc`. */

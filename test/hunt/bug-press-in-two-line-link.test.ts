@@ -1,9 +1,10 @@
+import { InsideLinkNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import type { FootnotePlacement } from "../../src/parsing/landing";
 import { readNote } from "../../src/parsing/note-reading";
-import { resetNotices } from "../helpers/notices";
+import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 
@@ -86,6 +87,7 @@ describe.each(["after", "none"] as const)("a link whose text runs over a line br
         const lines = ["I said [some text", "more](http://u) here"];
         const doc = await press(lines, 10, placement);
         // Before the fix: ["I said [some[^1] text", "more](http://u) here", "", "[^1]: "]
+        expect(doc.lines).toEqual(["I said [some text", "more](http://u)[^1] here", "", "[^1]: "]);
         expect(referenceOutsideLinks(doc.lines)).toBe(true);
     });
 
@@ -95,6 +97,8 @@ describe.each(["after", "none"] as const)("a link whose text runs over a line br
         expect(drawnLinks(lines)).toBe(1);
         const doc = await press(lines, 10, placement);
         // Before the fix: ["I said [some[^1]", "text] here", ...]: no link drawn.
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([InsideLinkNotice]);
         expect(drawnLinks(doc.lines)).toBe(1);
     });
 });

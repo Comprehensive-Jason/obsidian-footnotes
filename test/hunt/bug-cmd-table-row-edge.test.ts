@@ -1,15 +1,11 @@
+import { fakePlugin } from "./command-plugin";
 // Imported from the KIMI sweep of 2026-09-13 (T3 Code worktree); 3 of 3 tests were red there and carry it.fails.
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { noticeCalls } from "../mocks/obsidian";
-import { resetNotices } from "../helpers/notices";
-import {
-    fakeEditor as sharedFakeEditor,
-    FakeEditor,
-} from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { messages, resetNotices } from "../helpers/notices";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 
 // A user in source mode (no cell sub-editor; the main-editor path) puts the
 // caret at a table row's outer edge and presses the numbered key. Nothing in
@@ -28,21 +24,6 @@ import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 // delimiter row's dashes). The born-dead verification cannot see any of this
 // because the scanner treats a table line as ordinary live text.
 
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
-
 const TABLE = ["| H | I |", "| --- | --- |", "| a | b |"];
 
 describe("a caret press at a table row's outer edge (main-editor path)", () => {
@@ -54,9 +35,9 @@ describe("a caret press at a table row's outer edge (main-editor path)", () => {
         });
         resetNotices();
         await insertAutonumFootnote(fakePlugin(doc));
-        // a refusal (any notice, line untouched) or a landing inside the
-        // row's cells both satisfy this; landing past the closing pipe does not
-        expect(doc.lines[2].endsWith("|[^1]")).toBe(false);
+        expect(doc.lines).toEqual(TABLE);
+        // Characterization: landing inside the row's cells would be fine too.
+        expect(messages()).toEqual(["No footnote was created: the cursor is at the edge of a table row, outside its cells. Put it inside a cell."]);
     });
 
     it("does not prepend the reference before the row's opening pipe", async () => {
@@ -67,7 +48,9 @@ describe("a caret press at a table row's outer edge (main-editor path)", () => {
         });
         resetNotices();
         await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines[2].startsWith("[^1]")).toBe(false);
+        expect(doc.lines).toEqual(TABLE);
+        // Characterization: landing inside the row's cells would be fine too.
+        expect(messages()).toEqual(["No footnote was created: the cursor is at the edge of a table row, outside its cells. Put it inside a cell."]);
     });
 
     it("does not splice the reference into the delimiter row's dashes", async () => {
@@ -78,7 +61,6 @@ describe("a caret press at a table row's outer edge (main-editor path)", () => {
         });
         resetNotices();
         await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines[1].includes("[^1]")).toBe(false);
         expect(doc.lines[1]).toBe(TABLE[1]);
         expect(noticeCalls.length).toBeGreaterThan(0);
     });

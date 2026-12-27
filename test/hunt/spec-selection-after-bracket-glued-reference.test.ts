@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Modal } from "obsidian";
 
 import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
@@ -6,7 +7,6 @@ import { fakePlugin } from "../helpers/fake-plugin";
 import { insertAutonumFootnote, insertInlineFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { absorbLeadingSpace } from "../../src/commands/selection-footnote";
 import { readNote } from "../../src/parsing/note-reading";
-import { InsideLinkNotice } from "../helpers/toasts";
 
 // spec question: when the user selects the words right after bracketed
 // text or a bare web address and presses the numbered or named key, should
@@ -104,9 +104,15 @@ describe("a selection right after bracketed text", () => {
     });
 
     // Before the ruling: refused with the link notice before the name dialog opened.
-    it("spec: the named key is not refused with the link notice", async () => {
-        await convert("He was right [sic] about it.", "about it.", insertNamedFootnote);
-        expect(messages()).not.toContain(InsideLinkNotice);
+    it("the named key opens the name dialog after bracketed text", async () => {
+        const open = vi.spyOn(Modal.prototype, "open");
+        try {
+            await convert("He was right [sic] about it.", "about it.", insertNamedFootnote);
+            expect(open).toHaveBeenCalledOnce();
+            expect(messages()).toEqual([]);
+        } finally {
+            open.mockRestore();
+        }
     });
 });
 

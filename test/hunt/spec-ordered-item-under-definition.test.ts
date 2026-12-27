@@ -3,7 +3,6 @@
 // GLM 5.3 Flash cycle 9 hunt of 2026-09-16 (this worktree); the red test carries it.fails.
 import { describe, expect, it } from "vitest";
 
-
 import { readNote } from "../../src/parsing/note-reading";
 
 // SPEC QUESTION: does a NON-1 ordered item line directly under a footnote
@@ -58,18 +57,17 @@ describe("spec: a non-1 ordered item line under a definition", () => {
         // reading, while findDefinitionBlocks ended the block at line 2 - the
         // two walks disagree, which is the inconsistency above
         expect(reading.protectedLines[5]).toBe(false);
-        expect(readNote(lines).blocks.map((b) => [b.start, b.end])).toEqual([[2, 5]]);
+        expect(reading.blocks.map((b) => [b.start, b.end])).toEqual([[2, 5]]);
     });
 
     it("control: a literal 1. item DOES end the block (both walks agree)", () => {
         const doc = "text[^1] here\n\n[^1]: body\n1. item text\n\n    chunk";
         const lines = doc.split("\n");
         const reading = readNote(lines);
-        expect(readNote(lines).blocks.map((b) => [b.start, b.end])).toEqual([[2, 2]]);
+        expect(reading.blocks.map((b) => [b.start, b.end])).toEqual([[2, 2]]);
         // "1. item" interrupts, so the reading's own definition state closed
         // too: the chunk after the blank continues the LIST item, and no
         // footnote definition is open for it
         expect(reading.protectedLines[5]).toBe(false);
-        expect(readNote(doc.split("\n")).blocks.every((b) => b.end < 3)).toBe(true);
     });
 });

@@ -1,11 +1,10 @@
+import { fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { noticeCalls } from "../mocks/obsidian";
 import { resetNotices } from "../helpers/notices";
-import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
-import FootnotePlugin from "../../src/main";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 import { selectionPressHandled } from "../../src/commands/selection-footnote";
 import { pasteInlineFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { ProtectedSelectionNotice } from "../../src/commands/selection-footnote";
@@ -28,21 +27,6 @@ import { ProtectedCreationNotice } from "../helpers/toasts";
 // carry the identical open-only check.
 
 const BEFORE = "before cost $ here$y] after";
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 beforeEach(() => {
     resetNotices();

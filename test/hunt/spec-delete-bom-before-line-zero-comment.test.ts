@@ -9,7 +9,7 @@ import { lintFootnotes } from "../../src/linting/linter";
 // very start of a file. It sits in front of line 0, so a construct that has
 // to start that line is, to the plugin's scanner, no longer at its start.
 //
-// What it does now: the scanner misses the opener on line 0 and takes the
+// Original report: the scanner misses the opener on line 0 and takes the
 // CLOSER two lines down for an opener, so the region runs on to the end of
 // the note and swallows the real prose and footnotes below it. With a
 // label inside the comment and Delete orphaned definitions on, the lint
@@ -46,7 +46,7 @@ const BOM = "\ufeff";
 describe("spec question: a byte order mark in front of a line-0 %% comment opener", () => {
     it("Delete orphaned definitions never deletes the prose below the comment", () => {
         const withLabel = [BOM + "%%", "[^1]: x", "%%", "", "Real prose here[^2] that matters.", "", "[^2]: two"].join("\n");
-        // Today: the whole note after line 0 is deleted, leaving only the
+        // Before the fix: the whole note after line 0 is deleted, leaving only the
         // byte order mark and "%%".
         expect(lintFootnotes(withLabel, { removeOrphanedDefinitions: true })).toContain("Real prose here");
     });

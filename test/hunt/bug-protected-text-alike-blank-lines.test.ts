@@ -46,8 +46,8 @@ import { readNote } from "../../src/parsing/note-reading";
 /** The note's definition names, in order. */
 const names = (text: string): string[] => readNote(text.split("\n")).definitions.map((d) => d.name);
 
-describe("a lazy %% tail blocks the merge and the reindex swap", () => {
-    // Now: false.
+describe("merge and reindex with a lazy %% tail", () => {
+    // Before the fix: false.
     it("the root: the result gate passes a %% tail moved up the note (it was protectedTextAlike until stage 3 of the result gate design)", () => {
         const before = "Text[^1] and[^2].\n\n[^2]: one\n[^1]: two\n%%".split("\n");
         const after = "Text[^1] and[^2].\n\n[^1]: two\n%%\n\n[^2]: one".split("\n");
@@ -58,19 +58,20 @@ describe("a lazy %% tail blocks the merge and the reindex swap", () => {
         expect(judgeEdit(before, after, {})).toEqual({ pass: true });
     });
 
-    // Now: ["2", "1"]. At 4572859: "Text[^1] and[^2].\n\n[^1]: two\n%%\n\n[^2]: one".
+    // Before the fix: ["2", "1"]. At 4572859: "Text[^1] and[^2].\n\n[^1]: two\n%%\n\n[^2]: one".
     it("reindex puts the definitions in reference order when the last one ends in a %% line", () => {
         const out = reindexFootnotes("Text[^2] and[^1].\n\n[^1]: one\n[^2]: two\n%%");
         expect(names(out)).toEqual(["1", "2"]);
     });
 
-    // Now: the first lint only moves the copies to the bottom,
+    // Before the fix: the first lint only moves the copies to the bottom,
     // "Text[^a]\n\nMiddle\n\n[^a]: one\n[^a]: two\n%%", and the second
     // merges them into "[^a]: one", "    two", "%%". The duplicate alert
     // says nothing in between, since by then the merge would go through.
     it("merge on: the lint settles a note whose last copy ends in a %% line", () => {
         const note = "Text[^a]\n\n[^a]: one\n\nMiddle\n\n[^a]: two\n%%";
         const once = lintFootnotes(note, { mergeDuplicateDefinitions: true });
+        expect(once).toBe("Text[^a]\n\nMiddle\n\n[^a]: one\n    two\n%%");
         expect(lintFootnotes(once, { mergeDuplicateDefinitions: true })).toBe(once);
     });
 });

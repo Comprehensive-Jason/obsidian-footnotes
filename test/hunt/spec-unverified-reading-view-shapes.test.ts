@@ -75,7 +75,7 @@ describe("spec: a single-letter URI scheme is not an autolink, so the [^1] insid
 // destructive half).
 
 describe("spec: a bare <span> line opens a type-7 HTML block", () => {
-    it("the scan counts [^1] inside the span block as live", () => {
+    it("the scan ignores [^1] inside the span block", () => {
         const doc = "<span>\nbody [^1] here\n</span>\n\n[^1]: def";
         const lines = doc.split("\n");
         const occurrences = readNote(lines).referencesOn(1);
