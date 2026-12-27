@@ -1,6 +1,8 @@
+import { DEFAULT_SETTINGS } from "../../src/settings";
+import { fakePlugin } from "../helpers/fake-plugin";
 import { describe, expect, it } from "vitest";
 
-import { lintFootnotes, LintOptions } from "../../src/linting/linter";
+import { lintFootnotes, lintOptionsFromSettings } from "../../src/linting/linter";
 import { judgeEdit } from "../../src/editor/result-gate";
 import { parseObsidianNote, MarkdownNode } from "../../src/parsing/obsidian-markdown";
 
@@ -51,22 +53,10 @@ import { parseObsidianNote, MarkdownNode } from "../../src/parsing/obsidian-mark
 // lines around an edit keep their block shape) does not compare such
 // lines, so the join passes. The same edit with no rename is refused.
 
-// The settings' defaults (src/settings.ts DEFAULT_SETTINGS).
-const defaults: LintOptions = {
-    fixPunctuation: true,
-    placement: "after",
-    fixLazyDefinitions: true,
-    moveDefinitionsToBottom: true,
-    reindex: true,
-    reindexOptions: { renumberNamedFootnotes: false, nameNumberedFootnotes: false },
-    removeOrphanedReferences: false,
-    removeOrphanedDefinitions: false,
-    mergeDuplicateDefinitions: false,
-    orphanSafePrefix: "",
-    applyNotePrefix: false,
-    sectionHeading: "",
-    removeEmptySectionHeading: false,
-};
+function lintWithDefaults(note: string) {
+    const options = lintOptionsFromSettings(fakePlugin({ ...DEFAULT_SETTINGS }), "", note);
+    return lintFootnotes(note, options);
+}
 
 /** The lists the note draws at the top level, each as its kind, its item count, and whether it is loose, from the tree remark-parse 8 builds (the parser Obsidian uses). */
 function lists(text: string): string[] {
@@ -90,13 +80,13 @@ describe("the default lint, a rename, and a definition between two lists", () =>
     // fall.[^2]", one loose list of three, with "[^src]: Smith 2020." moved
     // to the bottom.
     it("bullets: the lint keeps the two lists apart", () => {
-        const after = lintFootnotes(everyday, defaults);
+        const after = lintWithDefaults(everyday);
         expect(lists(after), JSON.stringify(after.split("\n"))).toEqual(["bullets, 1 items", "bullets, 2 items"]);
     });
 
     it("control: numbered lists, the lint keeps the second list numbered from 1", () => {
         const note = ["Steps[^src]:", "", "1. Mix[^3].", "2. Rest.", "", "[^src]: From the manual.", "", "1. Bake[^1].", "2. Cool.", "", "[^3]: By hand.", "[^1]: At 200 degrees."].join("\n");
-        const after = lintFootnotes(note, defaults);
+        const after = lintWithDefaults(note);
         expect(lists(after), JSON.stringify(after.split("\n"))).toEqual(["ordered from 1, 2 items", "ordered from 1, 2 items"]);
     });
 
@@ -104,7 +94,7 @@ describe("the default lint, a rename, and a definition between two lists", () =>
     // "- two.[^1]", "", "[^a]: A.", "[^1]: B.", one loose list of two.
     it("smallest: a footnote the lint renumbers, cited in both lists", () => {
         const note = ["Intro[^a].", "", "- one[^2].", "", "[^a]: A.", "", "- two[^2].", "", "[^2]: B."].join("\n");
-        const after = lintFootnotes(note, defaults);
+        const after = lintWithDefaults(note);
         expect(lists(after), JSON.stringify(after.split("\n"))).toEqual(["bullets, 1 items", "bullets, 1 items"]);
     });
 
@@ -126,7 +116,7 @@ describe("the default lint, a rename, and a definition between two lists", () =>
             "[^1]: Probe at 1 m.",
             "[^3]: Refractometer.",
         ].join("\n");
-        const after = lintFootnotes(note, defaults);
+        const after = lintWithDefaults(note);
         expect(lists(after), JSON.stringify(after.split("\n"))).toEqual(["bullets, 2 items", "bullets, 2 items"]);
     });
 });

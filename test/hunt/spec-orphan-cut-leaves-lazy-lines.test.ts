@@ -1,3 +1,4 @@
+import { PREFIXES } from "../helpers/prefixes";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { deleteFootnote } from "../../src/commands/delete-footnote";
@@ -55,7 +56,7 @@ describe("the lines under a cut definition's label that are not indented stay", 
         expect(lint(once)).toBe(once);
     });
 
-    it.each(["2-", "2~", "3=", "4_", "ch2*", "a$", "2."])("with the prefix %s", (prefix) => {
+    it.each(PREFIXES)("with the prefix %s", (prefix) => {
         const note = `Prose above.\n[^${prefix}7]: typed here\nNext line.`;
         const once = lint(note, { ...On, enableFootnotePrefix: true });
         expect(once).toBe("Prose above.\n\nNext line.");
