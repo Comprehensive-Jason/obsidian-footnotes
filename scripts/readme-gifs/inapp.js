@@ -167,30 +167,22 @@
     };
     G.endStyle = () => document.getElementById("gif-style")?.remove();
 
-    // capture region in DIPs: the editor pane, its readable text column, or
-    // the whole window; `maxHeight` trims the empty bottom of a tall pane
-    G.region = (mode, maxHeight) => {
-        const v = G.view();
-        let el = v.contentEl;
-        let pad = 0;
-        if (mode === "window") el = document.body;
-        if (mode === "column") {
-            el = v.contentEl.querySelector(".cm-sizer") || v.contentEl;
-            pad = 28;
-        }
-        const r = el.getBoundingClientRect();
-        const x = Math.max(0, Math.round(r.left - pad));
-        const width = Math.min(Math.round(r.width + 2 * pad), Math.round(window.innerWidth - x));
+    // capture region in DIPs: the editor pane; `maxHeight` trims the empty
+    // bottom of a tall one
+    G.region = (maxHeight) => {
+        const r = G.view().contentEl.getBoundingClientRect();
+        const x = Math.max(0, Math.round(r.left));
+        const width = Math.min(Math.round(r.width), Math.round(window.innerWidth - x));
         const height = Math.min(Math.round(r.height), maxHeight || Math.round(r.height));
         return { x, y: Math.round(r.top), width, height };
     };
 
-    G.startRecording = (name, fps, mode, maxHeight) => {
+    G.startRecording = (name, maxHeight) => {
         G.recordingRun = G.run;
         G.name = name;
         G.frames = [];
         G.beginStyle();
-        G.rect = G.region(mode || "editor", maxHeight);
+        G.rect = G.region(maxHeight);
         G.t0 = performance.now();
         // capturePage grabs a frame the compositor painted AFTER the call
         // (about 80 ms later), and typing carries on in between, so a caret
@@ -213,7 +205,7 @@
             } finally {
                 busy = false;
             }
-        }, Math.round(1000 / (fps || 8)));
+        }, 1000 / 8);
     };
 
     G.stopRecording = async () => {
@@ -246,7 +238,7 @@
     // Keyviz-style key overlay, bottom center of the recorded region
     G.key = (keys, caption, ms) => {
         document.querySelectorAll(".gif-key-overlay").forEach((e) => e.remove());
-        const rect = G.rect || G.region("editor");
+        const rect = G.rect || G.region();
         const el = document.body.createDiv("gif-key-overlay");
         Object.assign(el.style, {
             position: "fixed",
@@ -420,17 +412,6 @@
         await app.vault.adapter.writeBinary(path, png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength));
         return path;
     };
-    G.rectOf = (el, pad) => {
-        const r = el.getBoundingClientRect();
-        const p = pad || 0;
-        return {
-            x: Math.max(0, Math.round(r.left - p)),
-            y: Math.max(0, Math.round(r.top - p)),
-            width: Math.round(r.width + 2 * p),
-            height: Math.round(r.height + 2 * p),
-        };
-    };
-
     G.waitFor = async (fn, ms) => {
         const t = Date.now();
         while (Date.now() - t < (ms || 8000)) {

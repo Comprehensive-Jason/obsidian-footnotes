@@ -9,7 +9,7 @@
         const l3 = "Temperatures stayed in range all week and the buoy log agrees with the divers.";
         await G.setNote("# Field notes\n\n" + l1 + "\n\n" + l2 + "\n\n" + l3, { line: 2, ch: 0 });
         await G.sleep(600);
-        G.startRecording("selection", 8, "editor", 480);
+        G.startRecording("selection", 480);
         await G.sleep(900);
 
         // 1. numbered: the second sentence of line 1

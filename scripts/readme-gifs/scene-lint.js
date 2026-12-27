@@ -21,7 +21,7 @@
         ].join("\n");
         await G.setNote(body, { line: 2, ch: 0 });
         await G.sleep(600);
-        G.startRecording("lint", 8, "editor", 560);
+        G.startRecording("lint", 560);
         await G.sleep(3000);
         await G.press(S.LINT, ["Ctrl", "P"], "Lint footnotes (command palette)");
         await G.sleep(5000);
