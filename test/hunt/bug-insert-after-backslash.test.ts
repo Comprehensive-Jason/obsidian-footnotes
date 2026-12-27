@@ -1,7 +1,7 @@
+import { fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import {
     insertAutonumFootnote,
     insertInlineFootnote,
@@ -10,7 +10,6 @@ import {
     fakeEditor as sharedFakeEditor,
     FakeEditor,
 } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 
 // Found by the command-press property suite (2026-08-12, shrunk from
 // "\[^81]. alpha[^1].", caret between "\" and "["): inserting a footnote
@@ -24,21 +23,6 @@ import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 
 function fakeEditor(lines: string[], cursor: EditorPosition): FakeEditor {
     return sharedFakeEditor(lines, { cursor, edits: true, wholeDoc: true });
-}
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
 }
 
 describe("insertion directly after an escaping backslash (bug-insert-after-backslash)", () => {

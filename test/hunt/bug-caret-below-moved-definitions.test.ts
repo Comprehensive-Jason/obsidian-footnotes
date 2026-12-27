@@ -1,4 +1,4 @@
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { caretAfter } from "./caret";
 import { describe, expect, it } from "vitest";
 
 import { lineDiffChanges, lineMapper } from "../../src/editor/document-diff";
@@ -33,18 +33,6 @@ import { lintFootnotes } from "../../src/linting/linter";
 // approved later subtask) also finds a longest common subsequence, so it
 // will not fix this on its own; the diff has to prefer keeping the line
 // the caret is on.
-
-/** Where a caret at (line, ch) of `before` ends up in a real CodeMirror state after the write-back edits that turn it into `after`. */
-function caretAfter(before: string, after: string, line: number, ch: number) {
-    let state = EditorState.create({ doc: before });
-    state = state.update({ selection: EditorSelection.cursor(state.doc.line(line + 1).from + ch) }).state;
-    const changes = lineDiffChanges(before, after);
-    const next = state.update({ changes: changes.map((c) => ({ from: c.from, to: c.to, insert: c.text })) }).state;
-    expect(next.doc.toString()).toBe(after);
-    const head = next.selection.main.head;
-    const at = next.doc.lineAt(head);
-    return { line: at.number - 1, ch: head - at.from, text: at.text };
-}
 
 const TYPING = "More text[^2][^3] and I am typing here";
 const NOTE = ["# Part one", "Text.[^1]", "", "[^1]: one", "[^2]: two", "[^3]: three", "", TYPING].join("\n");

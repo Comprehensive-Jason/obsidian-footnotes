@@ -1,10 +1,9 @@
+import { minimalPlugin as fakePlugin } from "./command-plugin";
 // Imported from the Kimi K3 cycle 3 hunt of 2026-09-16 (OpenCode worktree); 2 of 4 tests carry it.fails: 0 were red there and marked on import, the rest the hunter marked itself.
 import { beforeEach, describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 import { noticeCalls } from "../mocks/obsidian";
 import { resetNotices } from "../helpers/notices";
 
@@ -32,19 +31,6 @@ import { resetNotices } from "../helpers/notices";
 // footnote writes never break a table.
 //
 // Settings involved: none; the edge guard is always on.
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 const TABLE = ["text", "", "> | a | b |", "> | --- | --- |", "> | c | d |", "", "tail"];
 

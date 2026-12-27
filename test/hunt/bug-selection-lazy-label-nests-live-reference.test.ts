@@ -1,11 +1,10 @@
+import { selectionPlugin as fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 import { noticed, resetNotices } from "../helpers/notices";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { selectionPressHandled } from "../../src/commands/selection-footnote";
 import { docContext } from "../../src/editor/doc-context";
@@ -71,23 +70,6 @@ function fakeEditor(
 
 function fakeCellEditor(lines: string[], ch: number): FakeEditor {
     return sharedFakeEditor(lines, { cursor: { line: 0, ch }, edits: true, wholeDoc: true });
-}
-
-function fakePlugin(doc: FakeEditor, overrides = {}): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
 }
 
 /** a cell sub-editor holding `text`, with `anchor`..`head` selected */

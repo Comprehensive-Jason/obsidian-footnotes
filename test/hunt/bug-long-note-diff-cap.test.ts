@@ -1,4 +1,4 @@
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { caretAfter } from "./caret";
 import { describe, expect, it } from "vitest";
 
 import { lineDiffChanges, mapFoldLines } from "../../src/editor/document-diff";
@@ -32,18 +32,6 @@ import { lintFootnotes } from "../../src/linting/linter";
 // lines keeps its old line number instead of moving up with its line),
 // and alignLines' heading keys (with thousands of headings on both sides,
 // the headings are not lined up at all).
-
-/** Where a caret at (line, ch) of `before` ends up in a real CodeMirror state after the write-back edits that turn it into `after`. */
-function caretAfter(before: string, after: string, line: number, ch: number) {
-    let state = EditorState.create({ doc: before });
-    state = state.update({ selection: EditorSelection.cursor(state.doc.line(line + 1).from + ch) }).state;
-    const changes = lineDiffChanges(before, after);
-    const next = state.update({ changes: changes.map((c) => ({ from: c.from, to: c.to, insert: c.text })) }).state;
-    expect(next.doc.toString()).toBe(after);
-    const head = next.selection.main.head;
-    const at = next.doc.lineAt(head);
-    return { line: at.number - 1, ch: head - at.from, text: at.text };
-}
 
 describe("a long note: the size cap turns the whole middle into one edit (lineDiffChanges)", () => {
     it("a reindex at the top and the definitions at the bottom of a 2,100-line note leave a caret in the middle alone", () => {

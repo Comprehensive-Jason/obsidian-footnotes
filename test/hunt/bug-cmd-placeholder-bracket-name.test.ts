@@ -1,3 +1,4 @@
+import { fakePlugin } from "./command-plugin";
 // Imported from the KIMI sweep of 2026-09-13 (T3 Code worktree); 1 of 2 tests were red there and carry it.fails.
 import { describe, expect, it } from "vitest";
 
@@ -10,7 +11,6 @@ import {
     fakeEditor as sharedFakeEditor,
     FakeEditor,
 } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 
 // The named flow: first press plants "[^]" with the caret between the
 // brackets, the user types a name, the second press creates the definition.
@@ -22,21 +22,6 @@ import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 // "[^]" while the caret now sits one past it. The second press falls all the
 // way to createFootnoteReference and PLANTS A SECOND "[^]", leaving
 // "note [^][^]]": two placeholders and a dangling bracket, no warning.
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 /** Plant "[^]" via a first press, then type `name` at the caret, exactly like typing. */
 async function plantAndType(

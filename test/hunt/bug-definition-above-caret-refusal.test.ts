@@ -1,3 +1,4 @@
+import { fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -7,9 +8,7 @@ import {
     fakeEditor as sharedFakeEditor,
     FakeEditor,
 } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { ProtectedCreationNotice } from "../helpers/toasts";
 
@@ -36,21 +35,6 @@ function fakeEditor(
         edits: true,
         wholeDoc: true,
     });
-}
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
 }
 
 beforeEach(() => {

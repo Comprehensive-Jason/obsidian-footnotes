@@ -1,3 +1,4 @@
+import { fakePlugin } from "./command-plugin";
 // Found by the subtraction pass's press job (sub-press, 2026-10-08, "needs
 // Jason's eyes" 1), confirmed by Jason in his own vault and ruled a bug on
 // 2026-10-09 (ruling 1). Origin: pre-existing at 3a47f7a.
@@ -20,26 +21,10 @@ import { describe, expect, it, beforeEach } from "vitest";
 import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote, insertInlineFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { judgeEdit } from "../../src/editor/result-gate";
-import { fakeEditor, FakeEditor } from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor } from "../helpers/fake-editor";
 import { noticeCalls } from "../mocks/obsidian";
 import { resetNotices } from "../helpers/notices";
 import { NestedFootnoteNotice } from "../helpers/toasts";
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 const DOC = ["Text [^x] here[^1].", "", "[^1]: One.", "see [^x] too"];
 

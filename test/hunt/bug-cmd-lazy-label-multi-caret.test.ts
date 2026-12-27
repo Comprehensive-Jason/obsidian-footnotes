@@ -1,14 +1,10 @@
+import { fakePlugin } from "./command-plugin";
 // Imported from the KIMI sweep of 2026-09-13 (T3 Code worktree); 1 of 1 tests were red there and carry it.fails.
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { resetNotices, noticed } from "../helpers/notices";
-import {
-    fakeEditor as sharedFakeEditor,
-    FakeEditor,
-} from "../helpers/fake-editor";
-import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
+import { fakeEditor as sharedFakeEditor } from "../helpers/fake-editor";
 import { MultiCaretNestedNotice } from "../helpers/toasts";
 
 // A user Alt-clicks a second caret and presses the numbered key with one
@@ -24,21 +20,6 @@ import { MultiCaretNestedNotice } from "../helpers/toasts";
 // caret inside an existing footnote, while the other carets sit in plain
 // text, refuses") is bypassed exactly where the flag is dropped. The
 // single-caret twin of this hole is pinned in bug-cmd-lazy-label-caret.
-
-function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
-}
 
 describe("a multi-caret press with one caret inside a lazy label line's live reference", () => {
     it("refuses with the multi-caret notice instead of nesting the new reference inside it", async () => {

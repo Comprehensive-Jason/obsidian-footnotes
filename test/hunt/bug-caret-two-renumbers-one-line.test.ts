@@ -1,7 +1,6 @@
-import { ChangeSet } from "@codemirror/state";
+import { mapCaret } from "./caret";
 import { describe, expect, it } from "vitest";
 
-import { lineDiffChanges } from "../../src/editor/document-diff";
 import { lintFootnotes } from "../../src/linting/linter";
 
 // BUG (annoyance): when the lint renumbers two references on the same
@@ -31,30 +30,6 @@ import { lintFootnotes } from "../../src/linting/linter";
 // to the last, over "3] Bravo[^2", and the editor puts a caret inside a
 // replaced span at that span's start. Splitting the line into one edit per
 // changed reference would leave the caret where it was.
-
-/**
- * Where the editor puts a caret at (line, ch) of `before` once the lint's
- * edits are applied. CodeMirror carries the caret through the edits with
- * "assoc -1" (a caret where text is replaced goes to the start of the new
- * text), as it does when the plugin's Editor.transaction carries no
- * selection.
- */
-function mapCaret(before: string, after: string, line: number, ch: number) {
-    const changes = lineDiffChanges(before, after);
-    const a = before.split("\n");
-    let off = ch;
-    for (let i = 0; i < line; i++) off += a[i].length + 1;
-    const set = ChangeSet.of(changes.map((c) => ({ from: c.from, to: c.to, insert: c.text })), before.length);
-    const mapped = set.mapPos(off, -1);
-    const b = after.split("\n");
-    let l = 0;
-    let rest = mapped;
-    while (l < b.length - 1 && rest > b[l].length) {
-        rest -= b[l].length + 1;
-        l++;
-    }
-    return { line: l, ch: rest };
-}
 
 /** The lines joined into one note. */
 const L = (...lines: string[]) => lines.join("\n");
