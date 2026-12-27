@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { clipboardEvent } from "./helpers/clipboard-event";
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
@@ -24,33 +25,6 @@ import {
 // transaction. Paste takes the event over when the text matches the
 // register or ends in definition lines, and lands body plus definitions in
 // one transaction.
-
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-function clipboardEvent(text = "", types = ["text/plain"]): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types,
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
     return fakeEditor(lines, {

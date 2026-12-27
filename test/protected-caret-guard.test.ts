@@ -32,13 +32,7 @@ function fakeEditor(lines: string[], cursor: EditorPosition): FakeEditor {
 function fakePlugin(doc: FakeEditor): FootnotePlugin {
     return sharedFakePlugin(
         {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );
@@ -186,18 +180,7 @@ describe("footnote creation is blocked inside protected text", () => {
         // ends with a space, so the dollars are prose - until "[^2]"
         // lands before the second one and "$5 or [^2]$" satisfies the
         // non-space-edge rule, masking the fresh reference into math
-        await expectBlocked(insertAutonumFootnote, ["$5 or $x [^1]"], {
-            line: 0,
-            ch: 6,
-        });
-    });
-
-    it("a numbered reference that would COMPLETE an inline-math pair and be swallowed", async () => {
-        // the simulate-and-verify refusal catches a reference that is live
-        // where the caret sits and dead once it lands. The old fixture
-        // ("[^1]" at column 0 of "> $$" demoting the quote) strands nothing
-        // now: an unclosed opener is literal text unless a later line of its paragraph closes it (Kimi hunt cycle 3, probed in Reading view 2026-09-16)
-        await expectBlocked(insertAutonumFootnote, ["$5 or $x tail"], { line: 0, ch: 6 });
+        await expectBlocked(insertAutonumFootnote, ["$5 or $x [^1]"], { line: 0, ch: 6 });
     });
 });
 

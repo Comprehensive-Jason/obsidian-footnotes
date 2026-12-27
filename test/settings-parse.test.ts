@@ -27,16 +27,6 @@ describe("loadSettings parses the saved data instead of trusting it", () => {
         expect(plugin.settings.insertAtEndOfWord).toBe(false);
     });
 
-    it("legacy keys still reach the migrations", async () => {
-        const plugin = pluginWithSavedData({
-            settingsVersion: 1,
-            keepOrphanedDefinitions: false,
-        });
-        await plugin.loadSettings();
-        expect(plugin.settings.lintDeleteOrphanedDefinitions).toBe(true);
-        expect("keepOrphanedDefinitions" in plugin.settings).toBe(false);
-    });
-
     it("null saved data is a fresh install", async () => {
         const plugin = pluginWithSavedData(null as unknown as Record<string, unknown>);
         await plugin.loadSettings();

@@ -74,7 +74,7 @@ describe("reference occurrences with positions (via NoteReading.referencesOn)", 
     it("keeps a mid-line reference followed by a literal colon", () => {
         // hunt 2026-07-17: only a column-0 "[^id]:" is a definition; a
         // mid-paragraph "noted[^3]: prose" is a live reference the old
-        // (?!:) lookahead used to drop (grammar spec: reference-regexes
+        // (?!:) lookahead used to drop (grammar spec: references-on-a-line
         // tests). The definition sits after a blank line: directly under
         // the prose it would be a lazy label, paragraph text whose "[^3]"
         // is a live reference too (the note reading, as Obsidian reads it,

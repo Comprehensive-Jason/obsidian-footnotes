@@ -15,14 +15,6 @@ import { insertAutonumFootnote } from "../src/commands/insert-or-navigate-footno
 // the selection would take (Jason's ruling Q25, 2026-10-08).
 
 const settings = {
-    insertAtEndOfWord: false,
-    enablePopupEditor: false,
-    enableFootnotePrefix: false,
-    enableFootnoteSectionHeading: false,
-    footnoteSectionHeading: "",
-    enableRemoveBlankLastLines: false,
-    lintOnFootnoteCreation: false,
-    expandSelectionToWholeWords: false,
 };
 
 /** Selects from `anchor` to `head`, presses the numbered key, and gives back the note's lines. */

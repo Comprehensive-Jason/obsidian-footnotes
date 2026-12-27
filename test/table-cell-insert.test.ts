@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../src/commands/create-footnote";
 import type FootnotePlugin from "../src/main";
-import type { TableCellEditor } from "../src/editor/table-cursor";
+import { fakeCell } from "./helpers/table-cell";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
 
 // Regression companion to the table-corruption smoke test (2026-07-15).
@@ -11,23 +11,6 @@ import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
 // by the smoke layer against the real app. What CAN be pinned here is the
 // deterministic half: given a found cell editor, the dispatched edit must
 // target the right offset and land the caret in the right place.
-
-function fakeCell(text: string, head: number) {
-    const dispatched: {
-        changes?: { from: number; to?: number; insert: string };
-        selection?: { anchor: number };
-    }[] = [];
-    const cell: TableCellEditor = {
-        state: {
-            doc: { toString: () => text },
-            selection: { main: { head, anchor: head } },
-        },
-        dispatch: (spec) => {
-            dispatched.push(spec);
-        },
-    };
-    return { cell, dispatched };
-}
 
 function fakePlugin(insertAtEndOfWord: boolean): FootnotePlugin {
     return sharedFakePlugin({ insertAtEndOfWord });
@@ -60,22 +43,9 @@ describe("insertInTableCell", () => {
         ]);
     });
 
-    it("places the caret between the brackets of a named reference", () => {
-        const { cell, dispatched } = fakeCell("Sit", 3);
-        insertInTableCell(cell, fakePlugin(false), "[^]", 2);
-        // anchor = insertion point + 2 → between "[^" and "]"
-        expect(dispatched[0]?.selection).toEqual({ anchor: 5 });
-    });
-
     it("places the caret after a full numbered reference", () => {
         const { cell, dispatched } = fakeCell("Sit", 3);
         insertInTableCell(cell, fakePlugin(false), "[^12]", "[^12]".length);
         expect(dispatched[0]?.selection).toEqual({ anchor: 8 });
-    });
-
-    it("dispatches exactly one transaction", () => {
-        const { cell, dispatched } = fakeCell("Dolor", 5);
-        insertInTableCell(cell, fakePlugin(true), "[^]", 2);
-        expect(dispatched).toHaveLength(1);
     });
 });

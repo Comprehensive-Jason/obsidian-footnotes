@@ -44,7 +44,7 @@ describe("prefix-aware reindexing is gated on the apply-prefix rule", () => {
         const options = lintOptionsFromSettings(pluginWith({}), "", NOTE);
         expect(options.applyNotePrefix).toBe(true);
         const result = lintFootnotes(NOTE, options);
-        expect(result).toContain("b[^2.1] a[^2.2] end");
+        expect(result).toBe("---\nfootnote-prefix: 2.\n---\nb[^2.1] a[^2.2] end\n\n[^2.1]: nine\n[^2.2]: four");
     });
 
     it("apply OFF: prefixed footnotes keep their ids like named footnotes", () => {
@@ -57,10 +57,7 @@ describe("prefix-aware reindexing is gated on the apply-prefix rule", () => {
         const result = lintFootnotes(NOTE, options);
         // ids untouched; the definitions still reorder to appearance order,
         // exactly as named footnotes always have
-        expect(result).toContain("b[^2.9] a[^2.4] end");
-        expect(result.indexOf("[^2.9]: nine")).toBeLessThan(
-            result.indexOf("[^2.4]: four"),
-        );
+        expect(result).toBe("---\nfootnote-prefix: 2.\n---\nb[^2.9] a[^2.4] end\n\n[^2.9]: nine\n[^2.4]: four");
     });
 
     it("feature OFF entirely: applyNotePrefix stays off regardless of the rule", () => {

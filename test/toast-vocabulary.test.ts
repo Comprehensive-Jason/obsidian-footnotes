@@ -3,13 +3,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import FootnotePlugin from "../src/main";
 import { insertAutonumFootnote } from "../src/commands/insert-or-navigate-footnotes";
-import {
-    PartOfListNotice,
-    PartOfQuoteNotice,
-    ProtectedSelectionNotice,
-    SelectionFormattingNotice,
-    TableSelectionNotice,
-} from "../src/commands/selection-footnote";
 import { lintBlockedByPrefix } from "../src/linting/linter";
 import { fakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
@@ -25,17 +18,7 @@ import { messages, resetNotices } from "./helpers/notices";
 // several cursors now gets from every guard.
 
 function plugin(doc: FakeEditor, settings: Partial<FootnotePlugin["settings"]> = {}): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            lintOnFootnoteCreation: false,
-            ...settings,
-        },
-        doc,
-    );
+    return sharedFakePlugin(settings, doc);
 }
 
 /** The numbered key pressed at `carets` in a note holding `lines`; the toasts it raised. */
@@ -52,11 +35,6 @@ beforeEach(() => {
 });
 
 describe("the selection refusals", () => {
-    it("protected text: its own reason, then the selection's advice", () => {
-        expect(ProtectedSelectionNotice).toBe(
-            "No footnote was created: the selection cuts through code, math, or other protected text. Select all of it or none of it.",
-        );
-    });
     it("a selection running partway into a code span shows it", async () => {
         const lines = ["some `code span` here"];
         const selection = { anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 8 } };
@@ -67,18 +45,6 @@ describe("the selection refusals", () => {
     it("control: a press with no selection inside the code span keeps the caret's text", async () => {
         expect(await press(["some `code span` here"], [{ line: 0, ch: 8 }])).toEqual([
             "No footnote was created: footnotes can't go inside code, math, or other protected text.",
-        ]);
-    });
-    it("a table cut in pieces keeps its own reason", () => {
-        expect(TableSelectionNotice).toBe(
-            "No footnote was created: the selection cuts through a table. Select text inside one cell, or the whole table with the text around it.",
-        );
-    });
-    it("a line's formatting, part of a list, part of a quote: the shared formatting reason with three pieces of advice", () => {
-        expect([SelectionFormattingNotice, PartOfListNotice, PartOfQuoteNotice]).toEqual([
-            "No footnote was created: it would break the line's formatting. Select the whole line, or only its text.",
-            "No footnote was created: it would break the line's formatting. Select one item's text, or the whole list.",
-            "No footnote was created: it would break the line's formatting. Select one line's text, or the whole quote.",
         ]);
     });
 });

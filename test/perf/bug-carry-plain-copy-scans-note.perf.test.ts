@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { clipboardEvent } from "../helpers/clipboard-event";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { resetNotices } from "../helpers/notices";
@@ -53,26 +54,6 @@ function hugeNote(tag: string): string[] {
     }
     for (let k = 1; k <= 2000; k++) lines.push(`[^${k}]: ${tag} definition number ${k} with some text.`);
     return lines;
-}
-
-/** A stand-in for the browser's clipboard event: it records what the hook writes. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
 }
 
 /** The fastest of three runs of `run`, each handed its own fresh note, in milliseconds; the notes are built before the clock starts. */

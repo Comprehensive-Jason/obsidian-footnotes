@@ -33,15 +33,9 @@ describe("reindexFootnotes", () => {
     });
 
     it("renumbers by first reference appearance", () => {
+        // the two trade places: renaming one after the other would merge them
         const input = "bravo[^2] alpha[^1].\n\n[^1]: one\n[^2]: two";
         const expected = "bravo[^1] alpha[^2].\n\n[^1]: two\n[^2]: one";
-        expect(reindexFootnotes(input)).toBe(expected);
-    });
-
-    it("survives the swap collision ([^1] and [^2] trade places)", () => {
-        // a naive sequential replace would merge both into one number
-        const input = "x[^2] y[^1].\n\n[^1]: was one\n[^2]: was two";
-        const expected = "x[^1] y[^2].\n\n[^1]: was two\n[^2]: was one";
         expect(reindexFootnotes(input)).toBe(expected);
     });
 
@@ -293,12 +287,6 @@ describe("reindexFootnotes after the orphan rule", () => {
         const input = "a[^7] b[^5].\n\n[^9]: orphan\n[^5]: five\n[^7]: seven";
         const expected = "a[^1] b[^2].\n\n[^1]: seven\n[^2]: five";
         expect(reindexAfterOrphanRule(input)).toBe(expected);
-    });
-
-    it("reindex on its own keeps orphans, numbered after the rest", () => {
-        const input = "text[^3].\n\n[^3]: used\n[^9]: orphan";
-        const expected = "text[^1].\n\n[^1]: used\n[^2]: orphan";
-        expect(reindexFootnotes(input)).toBe(expected);
     });
 });
 

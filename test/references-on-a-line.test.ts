@@ -16,16 +16,11 @@ const names = (line: string): string[] => readNote([line]).referencesOn(0).map((
 
 describe("references on a line, as the note reading finds them", () => {
     it("finds numbered and named references", () => {
-        expect(names("alpha[^1] bravo[^note]")).toEqual(["1", "note"]);
+        expect(names("alpha[^12] bravo[^note]")).toEqual(["12", "note"]);
     });
 
     it("finds a reference at the very start and end of a line", () => {
         expect(names("[^a] middle [^b]")).toEqual(["a", "b"]);
-    });
-
-    it("gives the name as written: numbers, and names", () => {
-        expect(names("[^note]")).toEqual(["note"]);
-        expect(names("[^12]")).toEqual(["12"]);
     });
 
     it("finds no empty reference", () => {

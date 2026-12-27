@@ -47,7 +47,7 @@ describe.each(PREFIXES)('prefix "%s"', (prefix) => {
             `[^${prefix}9]: nine`,
         ].join("\n");
         const result = reindexFootnotes(note, { prefix });
-        expect(result).toContain(`b[^${prefix}1] a[^${prefix}2] end`);
+        expect(result).toBe(`b[^${prefix}1] a[^${prefix}2] end\n\n[^${prefix}1]: nine\n[^${prefix}2]: four`);
     });
 
     it("one lint converges end to end from the frontmatter property", () => {

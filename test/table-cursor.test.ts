@@ -55,12 +55,32 @@ describe("tableRowCellSpans", () => {
     });
 });
 
+describe("tableRowCellSpans escape edges", () => {
+    it("escaped pipe at cell edges and multiple escapes", () => {
+        expect(tableRowCellSpans("| \\| |")).toEqual([{ from: 1, to: 5 }]);
+        expect(tableRowCellSpans("| \\| \\| |")).toEqual([{ from: 1, to: 8 }]);
+        expect(tableRowCellSpans("| a\\| | b |")).toEqual([
+            { from: 1, to: 6 },
+            { from: 7, to: 10 },
+        ]);
+    });
+
+    it("escaped backslash before a pipe still splits", () => {
+        // "a \\| b": the pipe after an escaped backslash is a delimiter
+        const spans = tableRowCellSpans("| a \\\\| b |");
+        expect(spans.length).toBe(2);
+    });
+
+    it("no unescaped pipe is not a row", () => {
+        expect(tableRowCellSpans("a \\| b")).toEqual([]);
+    });
+});
+
 // Which lines are rows of a GFM table, as the note reading finds them
 // (the editor's own reader went in step 2 of the runtime swap,
 // 2026-10-03). Powers the partial-table selection refusal (Jason's ruling
 // 2026-09-04).
-describe("tableRowLinesOf", () => {
-
+describe("the rows of a table (tableRowLines)", () => {
     it("marks the header, delimiter, and body rows, not the prose around them", () => {
         // a blank line before the header: a table cannot interrupt a
         // paragraph in Reading view (Kimi hunt cycle 3), and since GLM hunt

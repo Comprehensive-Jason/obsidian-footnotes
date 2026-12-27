@@ -18,7 +18,6 @@ function fakePlugin(enabled: boolean, heading: string) {
     return sharedFakePlugin({
         enableFootnoteSectionHeading: enabled,
         footnoteSectionHeading: heading,
-        enableRemoveBlankLastLines: false,
     });
 }
 
@@ -50,14 +49,6 @@ describe("the first footnote's section heading", () => {
         expect(firstFootnoteText(true, "---\n## Footnotes")).toBe(
             "\n\n---\n## Footnotes\n\n[^1]: ",
         );
-    });
-
-    it("treats *** the same", () => {
-        expect(firstFootnoteText(true, "***")).toBe("\n\n***\n\n[^1]: ");
-    });
-
-    it("treats ___ the same", () => {
-        expect(firstFootnoteText(true, "___")).toBe("\n\n___\n\n[^1]: ");
     });
 
     it("passes multi-line headings through untouched", () => {

@@ -32,8 +32,8 @@ import {
     absorbLeadingSpace,
 } from "../src/commands/selection-footnote";
 import { commandHotkeys } from "../src/editor/obsidian-internals";
-import { TableCellEditor } from "../src/editor/table-cursor";
 import { readNote } from "../src/parsing/note-reading";
+import { fakeCell } from "./helpers/table-cell";
 import { NestedFootnoteNotice } from "./helpers/toasts";
 
 // Turning a selection into a footnote (issue #35, Jason's calls 2026-08-12:
@@ -63,19 +63,21 @@ function fakePlugin(
     doc: FakeEditor,
     overrides: Partial<FootnotePlugin["settings"]> = {},
 ): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
+    return sharedFakePlugin(overrides, doc);
+}
+
+/** Selects `anchor` to `head` in a note holding `lines` and presses `command`: the note stays as it is, and `notice` says why. */
+async function expectRefused(
+    lines: string[],
+    anchor: EditorPosition,
+    head: EditorPosition,
+    notice: string,
+    command: (plugin: FootnotePlugin) => Promise<void> | void = insertAutonumFootnote,
+): Promise<void> {
+    const doc = fakeEditor(lines, anchor, { anchor, head });
+    await command(fakePlugin(doc));
+    expect(doc.lines).toEqual(lines);
+    expect(noticed(notice)).toBe(true);
 }
 
 beforeEach(() => {
@@ -548,14 +550,7 @@ describe("a multi-line selection converts into a multi-paragraph definition (202
     it("the inline key REFUSES a multi-line selection, pointing at the other keys", async () => {
         // flatten-like-paste was tried and reverted (Jason, 2026-08-20):
         // it basically never looked correct outside clean paragraphs
-        const before = ["see first para", "", "second para here"];
-        const doc = fakeEditor(before, { line: 0, ch: 4 }, {
-            anchor: { line: 0, ch: 4 },
-            head: { line: 2, ch: "second para".length },
-        });
-        await insertInlineFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(InlineSelectionNotice)).toBe(true);
+        await expectRefused(["see first para", "", "second para here"], { line: 0, ch: 4 }, { line: 2, ch: "second para".length }, InlineSelectionNotice, insertInlineFootnote);
     });
 
     it("a full-line drag still converts on the inline key (it normalizes to ONE line)", async () => {
@@ -689,28 +684,6 @@ describe("selections that refuse", () => {
         expect(noticed(SelectionSpanNotice)).toBe(false);
     });
 
-    it("multiple CARETS now insert the SAME footnote at every one (2026-08-22)", async () => {
-        // superseded behavior: extras used to be ignored (2026-08-21) -
-        // Jason's ask upgraded this to same-reference-everywhere; the full
-        // multi-caret contract lives in test/multi-caret.test.ts
-        const doc = fakeEditor(["alpha bravo", "charlie delta"], {
-            line: 0,
-            ch: 5,
-        });
-        (doc as unknown as { listSelections: () => unknown }).listSelections =
-            () => [
-                { anchor: { line: 0, ch: 5 }, head: { line: 0, ch: 5 } },
-                { anchor: { line: 1, ch: 7 }, head: { line: 1, ch: 7 } },
-            ];
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual([
-            "alpha[^1] bravo",
-            "charlie[^1] delta",
-            "",
-            "[^1]: ",
-        ]);
-    });
-
     it("the named key claims the press for its name modal, editing nothing yet", async () => {
         // the modal itself is DOM territory (smoke suite); in units the
         // press must consume the selection silently and leave the document
@@ -735,37 +708,16 @@ describe("selections that refuse", () => {
                 },
             },
         });
-        const before = ["The quick fox"];
-        const doc = fakeEditor(before, { line: 0, ch: 4 }, {
-            anchor: { line: 0, ch: 4 },
-            head: { line: 0, ch: 9 },
-        });
-        await pasteInlineFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(SelectionCommandNotice)).toBe(true);
+        await expectRefused(["The quick fox"], { line: 0, ch: 4 }, { line: 0, ch: 9 }, SelectionCommandNotice, pasteInlineFootnote);
         expect(reads.count).toBe(0);
     });
 
     it("a selection inside a fenced code block refuses (autonum)", async () => {
-        const before = ["```", "code here", "```"];
-        const doc = fakeEditor(before, { line: 1, ch: 0 }, {
-            anchor: { line: 1, ch: 0 },
-            head: { line: 1, ch: 4 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["```", "code here", "```"], { line: 1, ch: 0 }, { line: 1, ch: 4 }, ProtectedSelectionNotice);
     });
 
     it("a selection inside a fenced code block refuses (inline)", async () => {
-        const before = ["```", "code here", "```"];
-        const doc = fakeEditor(before, { line: 1, ch: 0 }, {
-            anchor: { line: 1, ch: 0 },
-            head: { line: 1, ch: 4 },
-        });
-        await insertInlineFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["```", "code here", "```"], { line: 1, ch: 0 }, { line: 1, ch: 4 }, ProtectedSelectionNotice, insertInlineFootnote);
     });
 
     it("selecting part of a fence DELIMITER refuses (found by the conversion property)", async () => {
@@ -773,63 +725,28 @@ describe("selections that refuse", () => {
         // everything below it - the simulated RESULT looks live precisely
         // because the construct got destroyed, so the up-front protected
         // check must own this, not the born-dead simulation
-        const before = ["```", "fake[^1]", "```"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 0, ch: 1 },
-        });
-        await insertInlineFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["```", "fake[^1]", "```"], { line: 0, ch: 0 }, { line: 0, ch: 1 }, ProtectedSelectionNotice, insertInlineFootnote);
     });
 
     it("selecting inside an inline code span refuses", async () => {
-        const before = ["a `co de` b"];
-        const doc = fakeEditor(before, { line: 0, ch: 3 }, {
-            anchor: { line: 0, ch: 3 },
-            head: { line: 0, ch: 5 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["a `co de` b"], { line: 0, ch: 3 }, { line: 0, ch: 5 }, ProtectedSelectionNotice);
     });
 
     it("a replacement that would demote a quote and strand its own definition refuses", async () => {
         // replacing the ">" leaves "$$" doc-level, swallowing everything
         // below - including the definition the same transaction appends
         // (the quote-demotion class the press property suite found)
-        const before = ["> $$", "> quoted math[^75]"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 0, ch: 1 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["> $$", "> quoted math[^75]"], { line: 0, ch: 0 }, { line: 0, ch: 1 }, ProtectedSelectionNotice);
     });
 
     it("a multi-line selection that CUTS a fence refuses (opener grabbed, closer left)", async () => {
         // taking the opener and interior without the closer would turn the
         // stranded "```" into an opener that swallows the rest of the note
-        const before = ["prose", "```", "code", "```", "below[^1]", "", "[^1]: x"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 2, ch: 4 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["prose", "```", "code", "```", "below[^1]", "", "[^1]: x"], { line: 0, ch: 0 }, { line: 2, ch: 4 }, ProtectedSelectionNotice);
     });
 
     it("a multi-line selection ending inside a fence refuses", async () => {
-        const before = ["prose here", "```", "code", "```"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 2, ch: 2 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["prose here", "```", "code", "```"], { line: 0, ch: 0 }, { line: 2, ch: 2 }, ProtectedSelectionNotice);
     });
 
     it("a full-line drag on a QUOTED fence's interior refuses (30k-soak find, 2026-08-20)", async () => {
@@ -865,14 +782,7 @@ describe("selections that refuse", () => {
     it("selecting exactly a quoted fence's CLOSER line refuses", async () => {
         // the closer's protection also comes from above - consuming it
         // would leave the fence unclosed
-        const before = ["> ```", "> code", "> ```"];
-        const doc = fakeEditor(before, { line: 2, ch: 0 }, {
-            anchor: { line: 2, ch: 0 },
-            head: { line: 2, ch: 5 },
-        });
-        await insertInlineFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["> ```", "> code", "> ```"], { line: 2, ch: 0 }, { line: 2, ch: 5 }, ProtectedSelectionNotice, insertInlineFootnote);
     });
 
     it("a WHOLE quoted fence still converts (containment unaffected)", async () => {
@@ -896,49 +806,21 @@ describe("selections that refuse", () => {
     });
 
     it("a selection ending mid inline-code on its last line refuses", async () => {
-        const before = ["take this", "and `co de` more"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 1, ch: 7 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["take this", "and `co de` more"], { line: 0, ch: 0 }, { line: 1, ch: 7 }, ProtectedSelectionNotice);
     });
 
     it("a selection overlapping YAML frontmatter refuses", async () => {
         // properties are note metadata, not prose - even swallowed whole
         // they don't belong in a footnote body
-        const before = ["---", "title: x", "---", "prose here"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 3, ch: 5 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(ProtectedSelectionNotice)).toBe(true);
+        await expectRefused(["---", "title: x", "---", "prose here"], { line: 0, ch: 0 }, { line: 3, ch: 5 }, ProtectedSelectionNotice);
     });
 
     it("a multi-line selection lapping an existing definition refuses (no nesting)", async () => {
-        const before = ["prose[^a] here", "", "[^a]: existing", "tail prose"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 2, ch: 6 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(NestedFootnoteNotice)).toBe(true);
+        await expectRefused(["prose[^a] here", "", "[^a]: existing", "tail prose"], { line: 0, ch: 0 }, { line: 2, ch: 6 }, NestedFootnoteNotice);
     });
 
     it("a multi-line selection swallowing a whole definition refuses too", async () => {
-        const before = ["prose[^a] here", "", "[^a]: existing", "", "tail prose"];
-        const doc = fakeEditor(before, { line: 1, ch: 0 }, {
-            anchor: { line: 1, ch: 0 },
-            head: { line: 4, ch: 10 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(NestedFootnoteNotice)).toBe(true);
+        await expectRefused(["prose[^a] here", "", "[^a]: existing", "", "tail prose"], { line: 1, ch: 0 }, { line: 4, ch: 10 }, NestedFootnoteNotice);
     });
 });
 
@@ -1040,18 +922,7 @@ describe("selections expand to whole words when the toggle is on (Jason's ask 20
     });
 
     it("cell selections expand too", () => {
-        const dispatched: {
-            changes?: { from: number; to?: number; insert: string };
-        }[] = [];
-        const cell: TableCellEditor = {
-            state: {
-                doc: { toString: () => "plain word here." },
-                selection: { main: { anchor: 7, head: 13 } },
-            },
-            dispatch: (spec) => {
-                dispatched.push(spec);
-            },
-        };
+        const { cell, dispatched } = fakeCell("plain word here.", 7, 13);
         const doc = fakeEditor(["| plain word here. |", "| --- |", "| x |"], {
             line: 0,
             ch: 8,
@@ -1074,23 +945,6 @@ describe("selections expand to whole words when the toggle is on (Jason's ask 20
 });
 
 describe("selections inside an actively edited table cell", () => {
-    function fakeCell(text: string, anchor: number, head: number) {
-        const dispatched: {
-            changes?: { from: number; to?: number; insert: string };
-            selection?: { anchor: number };
-        }[] = [];
-        const cell: TableCellEditor = {
-            state: {
-                doc: { toString: () => text },
-                selection: { main: { head, anchor } },
-            },
-            dispatch: (spec) => {
-                dispatched.push(spec);
-            },
-        };
-        return { cell, dispatched };
-    }
-
     it("the inline key wraps the cell selection through the cell's editor", () => {
         const { cell, dispatched } = fakeCell("plain word here", 6, 10);
         const doc = fakeEditor(
@@ -1218,56 +1072,20 @@ describe("the block zoo converts (2026-08-19)", () => {
     // 2026-08-20): in Live Preview most blocks only render correctly with
     // a blank line between them and surrounding text, so that's the
     // realistic selection shape
-    it("a bulleted list (nested item included)", async () => {
-        const middle = ["", "- alpha", "    - nested", "- beta", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a numbered list and a task item", async () => {
-        const middle = ["", "1. first", "2. second", "- [ ] task", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a blockquote", async () => {
-        const middle = ["", "> quoted line", "> second quoted", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a callout", async () => {
-        const middle = ["", "> [!note] Heads up", "> callout body", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a horizontal rule", async () => {
-        const middle = ["", "---", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a heading", async () => {
-        const middle = ["", "## Section title", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("image links, markdown and wikilink embed flavors", async () => {
-        const middle = ["![alt text](https://example.org/pic.png)", "![[vault image.png]]"];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a table", async () => {
-        const middle = ["", "| a | b |", "| --- | --- |", "| 1 | 2 |", ""];
-        expect(await convertBlock(middle)).toEqual(indented(middle));
-    });
-
-    it("a fence, a $$ block, and inline math together (sheet 05's fixture)", async () => {
-        const middle = [
-            "```",
-            "fenced code here",
-            "```",
-            "$$",
-            "E = mc^2",
-            "$$",
-            "inline math before $1+1\\neq3$ and after",
-        ];
+    it.each([
+        ["a bulleted list (nested item included)", ["", "- alpha", "    - nested", "- beta", ""]],
+        ["a numbered list and a task item", ["", "1. first", "2. second", "- [ ] task", ""]],
+        ["a blockquote", ["", "> quoted line", "> second quoted", ""]],
+        ["a callout", ["", "> [!note] Heads up", "> callout body", ""]],
+        ["a horizontal rule", ["", "---", ""]],
+        ["a heading", ["", "## Section title", ""]],
+        ["image links, markdown and wikilink embed flavors", ["![alt text](https://example.org/pic.png)", "![[vault image.png]]"]],
+        ["a table", ["", "| a | b |", "| --- | --- |", "| 1 | 2 |", ""]],
+        [
+            "a fence, a $$ block, and inline math together (sheet 05's fixture)",
+            ["```", "fenced code here", "```", "$$", "E = mc^2", "$$", "inline math before $1+1\\neq3$ and after"],
+        ],
+    ])("%s", async (_title, middle) => {
         expect(await convertBlock(middle)).toEqual(indented(middle));
     });
 
@@ -1283,17 +1101,6 @@ describe("the block zoo converts (2026-08-19)", () => {
         expect(doc.lines).toEqual([
             "see^[![alt](https://x.org/p.png)] here",
         ]);
-    });
-
-    it("the inline key refuses the zoo's multi-line fixtures like any other", async () => {
-        const before = ["see ![alt](https://x.org/p.png)", "and more here"];
-        const doc = fakeEditor(before, { line: 0, ch: 4 }, {
-            anchor: { line: 0, ch: 4 },
-            head: { line: 1, ch: 8 },
-        });
-        await insertInlineFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(InlineSelectionNotice)).toBe(true);
     });
 
     // Expectation changed (Jason's ruling Q25, 2026-10-08): this selection
@@ -1415,13 +1222,6 @@ describe("a footnote command submits the open name modal (2026-08-22)", () => {
         expect(doc.lines).toEqual(before);
     });
 
-    it("with no modal registered, commands run normally", async () => {
-        registerActiveNameModal(null);
-        const doc = fakeEditor(["alpha bravo"], { line: 0, ch: 5 });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(["alpha[^1] bravo", "", "[^1]: "]);
-    });
-
     it("submitActiveNameModal reports whether a modal claimed the press", () => {
         expect(submitActiveNameModal()).toBe(false);
         let submitted = 0;
@@ -1467,26 +1267,12 @@ describe("nested footnotes are prevented in selections (2026-08-24)", () => {
     // placeholder, or inline footnote refuses - full containment would
     // nest it, partial overlap would corrupt it
     it("a selection CONTAINING a reference refuses, note untouched", async () => {
-        const before = ["alpha cite[^1] omega", "", "[^1]: one"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 0, ch: 20 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(NestedFootnoteNotice)).toBe(true);
+        await expectRefused(["alpha cite[^1] omega", "", "[^1]: one"], { line: 0, ch: 0 }, { line: 0, ch: 20 }, NestedFootnoteNotice);
     });
 
     it("a selection CUTTING a reference in half refuses (corruption guard)", async () => {
-        const before = ["alpha cite[^1] omega", "", "[^1]: one"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            // "alpha cite[^" - grabs the opening of the reference only
-            anchor: { line: 0, ch: 0 },
-            head: { line: 0, ch: 12 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(NestedFootnoteNotice)).toBe(true);
+        // "alpha cite[^" - grabs the opening of the reference only
+        await expectRefused(["alpha cite[^1] omega", "", "[^1]: one"], { line: 0, ch: 0 }, { line: 0, ch: 12 }, NestedFootnoteNotice);
     });
 
     it("a selection containing an INLINE footnote or a [^] placeholder refuses", async () => {
@@ -1520,16 +1306,7 @@ describe("nested footnotes are prevented in selections (2026-08-24)", () => {
     });
 
     it("the cell path refuses a selection containing a reference too", () => {
-        const dispatched: unknown[] = [];
-        const cell = {
-            state: {
-                doc: { toString: () => "cell cite[^1] end" },
-                selection: { main: { anchor: 0, head: 13 } },
-            },
-            dispatch: (spec: unknown) => {
-                dispatched.push(spec);
-            },
-        } as unknown as TableCellEditor;
+        const { cell, dispatched } = fakeCell("cell cite[^1] end", 0, 13);
         const doc = fakeEditor(["| a |", "", "[^1]: one"], { line: 0, ch: 2 });
         expect(
             selectionPressHandled(fakePlugin(doc), doc, cell, "inline"),
@@ -1539,14 +1316,7 @@ describe("nested footnotes are prevented in selections (2026-08-24)", () => {
     });
 
     it("a multi-line selection with the reference on its SECOND line refuses", async () => {
-        const before = ["first line", "second cite[^1] line", "", "[^1]: one"];
-        const doc = fakeEditor(before, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 1, ch: 20 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines).toEqual(before);
-        expect(noticed(NestedFootnoteNotice)).toBe(true);
+        await expectRefused(["first line", "second cite[^1] line", "", "[^1]: one"], { line: 0, ch: 0 }, { line: 1, ch: 20 }, NestedFootnoteNotice);
     });
 });
 
@@ -1570,17 +1340,12 @@ describe("partial-table selections refuse (Jason's ruling 2026-09-04)", () => {
         "after the table",
     ];
 
-    async function refused(
+    const refused = (
         anchor: EditorPosition,
         head: EditorPosition,
         command: (plugin: FootnotePlugin) => Promise<void> | void = insertAutonumFootnote,
         lines: string[] = table,
-    ): Promise<void> {
-        const doc = fakeEditor(lines, anchor, { anchor, head });
-        await command(fakePlugin(doc));
-        expect(doc.lines).toEqual(lines);
-        expect(noticed(TableSelectionNotice)).toBe(true);
-    }
+    ) => expectRefused(lines, anchor, head, TableSelectionNotice, command);
 
     it("the header row alone (prose above through the header)", () =>
         refused({ line: 0, ch: 0 }, { line: 2, ch: 9 }));
@@ -1665,17 +1430,6 @@ describe("partial-table selections refuse (Jason's ruling 2026-09-04)", () => {
         });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(doc.lines[0]).toBe("pick[^1] here");
-        expect(noticed(TableSelectionNotice)).toBe(false);
-    });
-
-    it("the whole table with its surrounding prose still converts (the block zoo contract)", async () => {
-        const doc = fakeEditor(table, { line: 0, ch: 0 }, {
-            anchor: { line: 0, ch: 0 },
-            head: { line: 6, ch: 15 },
-        });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.lines[0]).toBe("[^1]");
-        expect(doc.lines).toContain("    | one | two |");
         expect(noticed(TableSelectionNotice)).toBe(false);
     });
 });

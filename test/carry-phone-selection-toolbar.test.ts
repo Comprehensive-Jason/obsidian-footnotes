@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { clipboardEvent } from "./helpers/clipboard-event";
 import { fakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { resetNotices } from "./helpers/notices";
 import FootnotePlugin from "../src/main";
@@ -68,27 +69,6 @@ function pluginFor(doc: FakeEditor, active: unknown): FootnotePlugin {
     } as unknown as FootnotePlugin;
 }
 
-/** A clipboard event fired at `target`, recording what the hook writes and whether it took the event over. */
-function clipboardEvent(target: unknown) {
-    const event = {
-        target,
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 const BODY: FakeElement = { tagName: "BODY", isContentEditable: false };
 
 beforeEach(() => {
@@ -102,7 +82,7 @@ describe("copy and cut from the phone's selection toolbar, fired at the page bod
         const { doc } = page;
         // the page's selection starts inside the note's text
         Object.assign((page.contentDOM as { ownerDocument: object }).ownerDocument, { getSelection: () => ({ anchorNode: page.contentDOM }) });
-        const event = clipboardEvent(BODY);
+        const event = clipboardEvent("", BODY);
         handleCopy(pluginFor(doc, BODY), event as never);
         expect(event.defaultPrevented).toBe(true);
         expect(event.written["text/plain"]).toContain("[^1]: one");
@@ -112,7 +92,7 @@ describe("copy and cut from the phone's selection toolbar, fired at the page bod
         const page = phoneEditor(BODY, null);
         const { doc } = page;
         Object.assign((page.contentDOM as { ownerDocument: object }).ownerDocument, { getSelection: () => ({ anchorNode: page.contentDOM }) });
-        const event = clipboardEvent(BODY);
+        const event = clipboardEvent("", BODY);
         handleCut(pluginFor(doc, BODY), event as never);
         expect(event.defaultPrevented).toBe(true);
         expect(event.written["text/plain"]).toContain("[^1]: one");
@@ -121,7 +101,7 @@ describe("copy and cut from the phone's selection toolbar, fired at the page bod
 
     it("control: a copy fired at the body while the page's selection is elsewhere (text in a side pane) is left alone", () => {
         const { doc } = phoneEditor(BODY, { elsewhere: true });
-        const event = clipboardEvent(BODY);
+        const event = clipboardEvent("", BODY);
         handleCopy(pluginFor(doc, BODY), event as never);
         expect(event.defaultPrevented).toBe(false);
         expect(event.written).toEqual({});
@@ -132,7 +112,7 @@ describe("copy and cut from the phone's selection toolbar, fired at the page bod
         const { doc } = page;
         Object.assign((page.contentDOM as { ownerDocument: object }).ownerDocument, { getSelection: () => ({ anchorNode: page.contentDOM }) });
         const field: FakeElement = { tagName: "INPUT", isContentEditable: false };
-        const event = clipboardEvent(field);
+        const event = clipboardEvent("", field);
         handleCut(pluginFor(doc, field), event as never);
         expect(event.defaultPrevented).toBe(false);
         expect(doc.lines).toEqual(NOTE);

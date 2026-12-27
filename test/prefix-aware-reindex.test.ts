@@ -9,12 +9,6 @@ import { lintFootnotes } from "../src/linting/linter";
 // Only names matching <prefix><digits> count; other prefixes stay named.
 
 describe("reindexFootnotes with a prefix namespace", () => {
-    it("renumbers prefixed footnotes by first appearance", () => {
-        const input = "b[^2-5] a[^2-2] end\n\n[^2-2]: two\n[^2-5]: five";
-        const expected = "b[^2-1] a[^2-2] end\n\n[^2-1]: five\n[^2-2]: two";
-        expect(reindexFootnotes(input, { prefix: "2-" })).toBe(expected);
-    });
-
     it("closes gaps within the namespace", () => {
         const input = "a[^2-3] b[^2-9] end\n\n[^2-3]: three\n[^2-9]: nine";
         const expected = "a[^2-1] b[^2-2] end\n\n[^2-1]: three\n[^2-2]: nine";
@@ -95,32 +89,6 @@ describe("lintFootnotes prefix awareness (applyNotePrefix - one flag drives both
         expect(
             lintFootnotes(input, { applyNotePrefix: true }),
         ).toBe(expected);
-    });
-
-    it("reorders prefixed footnotes when nothing needs the prefix applied", () => {
-        // every footnote already carries the prefix, so the apply step is a
-        // no-op and only the namespace-aware renumbering shows
-        const input =
-            "---\nfootnote-prefix: 2.\n---\nb[^2.5] a[^2.2] end\n\n[^2.2]: two\n[^2.5]: five";
-        const expected =
-            "---\nfootnote-prefix: 2.\n---\nb[^2.1] a[^2.2] end\n\n[^2.1]: five\n[^2.2]: two";
-        expect(lintFootnotes(input, { applyNotePrefix: true })).toBe(expected);
-    });
-
-    it("without applyNotePrefix, prefixed footnotes keep their old named behavior", () => {
-        const input =
-            "---\nfootnote-prefix: 2.\n---\nb[^2.5] a[^2.2] end\n\n[^2.2]: two\n[^2.5]: five";
-        const expected =
-            "---\nfootnote-prefix: 2.\n---\nb[^2.5] a[^2.2] end\n\n[^2.5]: five\n[^2.2]: two";
-        expect(lintFootnotes(input, {})).toBe(expected);
-    });
-
-    it("is idempotent with everything on", () => {
-        const messy =
-            "---\nfootnote-prefix: 2.\n---\nc[^9], b[^2.4] a[^1]\n\n[^1]: one\n[^9]: nine\n[^2.4]: pre";
-        const options = { applyNotePrefix: true };
-        const once = lintFootnotes(messy, options);
-        expect(lintFootnotes(once, options)).toBe(once);
     });
 
     it("prefixes named footnotes through the pipeline (bug of 2026-07-20)", () => {

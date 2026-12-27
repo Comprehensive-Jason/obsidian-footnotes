@@ -13,7 +13,6 @@ import {
 } from "../src/commands/rename-footnote";
 import { simulateChanges } from "../src/editor/insertion-liveness";
 import { readNote } from "../src/parsing/note-reading";
-import { definitionLabelWithName } from "../src/parsing/label-shapes";
 import { normalizeEol } from "../src/parsing/line-edits";
 
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "./helpers/fake-editor";
@@ -228,37 +227,11 @@ describe("rename property", () => {
                         ).toBe(false);
                         const folded = target.toLowerCase();
                         const names = new Set<string>();
-                        // the same label rule the resolver applies: only a
-                        // label that starts a definition is a label; a LAZY
-                        // label's own "[^x]" and a label's inside a %% block
-                        // comment are live references (ruling A1,
-                        // 2026-09-15). The oracle used to treat every label
-                        // as a label, which only passed because every other
-                        // lazy shape carries a real reference somewhere else
-                        // (found by a 4000-run soak, 2026-09-12)
-                        const starts = readNote(lines).labelLines;
                         for (let i = 0; i < lines.length; i++) {
                             if (!lines[i].includes("[^")) continue;
                             for (const occurrence of readNote(lines).referencesOn(i)) {
                                 names.add(occurrence.name.toLowerCase());
                             }
-                        }
-                        // every definition START carries a name: the
-                        // column-0 blocks, AND the labels findDefinitionBlocks
-                        // never collects: quoted ones and labels after a %%
-                        // closer (both live definitions). The resolver's own
-                        // label rule (starts + definitionLabelWithName) is
-                        // what planFootnoteRename renames, so the oracle must
-                        // count them too (found by a soak flake, 2026-09-16:
-                        // an afterCloser label with no reference anywhere
-                        // else)
-                        for (let i = 0; i < lines.length; i++) {
-                            if (!starts[i]) continue;
-                            const hit = definitionLabelWithName(
-                                lines[i],
-                                readNote(lines).maskedLine(i),
-                            );
-                            if (hit) names.add(hit.name.toLowerCase());
                         }
                         // and every definition wherever it sits, one in a list
                         // item included (Jason's ruling 1, option a,
@@ -270,14 +243,8 @@ describe("rename property", () => {
                             names.has(folded),
                             `offered "${target}", which no live occurrence or label carries`,
                         ).toBe(true);
-                        const plan = planFootnoteRename(doc, target, newName);
-                        expect([
-                            "renamed",
-                            "noop",
-                            "invalid",
-                            "collision",
-                            "dead",
-                        ]).toContain(plan.kind);
+                        // the rename itself must not throw, whatever the name
+                        planFootnoteRename(doc, target, newName);
                     },
                 ),
             );

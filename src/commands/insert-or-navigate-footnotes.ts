@@ -345,7 +345,7 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
             return;
         // the same guards every other insert command runs. They were missing
         // here until the 2026-08-07 QOL sweep; pinned by
-        // test/paste-inline-in-inline.test.ts
+        // test/paste-inline-footnote.test.ts
         if (caretGuardsHandled(plugin, doc, pasteCell)) return;
         const pastePosition = resolvedCaret(doc, pasteCell);
         const pasteCtx = docContext(doc);

@@ -193,3 +193,23 @@ describe("orphanedFootnoteDefinitionNames (the definition-side alert)", () => {
         expect(orphanedFootnoteDefinitionNames(doc)).toEqual([]);
     });
 });
+
+describe("orphan-reference deletion - harder negative cases", () => {
+    it("a reference whose definition sits inside a single-line HTML comment is an orphan (commented-out defs are inert)", () => {
+        // "<!-- [^1]: old -->" is commented out; the live [^1] reference IS an orphan.
+        const doc = "live[^1] here\n\n<!-- [^1]: old -->";
+        expect(removeOrphanedFootnoteReferences(doc)).toBe("live here\n\n<!-- [^1]: old -->");
+    });
+
+    it("deleting an orphan reference from a table row keeps the row intact", () => {
+        const doc = "| a[^9] | b |\n| --- | --- |\n| c[^1] | d |\n\n[^1]: one";
+        expect(removeOrphanedFootnoteReferences(doc)).toBe(
+            "| a | b |\n| --- | --- |\n| c[^1] | d |\n\n[^1]: one",
+        );
+    });
+
+    it("an orphan reference inside a blockquote is deleted, its blockquoted definition's label is not", () => {
+        const doc = "> see[^9]\n> [^1]: def";
+        expect(removeOrphanedFootnoteReferences(doc)).toBe("> see\n> [^1]: def");
+    });
+});
