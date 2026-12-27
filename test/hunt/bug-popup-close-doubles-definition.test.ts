@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { TFile } from "obsidian";
+import type { Vault } from "obsidian";
+
+import type { MarkdownEmbed } from "../../src/editor/obsidian-internals";
+import { confineEmbedWrites } from "../../src/commands/popup-embed-writes";
+
+// BUG (the user's text is doubled): closing the popup soon after typing in
+// it, with an edit to the note in that same moment, left the definition in
+// the note twice: "[^1]: the definitionthe definition".
+//
+// Obsidian 1.16 saves the popup as it loses the focus. The note's own tab
+// then reads the changed file. When the tab has unsaved typing, Obsidian
+// merges three texts: the note as the tab last read or saved it, the note in
+// the main editor, and the file. The main editor and the file both had the
+// popup's text and the remembered note did not, so it counted as added twice.
+//
+// Seen in real Obsidian 1.16.2 on 2026-12-27, every time, by the smoke test
+// "typing right after the popup closes is never wiped by the popup's own
+// save (B31, 2026-09-16)". The tab's reload below repeats Obsidian's
+// loadFileInternal; its merge is modelled for this one shape only, where
+// each side adds text and nobody removes any.
+
+const before = "Alpha[^1] bravo\n\n[^1]: ";
+const joined = `${before}the definition`;
+
+/** What `next` puts in where `base` had nothing: the text both share at the start and end, cut away. */
+function addition(base: string, next: string): { at: number; text: string } {
+    let start = 0;
+    while (start < base.length && base[start] === next[start]) start++;
+    let end = 0;
+    while (end < base.length - start && base.at(-1 - end) === next.at(-1 - end)) end++;
+    if (start + end !== base.length) throw new Error("this model only merges added text");
+    return { at: start, text: next.slice(start, next.length - end) };
+}
+
+/** A note open in a tab, with the popup's embed on its footnote and "the definition" typed in the popup. */
+function closingPopup(opts: { shown?: string; onDisk?: string; failing?: boolean } = {}) {
+    const file = Object.assign(new TFile(), { path: "note.md" });
+    let disk = opts.onDisk ?? before;
+    let shown = opts.shown ?? joined;
+    const view = { editor: { getValue: () => shown }, lastSavedData: before as string | null };
+    const vault = {
+        getAbstractFileByPath: () => file,
+        process: (_: TFile, change: (data: string) => string) => {
+            const changed = change(disk);
+            if (opts.failing) return Promise.reject(new Error("the disk is full"));
+            disk = changed;
+            return Promise.resolve(disk);
+        },
+    } as unknown as Vault;
+    const embed: MarkdownEmbed = {
+        editable: true,
+        before,
+        after: "",
+        heading: "",
+        load() {},
+        unload() {},
+        loadFile: async () => {},
+        showEditor() {},
+        writeData: () => Promise.reject(new Error("Obsidian's own write must not run")),
+    };
+    confineEmbedWrites(embed, vault, "1", () => false, () => view);
+    return {
+        view,
+        disk: () => disk,
+        shown: () => shown,
+        popupSaves: () => embed.writeData?.(file, joined, before),
+        /** The tab reads the changed file while it holds unsaved typing. */
+        tabReloads() {
+            const base = view.lastSavedData ?? "";
+            view.lastSavedData = disk;
+            if (base === disk || shown === disk) return;
+            const added = addition(base, disk);
+            // text added in front of the same place moves the other addition along
+            const mine = shown.indexOf(base.slice(added.at, added.at + 10), added.at);
+            const at = base.slice(added.at) === "" ? shown.length : mine;
+            shown = shown.slice(0, at) + added.text + shown.slice(at);
+        },
+    };
+}
+
+describe("typing in the note just as the popup closes", () => {
+    const typed = "Alpha[^1] bravo echo\n\n[^1]: the definition";
+
+    it("leaves the definition there once", async () => {
+        const popup = closingPopup({ shown: typed });
+        await popup.popupSaves();
+        popup.tabReloads();
+        expect(popup.disk()).toBe(joined);
+        // Before the fix: "[^1]: the definitionthe definition".
+        expect(popup.shown()).toBe(typed);
+    });
+
+    it("still lets in what a sync tool added to the file", async () => {
+        const popup = closingPopup({ shown: typed, onDisk: `Added.\n${before}` });
+        await popup.popupSaves();
+        popup.tabReloads();
+        expect(popup.shown()).toBe(`Added.\n${typed}`);
+    });
+
+    it("leaves the tab's remembered note alone when the main editor lacks the popup's text, so Obsidian brings it in", async () => {
+        const popup = closingPopup({ shown: before });
+        await popup.popupSaves();
+        expect(popup.view.lastSavedData).toBe(before);
+    });
+
+    it("takes the text out of the remembered note again when the write fails, so the tab still saves it", async () => {
+        const popup = closingPopup({ failing: true });
+        await expect(popup.popupSaves()).rejects.toThrow("the disk is full");
+        expect(popup.view.lastSavedData).toBe(before);
+    });
+});

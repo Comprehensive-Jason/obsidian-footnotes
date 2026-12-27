@@ -473,7 +473,13 @@ export async function openFootnotePopup(
         );
         built.editable = true;
         // the embed's own writes put only the popup's text into the note
-        confined = confineEmbedWrites(built, plugin.app.vault, footnoteId, () => !popupClosed());
+        confined = confineEmbedWrites(
+            built,
+            plugin.app.vault,
+            footnoteId,
+            () => !popupClosed(),
+            () => (mdView.file === file ? mdView : null),
+        );
         built.load();
         return built;
     };
