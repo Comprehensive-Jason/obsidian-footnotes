@@ -5,7 +5,7 @@
 //
 // This plugin's own footnote cleanups are written as pure functions in
 // ./rules/. The interface below wraps each of them, so the whole set reads
-// as a small catalogue of rules. The ids match obsidian-linter's file names.
+// as a small catalogue of rules.
 
 /**
  * One worked example: a small piece of markdown before the rule ran, and the
