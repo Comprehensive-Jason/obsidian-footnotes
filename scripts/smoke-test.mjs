@@ -3,7 +3,7 @@
 // integration layer - unit tests (vitest, test/) cover pure logic.
 //
 // Requirements:
-//   - Obsidian is running with the Obsidian-Plugin-Sandbox vault focused
+//   - Obsidian is running with the Obsidian-Plugin-Sandbox vault open
 //   - the `obsidian` CLI is on PATH (ships with Obsidian 1.12+)
 //   - the hot-reload community plugin is enabled (picks up deployed builds)
 //
@@ -178,17 +178,14 @@ async function setupNote(content) {
     }
     // close any popup a previous test left open (Escape routes through the
     // plugin's own close path, keeping its internal state consistent)
-    action(
-        `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-        `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-    );
+    closePopups();
     // park the cursor at the top first: if a previous test left a table
     // cell sub-editor open, moving the selection out closes it, and the
     // brief wait lets its sync-back finish before the content is replaced
     action(`const v=${EDITOR}; v.editor.focus(); v.editor.setCursor({line:0,ch:0});`);
     await sleep(150);
     action(`(${EDITOR}).editor.setValue(${jsLiteral(content)});`);
-    await waitForEditorText(content);
+    await expectEditorText(content);
     // the view's data buffer lags editor changes by a tick and the plugin
     // numbers footnotes from it; wait for it to sync so tests are stable
     await pollUntil(
@@ -230,18 +227,6 @@ const BASELINE_SETTINGS = {
 };
 function resetSettings(overrides = {}) {
     setSettings({ ...BASELINE_SETTINGS, ...overrides });
-}
-
-async function waitForEditorText(expected) {
-    await pollUntil(
-        `editor to contain ${jsLiteral(expected)}`,
-        `(${EDITOR}).editor ? (${EDITOR}).editor.getValue() : null`,
-        (v) => v === expected,
-    );
-}
-
-function document_hasPopup() {
-    return readJson(`!!document.querySelector('.footnote-shortcut-popup')`) === true;
 }
 
 function setCursorAndRun(line, ch, commandId) {
@@ -292,7 +277,7 @@ let filtered = 0;
 let ran = 0;
 
 // --filter <substring> runs only the tests whose name contains the
-// substring (case-insensitive) - the suite is 70+ sequential tests
+// substring (case-insensitive) - the suite is over 100 sequential tests
 // against the live app, so iterating on one new test shouldn't cost a
 // full run every time. Deploy, settings backup/restore, and the scratch
 // note still happen; only the test bodies are skipped.
@@ -380,6 +365,46 @@ async function expectEditorText(expected) {
         `(${EDITOR}).editor.getValue()`,
         (v) => v === expected,
     );
+}
+
+/** Waits until the toasts on screen, joined with "|", pass `holds`. */
+async function expectNotice(desc, holds) {
+    await pollUntil(
+        desc,
+        `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
+        (v) => typeof v === "string" && holds(v),
+    );
+}
+
+const LOADED_POPUP = ".footnote-shortcut-popup:not(.footnote-shortcut-popup-loading)";
+async function popupFocused(desc, selector = ".footnote-shortcut-popup") {
+    await pollUntil(
+        desc,
+        `(() => { const p = document.querySelector('${selector}'); return !!p && p.contains(document.activeElement); })()`,
+        (v) => v === true,
+    );
+}
+
+/** Sends Escape to every popup, which goes through the plugin's own close path. */
+function closePopups() {
+    action(
+        `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
+        `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
+    );
+}
+
+/**
+ * Puts a table in the note. The table widget re-normalizes column padding
+ * after load, so setupNote's byte-exact wait would never match: this waits
+ * for `landmark` in the editor and in the view's data buffer, which the
+ * widget renders from and which lags the editor by a tick.
+ */
+async function setupTable(table, landmark) {
+    await setupNote("table pending");
+    action(`(${EDITOR}).editor.setValue(${jsLiteral(table)});`);
+    const holds = (v) => typeof v === "string" && v.includes(landmark);
+    await pollUntil("table content in editor", `(${EDITOR}).editor.getValue()`, holds);
+    await pollUntil("table content in data buffer", `(${EDITOR}).data`, holds);
 }
 
 // ---------- settings safety net ----------
@@ -556,10 +581,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 2,
         );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== "Alpha bravo[^1] charlie\n\n[^1]: existing") {
-            throw new Error(`navigation changed the text: ${jsLiteral(text)}`);
-        }
+        await expectEditorText("Alpha bravo[^1] charlie\n\n[^1]: existing");
     });
 
     await test("jumping between reference and definition centers the cursor in view", async () => {
@@ -578,7 +600,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 60,
         );
-        const ratio = await pollUntil(
+        await pollUntil(
             "cursor vertically inside the middle band of the viewport",
             `(() => { const cm = (${EDITOR}).editor.cm; ` +
             `const c = cm.coordsAtPos(cm.state.selection.main.head); ` +
@@ -586,7 +608,6 @@ async function main() {
             `return c && r.height > 0 ? (c.top - r.top) / r.height : null; })()`,
             (v) => typeof v === "number" && v > 0.25 && v < 0.75,
         );
-        void ratio;
     });
 
     await test("named footnote inserts empty reference with cursor inside", async () => {
@@ -662,12 +683,7 @@ async function main() {
         resetSettings({ enablePopupEditor: true });
         await setupNote("Alpha bravo charlie");
         setCursorAndRun(0, 8, CMD_AUTONUM);
-        await pollUntil(
-            "popup open and focused",
-            `(() => { const p = document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-loading)');
-                return !!p && p.contains(document.activeElement); })()`,
-            (v) => v === true,
-        );
+        await popupFocused("popup open and focused", LOADED_POPUP);
         // type the definition in the popup, as a person would
         action(`document.execCommand('insertText', false, 'the definition');`);
         await pollUntil(
@@ -741,11 +757,7 @@ async function main() {
                     `if (handler(view, end, end, ${clipboard}, typed)) return; } view.dispatch(typed()); })();`,
                 );
             }
-            await pollUntil(
-                "the refused paste's notice",
-                `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-                (v) => typeof v === "string" && v.includes("Nothing was pasted: footnotes can't be nested inside other footnotes."),
-            );
+            await expectNotice("the refused paste's notice", (v) => v.includes("Nothing was pasted: footnotes can't be nested inside other footnotes."));
             const expected = "Mine[^1] and more[^2].\n\n[^1]: my own source\n[^2]: ";
             await expectEditorText(expected);
             const popupText = readJson(`${popupView}.state.doc.toString()`);
@@ -804,10 +816,7 @@ async function main() {
             throw new Error(`popup took ${delay}ms to become visible (decoy stall)`);
         }
         // leave no popup behind for the next test
-        action(
-            `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-            `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-        );
+        closePopups();
         await sleep(800);
     });
 
@@ -862,10 +871,7 @@ async function main() {
             await expectEditorText("Alpha[^1] bravo charlie\n\n[^1]: ");
         } finally {
             action(`window.__slowCache?.restore(); window.__slowPopup?.stop?.();`);
-            action(
-                `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-                `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-            );
+            closePopups();
             await sleep(800);
         }
     });
@@ -1002,10 +1008,7 @@ async function main() {
         );
         // the punctuation fix is already applied WHILE the popup is up
         await expectEditorText("Alpha,[^1] bravo\n\n[^1]: ");
-        action(
-            `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-            `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-        );
+        closePopups();
         await sleep(800);
         // closing changes nothing further - the lint already ran
         await expectEditorText("Alpha,[^1] bravo\n\n[^1]: ");
@@ -1050,10 +1053,7 @@ async function main() {
                 `caret at ${jsLiteral(cursor)} while the popup is up, expected just past [^2] at ${jsLiteral(atRef)}`,
             );
         }
-        action(
-            `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-            `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-        );
+        closePopups();
         await pollUntil(
             "popup closed",
             `!document.querySelector('.footnote-shortcut-popup')`,
@@ -1090,10 +1090,7 @@ async function main() {
             `document.querySelector('.footnote-shortcut-popup-label')?.textContent ?? null`,
             (v) => v === "[^cite]:",
         );
-        action(
-            `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-            `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-        );
+        closePopups();
         await pollUntil(
             "popup closed",
             `!document.querySelector('.footnote-shortcut-popup')`,
@@ -1130,11 +1127,7 @@ async function main() {
         setCursorAndRun(0, 8, CMD_INLINE); // creates ^[] with cursor inside
         await expectEditorText("Alpha bravo^[] charlie");
         action(`app.commands.executeCommandById('${CMD_INLINE}');`);
-        await pollUntil(
-            "the empty inline footnote warning",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("inline footnote is empty"),
-        );
+        await expectNotice("the empty inline footnote warning", (v) => v.includes("inline footnote is empty"));
         const cursor = readJson(`(${EDITOR}).editor.getCursor()`);
         if (!cursor || cursor.ch !== 13) {
             throw new Error(`caret moved to ${jsLiteral(cursor)}, expected ch 13 (inside ^[])`);
@@ -1201,7 +1194,7 @@ async function main() {
         await pollUntil(
             "exactly one footnote, popup closed",
             `(() => ({ text: (${EDITOR}).editor.getValue(), ` +
-            `popup: !!document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-closed)') }))()`,
+            `popup: !!document.querySelector('.footnote-shortcut-popup') }))()`,
             (s) => s && s.text === "Alpha bravo[^1] charlie\n\n[^1]: " && !s.popup,
         );
         // the next rapid pair chains the second footnote the same way
@@ -1255,12 +1248,7 @@ async function main() {
         resetSettings({ enablePopupEditor: true });
         await setupNote("Alpha bravo charlie");
         setCursorAndRun(0, 8, CMD_AUTONUM); // [^1] + popup
-        await pollUntil(
-            "popup focused for typing",
-            `(() => { const p = document.querySelector('.footnote-shortcut-popup');
-                return !!(p && p.contains(document.activeElement)); })()`,
-            (v) => v === true,
-        );
+        await popupFocused("popup focused for typing");
         // type through the DOM so the full real input path runs
         action(`document.execCommand('insertText', false, 'my note');`);
         await sleep(200);
@@ -1281,7 +1269,7 @@ async function main() {
         action(`app.commands.executeCommandById('${CMD_AUTONUM}');`);
         await pollUntil(
             "trailing popup closed",
-            `!document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-closed)')`,
+            `!document.querySelector('.footnote-shortcut-popup')`,
             (v) => v === true,
         );
     });
@@ -1306,12 +1294,7 @@ async function main() {
         );
         setCursorAndRun(0, 8, CMD_AUTONUM); // [^1] + popup
         for (let round = 0; round < 3; round++) {
-            await pollUntil(
-                `popup ${round + 1} focused for typing`,
-                `(() => { const p = document.querySelector('.footnote-shortcut-popup');
-                    return !!(p && p.contains(document.activeElement)); })()`,
-                (v) => v === true,
-            );
+            await popupFocused(`popup ${round + 1} focused for typing`);
             action(`document.execCommand('insertText', false, 'note ${round}');`);
             await sleep(150);
             action(`app.commands.executeCommandById('${CMD_AUTONUM}');`); // close
@@ -1351,11 +1334,7 @@ async function main() {
             `i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })();`,
         );
         await expectEditorText("---\nfootnote-prefix: p.\n---\ntext with a ref[^p.5] here\n\n[^p.5]: body");
-        await pollUntil(
-            "the toast names the added prefix",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("prefix " + String.fromCharCode(34) + "p." + String.fromCharCode(34) + " was added."),
-        );
+        await expectNotice("the toast names the added prefix", (v) => v.includes("prefix " + String.fromCharCode(34) + "p." + String.fromCharCode(34) + " was added."));
     });
 
     await test("right-click on a footnote offers Rename footnote, prose does not", async () => {
@@ -1392,12 +1371,7 @@ async function main() {
         resetSettings({ enablePopupEditor: true });
         await setupNote("Alpha bravo charlie");
         setCursorAndRun(0, 8, CMD_AUTONUM);
-        await pollUntil(
-            "popup open and focused",
-            `(() => { const p = document.querySelector('.footnote-shortcut-popup');
-                return !!(p && p.contains(document.activeElement)); })()`,
-            (v) => v === true,
-        );
+        await popupFocused("popup open and focused");
         action(
             `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', ` +
             `{key:'Escape', code:'Escape', bubbles:true, cancelable:true}));`,
@@ -1539,10 +1513,7 @@ async function main() {
             (v) => v === true,
             6000,
         );
-        const value = readJson(`(${EDITOR}).editor.getValue()`);
-        if (value !== "alpha bravo\ncharlie delta") {
-            throw new Error(`multi-range press edited the note: ${jsLiteral(value)}`);
-        }
+        await expectEditorText("alpha bravo\ncharlie delta");
     });
 
     await test("multiple Alt-clicked CARETS get the SAME footnote at every one (2026-08-22)", async () => {
@@ -1612,12 +1583,7 @@ async function main() {
         resetSettings({ enablePopupEditor: true });
         await setupNote("Alpha bravo charlie");
         setCursorAndRun(0, 8, CMD_AUTONUM); // [^1] + popup
-        await pollUntil(
-            "popup focused for typing",
-            `(() => { const p = document.querySelector('.footnote-shortcut-popup');
-                return !!(p && p.contains(document.activeElement)); })()`,
-            (v) => v === true,
-        );
+        await popupFocused("popup focused for typing");
         action(`document.execCommand('insertText', false, 'live text');`);
         // the debounced save must reach the main editor WHILE the popup is
         // still open - that is the whole point of the stock-parity model
@@ -1628,7 +1594,7 @@ async function main() {
             8000,
         );
         const stillOpen = readJson(
-            `!!document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-closed)')`,
+            `!!document.querySelector('.footnote-shortcut-popup')`,
         );
         if (!stillOpen) {
             throw new Error("popup closed before the mid-session save landed");
@@ -1636,7 +1602,7 @@ async function main() {
         action(`app.commands.executeCommandById('${CMD_AUTONUM}');`); // close
         await pollUntil(
             "popup closed",
-            `!document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-closed)')`,
+            `!document.querySelector('.footnote-shortcut-popup')`,
             (v) => v === true,
         );
     });
@@ -1659,7 +1625,7 @@ async function main() {
             `(() => { const ed=(${EDITOR}).editor; return { ` +
             `line30: ed.getLine(30), cursor: ed.getCursor(), ` +
             `definitions: ['1','2','3'].filter(n => ed.getValue().includes('[^'+n+']: ')).length, ` +
-            `popup: !!document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-closed)') }; })()`,
+            `popup: !!document.querySelector('.footnote-shortcut-popup') }; })()`,
             (s) =>
                 s &&
                 s.line30 === "Paragraph 31[^1][^2][^3] lorem ipsum." &&
@@ -1697,10 +1663,7 @@ async function main() {
         if (popupText.includes("the definition") || popupText.includes(".)")) {
             throw new Error(`popup shows the wrong slice of the note: ${jsLiteral(popupText)}`);
         }
-        action(
-            `document.querySelectorAll('.footnote-shortcut-popup').forEach((el) => ` +
-            `el.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true})));`,
-        );
+        closePopups();
         await sleep(800);
         await expectEditorText("Fixture [^1]reference to navigate from: jump me[^2] now.)\n\n[^1]: \n[^2]: the definition");
     });
@@ -1727,10 +1690,7 @@ async function main() {
         // the row stays the note's last non-blank line; the trailing newline
         // gives the shared cell activation a line outside the table to park on
         const table = ["| AAA | BBB |", "| --- | --- |", "| CCC | DDD |", ""].join("\n");
-        await setupNote("table pending");
-        action(`(${EDITOR}).editor.setValue(${jsLiteral(table)});`);
-        await pollUntil("table content in editor", `(${EDITOR}).editor.getValue()`, (v) => typeof v === "string" && v.includes("DDD"));
-        await pollUntil("table content in data buffer", `(${EDITOR}).data`, (v) => typeof v === "string" && v.includes("DDD"));
+        await setupTable(table, "DDD");
         await activateTableCell(2, 3, "DDD");
         action(`app.commands.executeCommandById('${CMD_AUTONUM}');`);
         await pollUntil(
@@ -1866,21 +1826,7 @@ async function main() {
             "",
             "tail",
         ].join("\n");
-        // the table widget re-normalizes column padding after load, so a
-        // byte-exact setupNote wait would never match - set the content and
-        // wait for the "()" landmark on both the editor and the data buffer
-        await setupNote("table pending");
-        action(`(${EDITOR}).editor.setValue(${jsLiteral(table)});`);
-        await pollUntil(
-            "table content in editor",
-            `(${EDITOR}).editor.getValue()`,
-            (v) => typeof v === "string" && v.includes("()"),
-        );
-        await pollUntil(
-            "table content in data buffer",
-            `(${EDITOR}).data`,
-            (v) => typeof v === "string" && v.includes("()"),
-        );
+        await setupTable(table, "()");
         // the shared activation opens the "()" cell with real focus inside
         // its sub-editor (see activateTableCell - the one-shot recipe
         // opened the FIRST cell instead, 2026-08-27)
@@ -1913,18 +1859,7 @@ async function main() {
             "",
             "tail",
         ].join("\n");
-        await setupNote("table pending");
-        action(`(${EDITOR}).editor.setValue(${jsLiteral(table)});`);
-        await pollUntil(
-            "table content in editor",
-            `(${EDITOR}).editor.getValue()`,
-            (v) => typeof v === "string" && v.includes("()"),
-        );
-        await pollUntil(
-            "table content in data buffer",
-            `(${EDITOR}).data`,
-            (v) => typeof v === "string" && v.includes("()"),
-        );
+        await setupTable(table, "()");
         // the shared activation opens the "()" cell with real focus inside
         // its sub-editor (see activateTableCell)
         await activateTableCell(2, 4, "()");
@@ -1936,11 +1871,7 @@ async function main() {
         );
         await sleep(600); // let the cell's sync-back settle into history
         action(`(${EDITOR}).editor.undo();`);
-        await pollUntil(
-            "the orphaned-reference notice",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("Undo again to remove the reference too."),
-        );
+        await expectNotice("the orphaned-reference notice", (v) => v.includes("Undo again to remove the reference too."));
         // the state the notice describes: reference stranded, definition gone
         const text = readJson(`(${EDITOR}).editor.getValue()`);
         if (!text.includes("[^1]") || text.includes("[^1]: ")) {
@@ -1973,11 +1904,7 @@ async function main() {
         // cell test above, whose name stayed registered for ever, B27).
         // The cell test above covers the promise itself.
         const stranded = 'the footnote reference "[^q]" is still in the note.';
-        await pollUntil(
-            "the orphaned-reference notice",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes(stranded) && !v.includes("Undo again"),
-        );
+        await expectNotice("the orphaned-reference notice", (v) => v.includes(stranded) && !v.includes("Undo again"));
         action(`(${EDITOR}).editor.undo();`);
         await pollUntil(
             "the notice dismissed itself",
@@ -2033,10 +1960,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 2,
         );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`jump changed the text: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("popup binds to a named footnote with ':' in the name (issue #50)", async () => {
@@ -2054,7 +1978,7 @@ async function main() {
         action(`app.commands.executeCommandById('${CMD_NAMED}');`); // close
         await pollUntil(
             "popup closed again",
-            `!document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-closed)')`,
+            `!document.querySelector('.footnote-shortcut-popup')`,
             (v) => v === true,
         );
     });
@@ -2084,7 +2008,7 @@ async function main() {
             const took = Date.now() - t0;
             if (took > 2500) throw new Error(`jump took ${took}ms - the popup retried instead of giving up at once`);
             await sleep(400);
-            if (document_hasPopup()) throw new Error("a popup element was created for an id the subpath can't resolve");
+            if (readJson(`!!document.querySelector('.footnote-shortcut-popup')`) === true) throw new Error("a popup element was created for an id the subpath can't resolve");
             if (readJson(`window.__hashNotice`) === true) throw new Error("the waiting notice appeared");
         } finally {
             action(`window.__hashStop?.();`);
@@ -2182,13 +2106,10 @@ async function main() {
         await setupNote("Beta[^2] alpha[^1] end.\n\n[^1]: one\n[^2]: two");
         setCursorAndRun(0, 0, CMD_LINT);
         await sleep(800);
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== "Beta[^2] alpha[^1] end.\n\n[^1]: one\n[^2]: two") {
-            throw new Error(`lint reindexed anyway: ${jsLiteral(text)}`);
-        }
+        await expectEditorText("Beta[^2] alpha[^1] end.\n\n[^1]: one\n[^2]: two");
     });
 
-    await test("the lint command does not fire while a table cell is being edited until focus returns", async () => {
+    await test("linting while a table cell is being edited does not shred the table", async () => {
         await requireVisibleWindow();
         // the runOutsideTableCell guard: running the whole-document lint
         // while a cell sub-editor owns focus must not corrupt the table.
@@ -2201,20 +2122,7 @@ async function main() {
             "",
             "[^2]: def",
         ].join("\n");
-        await setupNote("table pending");
-        action(`(${EDITOR}).editor.setValue(${jsLiteral(table)});`);
-        await pollUntil(
-            "table content in editor",
-            `(${EDITOR}).editor.getValue()`,
-            (v) => typeof v === "string" && v.includes("()"),
-        );
-        // the table widget renders from the data buffer, which lags the
-        // editor by a tick - the cell sub-editor can't open before that
-        await pollUntil(
-            "table content in data buffer",
-            `(${EDITOR}).data`,
-            (v) => typeof v === "string" && v.includes("()"),
-        );
+        await setupTable(table, "()");
         // editor.focus() can silently no-op when nothing in the editor had
         // DOM focus (same quirk the popup-close path works around), and
         // without real focus the cell editor never opens - focus the CM
@@ -2365,12 +2273,7 @@ async function main() {
         resetSettings({ enablePopupEditor: true, lintOnFootnoteCreation: true });
         await setupNote("Alpha bravo charlie.[^1]\n\n[^1]: ");
         setCursorAndRun(0, 2, CMD_AUTONUM);
-        await pollUntil(
-            "popup open and focused",
-            `(() => { const p = document.querySelector('.footnote-shortcut-popup:not(.footnote-shortcut-popup-loading)');
-                return !!p && p.contains(document.activeElement); })()`,
-            (v) => v === true,
-        );
+        await popupFocused("popup open and focused", LOADED_POPUP);
         action(`document.execCommand('insertText', false, 'new text');`);
         await pollUntil(
             "text typed into the popup",
@@ -2393,11 +2296,7 @@ async function main() {
         resetSettings({ lintOnSave: true });
         await setupNote("Alpha[^1] end\n\n[^1]: one");
         setCursorAndRun(0, 0, "editor:save-file");
-        await pollUntil(
-            "the no-op notice on a clean save",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("No linting needed."),
-        );
+        await expectNotice("the no-op notice on a clean save", (v) => v.includes("No linting needed."));
     });
 
     await test("saving does not lint while the toggle is off (the default)", async () => {
@@ -2406,10 +2305,7 @@ async function main() {
         await setupNote(note);
         setCursorAndRun(0, 0, "editor:save-file");
         await sleep(800);
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`save linted anyway: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("vim :w routes through the save command and lints (Linter parity)", async () => {
@@ -2447,10 +2343,7 @@ async function main() {
         const note = "Beta[^2] alpha[^1] end\n\n[^1]: one\n[^2]: two";
         await setupNote(note);
         await sleep(3500); // well past the ~2s autosave debounce
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`autosave linted: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("creating a footnote lints the note when enabled", async () => {
@@ -2548,20 +2441,13 @@ async function main() {
         const note = "---\nfootnote-prefix: 2~\n---\nAlpha [^2~] bravo";
         await setupNote(note);
         setCursorAndRun(3, 8, CMD_NAMED); // inside the placeholder
-        await pollUntil(
-            "the add-a-suffix toast",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("only the prefix"),
-        );
+        await expectNotice("the add-a-suffix toast", (v) => v.includes("only the prefix"));
         // the caret stays put and nothing was inserted
         const cursor = readJson(`(${EDITOR}).editor.getCursor()`);
         if (!cursor || cursor.line !== 3 || cursor.ch !== 8) {
             throw new Error(`caret moved: ${jsLiteral(cursor)}`);
         }
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`the toast changed the text: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("numbered hotkey inside an inline footnote hops out (QOL)", async () => {
@@ -2574,10 +2460,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 0 && c.ch === note.indexOf("]") + 1,
         );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`hop changed the text: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("inline hotkey inside a reference navigates like the named key (QOL)", async () => {
@@ -2590,10 +2473,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 2 && c.ch === "[^1]: one".length,
         );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`navigation changed the text: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("inline hotkey on a definition-less reference creates its definition (QOL)", async () => {
@@ -2607,11 +2487,7 @@ async function main() {
         resetSettings();
         await setupNote("Alpha.[^1] done\n\n[^1]: one");
         setCursorAndRun(0, 0, "obsidian-footnotes:lint-footnotes");
-        await pollUntil(
-            "the no-op notice",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("No linting needed."),
-        );
+        await expectNotice("the no-op notice", (v) => v.includes("No linting needed."));
     });
 
     await test("an invalid footnote-prefix blocks the insert with a toast only", async () => {
@@ -2621,15 +2497,8 @@ async function main() {
         const note = "---\nfootnote-prefix: 10\n---\nAlpha bravo";
         await setupNote(note);
         setCursorAndRun(3, 8, CMD_AUTONUM); // mid "bravo"
-        await pollUntil(
-            "the no-footnote-created toast",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("No footnote was created"),
-        );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`insert still changed the text: ${jsLiteral(text)}`);
-        }
+        await expectNotice("the no-footnote-created toast", (v) => v.includes("No footnote was created"));
+        await expectEditorText(note);
     });
 
     await test("lint cancels on a digit-ending footnote-prefix (QOL)", async () => {
@@ -2642,15 +2511,8 @@ async function main() {
             "---\nfootnote-prefix: 10\n---\nb[^2] a[^1] end\n\n[^1]: one\n[^2]: two";
         await setupNote(note);
         setCursorAndRun(3, 0, "obsidian-footnotes:lint-footnotes");
-        await pollUntil(
-            "the cancellation alert",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("Linting canceled"),
-        );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`canceled lint still changed text: ${jsLiteral(text)}`);
-        }
+        await expectNotice("the cancellation alert", (v) => v.includes("Linting canceled"));
+        await expectEditorText(note);
     });
 
     await test("lint applies the note's footnote prefix to plain footnotes (QOL)", async () => {
@@ -2731,10 +2593,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 2,
         );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`navigation changed the text: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("caret after an escaped pipe still counts as inside a reference (2026-08-10 A9)", async () => {
@@ -2748,18 +2607,7 @@ async function main() {
             "| ---- |",
             "| left \\| right[^note] |",
         ].join("\n");
-        await setupNote("table pending");
-        action(`(${EDITOR}).editor.setValue(${jsLiteral(table)});`);
-        await pollUntil(
-            "table content in editor",
-            `(${EDITOR}).editor.getValue()`,
-            (v) => typeof v === "string" && v.includes("[^note]"),
-        );
-        await pollUntil(
-            "table content in data buffer",
-            `(${EDITOR}).data`,
-            (v) => typeof v === "string" && v.includes("[^note]"),
-        );
+        await setupTable(table, "[^note]");
         // caret between "[" and "^" - strictly inside, and past the escape
         action(
             `(() => { const v=${EDITOR}; v.editor.focus(); ` +
@@ -2789,14 +2637,7 @@ async function main() {
         resetSettings(); // "Orphaned references" defaults to Alert
         await setupNote("Ref[^1] and stray[^stray] end\n\n[^1]: one");
         setCursorAndRun(0, 0, CMD_LINT);
-        await pollUntil(
-            "the orphaned-reference alert",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) =>
-                typeof v === "string" &&
-                v.includes("no definition") &&
-                v.includes("[^stray]"),
-        );
+        await expectNotice("the orphaned-reference alert", (v) => v.includes("no definition") && v.includes("[^stray]"));
         // alert only - the reference itself stays in the text
         const text = readJson(`(${EDITOR}).editor.getValue()`);
         if (!text.includes("[^stray]")) {
@@ -2812,7 +2653,7 @@ async function main() {
     });
 
     await test("lint fixes a definition hidden by a missing blank line and gathers it (2026-09-09)", async () => {
-        resetSettings({ lintReindex: false }); // the fix toggle defaults to on
+        resetSettings({ lintReindex: false }); // the fix toggle keeps the vault's own setting (on for a fresh install)
         await setupNote("Alpha[^1] here.\n[^1]: def\n\nTail.");
         setCursorAndRun(0, 0, CMD_LINT);
         await expectEditorText("Alpha[^1] here.\n\nTail.\n\n[^1]: def");
@@ -2822,11 +2663,7 @@ async function main() {
         resetSettings({ lintReindex: false, lintFixLazyDefinitions: false });
         await setupNote("Alpha[^1] here.\n[^1]: def\n\nTail.");
         setCursorAndRun(0, 0, CMD_LINT);
-        await pollUntil(
-            "the lazy-definition alert",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("as plain text, not as a footnote definition") && v.includes("[^1]:"),
-        );
+        await expectNotice("the lazy-definition alert", (v) => v.includes("as plain text, not as a footnote definition") && v.includes("[^1]:"));
         await expectEditorText("Alpha[^1] here.\n[^1]: def\n\nTail.");
     });
 
@@ -2834,11 +2671,7 @@ async function main() {
         resetSettings();
         await setupNote("x[^1] here.\n\n%%\n[^1]: commented out\n%%");
         setCursorAndRun(0, 0, CMD_LINT);
-        await pollUntil(
-            "the missing-definition alert",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) => typeof v === "string" && v.includes("no definition") && v.includes("[^1]"),
-        );
+        await expectNotice("the missing-definition alert", (v) => v.includes("no definition") && v.includes("[^1]"));
         await expectEditorText("x[^1] here.\n\n%%\n[^1]: commented out\n%%");
     });
 
@@ -2853,14 +2686,7 @@ async function main() {
         resetSettings(); // orphaned-definition deletion defaults to off
         await setupNote("plain text[^1]\n\n[^1]: used\n[^stray]: unused");
         setCursorAndRun(0, 0, CMD_LINT);
-        await pollUntil(
-            "the orphaned-definition alert",
-            `[...document.querySelectorAll('.notice')].map(n => n.textContent).join('|')`,
-            (v) =>
-                typeof v === "string" &&
-                v.includes("nothing references") &&
-                v.includes("[^stray]"),
-        );
+        await expectNotice("the orphaned-definition alert", (v) => v.includes("nothing references") && v.includes("[^stray]"));
         const text = readJson(`(${EDITOR}).editor.getValue()`);
         if (!text.includes("[^stray]: unused")) {
             throw new Error(`the kept orphan was altered: ${jsLiteral(text)}`);
@@ -2921,10 +2747,7 @@ async function main() {
             `(${EDITOR}).editor.getCursor()`,
             (c) => c && c.line === 3,
         );
-        const text = readJson(`(${EDITOR}).editor.getValue()`);
-        if (text !== note) {
-            throw new Error(`navigation duplicated the definition: ${jsLiteral(text)}`);
-        }
+        await expectEditorText(note);
     });
 
     await test("lint leaves math alone, swaps real punctuation (2026-08-10 C20)", async () => {

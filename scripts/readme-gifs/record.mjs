@@ -124,7 +124,7 @@ if (state.still) {
 }
 console.log(`captured ${state.count} frames, region ${JSON.stringify(state.rect)}`);
 
-// 3. frames out of the vault, into the scratchpad
+// 3. frames out of the vault, into .frames beside this script
 const src = join(VAULT, state.dir);
 const work = join(here, ".frames", scene);
 rmSync(work, { recursive: true, force: true });
