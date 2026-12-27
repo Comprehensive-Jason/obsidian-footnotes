@@ -5,7 +5,7 @@ import { installCarryFootnoteHooks } from "../../src/commands/carry-footnotes-ho
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-it("listens once per window and stops on close or plugin unload", () => {
+it.each(["before", "after"])("removes the window listeners when unloaded %s the layout is ready", (when) => {
     const page = () => new EventTarget();
     const main = page();
     const existing = page();
@@ -40,6 +40,12 @@ it("listens once per window and stops on close or plugin unload", () => {
         return selections.mock.calls.length;
     };
     expect([fire(main), fire(existing)]).toEqual([2, 0]);
+    if (when === "before") {
+        for (const cleanup of unload) cleanup();
+        layoutReady();
+        expect([fire(main), fire(existing)]).toEqual([0, 0]);
+        return;
+    }
     layoutReady();
     handlers.get("window-open")?.({ doc: opened }, { document: opened });
     expect([fire(main), fire(existing), fire(opened)]).toEqual([2, 2, 2]);

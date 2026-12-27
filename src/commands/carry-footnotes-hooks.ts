@@ -1005,12 +1005,19 @@ export function installCarryFootnoteHooks(plugin: FootnotePlugin): void {
     }
     const workspace = plugin.app.workspace;
     listen(document);
+    let unloaded = false;
     workspace.onLayoutReady(() => {
+        // Obsidian can finish opening the workspace after the plugin has
+        // been turned off. Do not put the listeners back in that case.
+        if (unloaded) return;
         workspace.iterateAllLeaves((leaf) => { listen(leaf.getContainer().doc); });
     });
     plugin.registerEvent(workspace.on("window-open", (container) => { listen(container.doc); }));
     plugin.registerEvent(workspace.on("window-close", (container) => { stop(container.doc); }));
-    plugin.register(() => { pages.forEach(stop); });
+    plugin.register(() => {
+        unloaded = true;
+        pages.forEach(stop);
+    });
     plugin.registerEvent(
         plugin.app.workspace.on("editor-paste", (evt, editor) => {
             if (evt.defaultPrevented) return;
