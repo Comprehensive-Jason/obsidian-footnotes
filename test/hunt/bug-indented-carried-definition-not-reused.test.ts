@@ -60,15 +60,15 @@ describe("a carried definition indented 4 or more is reused when the destination
     }
 
     it("control: a definition on the list marker's line is reused", () => {
-        expect(pasteInto(["x[^1]", "", "- [^1]: one"]).filter((l) => l.endsWith(": one")).length).toBe(1);
+        expect(pasteInto(["x[^1]", "", "- [^1]: one"])).toEqual([...DEST, "x[^1]"]);
     });
 
     it("a definition at the list item's margin (4 spaces) is reused, not added as [^2]", () => {
         // Today: ["y[^1]", "", "[^1]: one", "[^2]: one", "", "x[^2]"].
-        expect(pasteInto(["x[^1]", "", "- a", "", "    [^1]: one"]).filter((l) => l.endsWith(": one")).length).toBe(1);
+        expect(pasteInto(["x[^1]", "", "- a", "", "    [^1]: one"])).toEqual([...DEST, "x[^1]"]);
     });
 
     it("a definition nested in another footnote's body is reused, not added as [^2]", () => {
-        expect(pasteInto(["x[^1]", "", "[^a]: outer", "", "    [^1]: one"]).filter((l) => l.endsWith(": one")).length).toBe(1);
+        expect(pasteInto(["x[^1]", "", "[^a]: outer", "", "    [^1]: one"])).toEqual([...DEST, "x[^1]"]);
     });
 });

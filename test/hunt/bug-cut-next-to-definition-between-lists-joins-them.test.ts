@@ -98,6 +98,8 @@ describe("a cut next to a definition between two lists", () => {
     it("cutting the second list's first item (Shift+Down) leaves the two lists apart", () => {
         const before = ["- a", "- b", "", "[^1]: one", "", "- c[^1]", "- d"];
         const c = cut(before, { line: 5, ch: 0 }, { line: 6, ch: 0 });
+        expect(c.clip).toEqual("- c[^1]\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["- a", "- b", "", "[^1]: one", "", "- d"]);
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
@@ -105,12 +107,16 @@ describe("a cut next to a definition between two lists", () => {
     it("numbered: cutting the second list's first item leaves the numbering alone", () => {
         const before = ["1. a", "2. b", "", "[^1]: one", "", "1. c[^1]", "2. d"];
         const c = cut(before, { line: 5, ch: 0 }, { line: 6, ch: 0 });
+        expect(c.clip).toEqual("1. c[^1]\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["1. a", "2. b", "", "[^1]: one", "", "2. d"]);
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
     it("control: cutting the first list's last item leaves the two lists apart", () => {
         const before = ["- a", "- b[^1]", "", "[^1]: one", "", "- c", "- d"];
         const c = cut(before, { line: 1, ch: 0 }, { line: 2, ch: 0 });
+        expect(c.clip).toEqual("- b[^1]\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["- a", "", "[^1]: one", "", "- c", "- d"]);
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
@@ -120,12 +126,16 @@ describe("a cut next to a definition between two lists", () => {
     it("cutting the paragraph above the second list leaves the lists apart", () => {
         const before = ["- a", "- b", "", "[^1]: one", "", "Then[^1]:", "- c", "- d"];
         const c = cut(before, { line: 5, ch: 0 }, { line: 6, ch: 0 });
+        expect(c.clip).toEqual("Then[^1]:\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["- a", "- b", "", "[^1]: one", "", "- c", "- d"]);
         expect(listStarts(c.lines), JSON.stringify({ lines: c.lines, notices: messages() })).toBe(2);
     });
 
     it("control: cutting only the text of the second list's first item leaves the lists apart", () => {
         const before = ["- a", "- b", "", "[^1]: one", "", "- c[^1]", "- d"];
         const c = cut(before, { line: 5, ch: 2 }, { line: 5, ch: 7 });
+        expect(c.clip).toEqual("c[^1]\n\n[^1]: one");
+        expect(c.lines).toEqual(["- a", "- b", "", "[^1]: one", "", "- ", "- d"]);
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
@@ -134,6 +144,8 @@ describe("a cut next to a definition between two lists", () => {
     // cut; the gate lets that join stand.
     it("control: cutting a paragraph that alone keeps two lists apart joins them, as the editor does", () => {
         const c = cut(["- a", "", "Then[^1]:", "- c", "", "[^1]: one"], { line: 2, ch: 0 }, { line: 3, ch: 0 });
+        expect(c.clip).toEqual("Then[^1]:\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["- a", "", "- c"]);
         expect(c.lines).toEqual(["- a", "", "- c"]);
         expect(c.clip).toContain("[^1]: one");
     });
@@ -143,6 +155,8 @@ describe("a cut next to a definition between two lists", () => {
     it("cutting a sub-list's first item leaves the outer lists apart", () => {
         const before = ["- a", "  - a1", "", "[^1]: one", "", "- b", "  - b1[^1]", "  - b2"];
         const c = cut(before, { line: 6, ch: 0 }, { line: 7, ch: 0 });
+        expect(c.clip).toEqual("  - b1[^1]\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["- a", "  - a1", "", "[^1]: one", "", "- b", "  - b2"]);
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
@@ -152,6 +166,8 @@ describe("a cut next to a definition between two lists", () => {
         const before = ["- a", "- b", "", "[^1]: one", "", "- c[^1]", "- d"];
         const c = cut(before, { line: 5, ch: 0 }, { line: 6, ch: 0 });
         const back = paste(c.lines, c.caret, c.clip);
+        expect(c.clip).toEqual("- c[^1]\n\n[^1]: one\n");
+        expect(c.lines).toEqual(["- a", "- b", "", "[^1]: one", "", "- d"]);
         expect(back, JSON.stringify({ cut: c.lines, back, notices: messages() })).toEqual(before);
     });
 });

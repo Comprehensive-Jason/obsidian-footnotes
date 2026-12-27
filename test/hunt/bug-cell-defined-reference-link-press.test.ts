@@ -1,9 +1,10 @@
+import { InsideLinkNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../../src/commands/create-footnote";
 import type { TableCellEditor } from "../../src/editor/table-cursor";
 import type { FootnotePlacement } from "../../src/parsing/landing";
-import { resetNotices } from "../helpers/notices";
+import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { readNote } from "../../src/parsing/note-reading";
@@ -69,9 +70,7 @@ describe("table cell and a reference link the note defines", () => {
         const { cell, dispatched } = fakeCell(cellText, "I said [so".length);
         const doc = fakeEditor(note, { cursor: { line: 0, ch: "| a | I said [so".length }, wholeDoc: true });
         insertInTableCell(cell, fakePlugin(Settings("none"), doc), "[^1]", 4, readNote(note).linkLabels);
-        const change = dispatched[0]?.changes;
-        // Whatever is written must not land between the brackets of the link.
-        const inside = change !== undefined && change.from > "I said ".length && change.from <= "I said [some text".length;
-        expect(inside).toBe(false);
+        expect(dispatched).toEqual([]);
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 });

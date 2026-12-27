@@ -119,12 +119,14 @@ describe("a second carried definition that sat in a list item lands as a definit
     it("two definitions in an ordered list (2. ...) pasted into a plain note: both still define their footnotes", () => {
         const source = ["a[^i] b[^j] c", "", "1. [^i]: one", "2. [^j]: two"];
         const doc = copyThenPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 13 }, ["Dest text", ""], { line: 1, ch: 0 });
-        expect({ lines: doc.lines, problems: soundness(doc.lines) }).toEqual({ lines: doc.lines, problems: [] });
+        expect(doc.lines).toEqual(["Dest text", "a[^i] b[^j] c", "", "[^i]: one", "[^j]: two"]);
+        expect(soundness(doc.lines)).toEqual([]);
     });
 
     it("an in-item definition after a top-level one, into a note that has definitions: both still define their footnotes", () => {
         const source = ["a[^t] b[^j] c", "", "[^t]: top", "", "3. [^j]: third item"];
         const doc = copyThenPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 13 }, ["Dest[^d] text", "", "[^d]: dee"], { line: 0, ch: 13 });
-        expect({ lines: doc.lines, problems: soundness(doc.lines) }).toEqual({ lines: doc.lines, problems: [] });
+        expect(doc.lines).toEqual(["Dest[^d] texta[^t] b[^j] c", "", "[^d]: dee", "[^t]: top", "[^j]: third item"]);
+        expect(soundness(doc.lines)).toEqual([]);
     });
 });

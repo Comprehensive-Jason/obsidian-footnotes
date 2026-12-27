@@ -75,8 +75,7 @@ describe("merge compares bodies before the paste's renames", () => {
         // Paste the same clipboard again, at the end of the first line.
         const dest2 = editor(afterFirst, { line: 0, ch: afterFirst[0].length });
         handlePaste(fakePlugin({ carryFootnotesOnCopy: true }, dest2), clipboardEvent(text) as never, dest2);
-        const defsAfterFirst = afterFirst.filter((l) => /^\[\^[^\]]+\]:/.test(l)).length;
-        const defsAfterSecond = dest2.lines.filter((l) => /^\[\^[^\]]+\]:/.test(l)).length;
-        expect(defsAfterSecond).toBe(defsAfterFirst);
+        expect(afterFirst).toEqual(["d[^b]x[^a] y", "", "[^b]: other", "[^a]: see[^b-2]", "[^b-2]: bee"]);
+        expect(dest2.lines).toEqual(["d[^b]x[^a] yx[^a] y", "", "[^b]: other", "[^a]: see[^b-2]", "[^b-2]: bee"]);
     });
 });

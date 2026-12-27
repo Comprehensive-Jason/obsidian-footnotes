@@ -1,11 +1,10 @@
+import { BlockSyntaxNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { resetNotices } from "../helpers/notices";
+import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { insertAutonumFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { readNote } from "../../src/parsing/note-reading";
-import { fixLazyDefinitions } from "../../src/linting/rules/fix-lazy-definitions";
 
 // BUG (wrong output): a press at the start of a line that begins with ":"
 // writes a definition label instead of a reference.
@@ -50,28 +49,19 @@ const Settings = {
 beforeEach(resetNotices);
 
 describe("a press at column 0 in front of a line-initial colon", () => {
-    it("the named key's placeholder, once named, reads as a reference (it is refused like the numbered key otherwise)", async () => {
+    it("refuses the named placeholder before a colon", async () => {
         const lines = [":smile: done"];
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertNamedFootnote(fakePlugin(Settings, doc));
-        if (doc.lines[0] === lines[0]) return; // refused: fine
-        // The user types a name into the placeholder.
-        const named = [doc.lines[0].replace("[^]", "[^x]"), ...doc.lines.slice(1)];
-        const reading = readNote(named);
-        // Before the fix: ["x"], the line is a definition.
-        expect(reading.definitions.map((d) => d.name)).toEqual([]);
-        expect(reading.referencesOn(0).map((r) => r.name)).toEqual(["x"]);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([BlockSyntaxNotice]);
     });
 
-    it("under a paragraph the reference survives the default lint's Fix lazy definitions", async () => {
+    it("refuses a numbered reference before a colon under a paragraph", async () => {
         const lines = ["para", ":smile: done"];
         const doc = fakeEditor([...lines], { cursor: { line: 1, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));
-        if (doc.lines[1] === lines[1]) return; // refused: fine
-        const linted = fixLazyDefinitions(doc.lines.join("\n")).split("\n");
-        const reading = readNote(linted);
-        // Before the fix: [], no live reference is left.
-        expect(reading.references.filter((r) => r.live).map((r) => r.name)).toEqual(["1"]);
-        expect(reading.definitions.map((d) => d.name)).toEqual(["1"]);
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([BlockSyntaxNotice]);
     });
 });

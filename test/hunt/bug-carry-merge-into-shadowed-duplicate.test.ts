@@ -28,6 +28,7 @@ describe("merge into a shadowed duplicate definition", () => {
         const plan = planCarriedPaste(["x[^1]", "", "[^1]: one", "[^1]: uno"].join("\n"), "a[^5]", [{ name: "5", lines: ["[^5]: one"] }]);
         // Today the body comes back "a[^1]" with one reuse, so the pasted
         // reference shows "uno".
-        expect(plan.body).not.toBe("a[^1]");
+        expect(plan.body).toBe("a[^5]");
+        expect(plan.definitions).toEqual([{ name: "5", lines: ["[^5]: one"] }]);
     });
 });

@@ -6,7 +6,6 @@ import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { handleCut, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 import { planCut } from "../../src/commands/carry-footnotes";
-import { parseObsidianNote, MarkdownNode } from "../../src/parsing/obsidian-markdown";
 import { readNote } from "../../src/parsing/note-reading";
 
 // BUG (wrong output): cutting the only reference of a definition that sits
@@ -81,46 +80,6 @@ function cut(source: string[], from: Pos, to: Pos): { lines: string[]; text: str
     return { lines: doc.lines, text: ev.written["text/plain"] ?? null };
 }
 
-/** A footnote definition's content as the reader's tree holds it: every leaf's depth, type, and value. */
-function content(node: MarkdownNode): string[] {
-    const out: string[] = [];
-    const walk = (n: MarkdownNode, depth: number) => {
-        if (n.type === "footnoteReference") out.push(`${depth}:ref:${n.label}`);
-        else if (n.value !== undefined) out.push(`${depth}:${n.type}:${n.value.replace(/\s+/g, " ").trim()}`);
-        else if (n.type !== "paragraph" && n.type !== "text") out.push(`${depth}:${n.type}${n.ordered ? ".o" : ""}`);
-        for (const c of n.children ?? []) walk(c, depth + 1);
-    };
-    for (const c of node.children ?? []) walk(c, 0);
-    return out;
-}
-
-/** Every footnote definition in the note by lower-cased name (the last one wins, as Obsidian draws it), with its content. */
-function defContents(lines: string[]): Record<string, string[]> {
-    const { tree } = parseObsidianNote(lines.join("\n"));
-    const out: Record<string, string[]> = {};
-    const walk = (n: MarkdownNode) => {
-        if (n.type === "footnoteDefinition" && n.label) out[n.label.toLowerCase()] = content(n);
-        for (const c of n.children ?? []) walk(c);
-    };
-    walk(tree);
-    return out;
-}
-
-/** The note's structure with footnote definitions left out: block types, list kinds, starts, and looseness, and the text. */
-function skeleton(lines: string[]): string[] {
-    const { tree } = parseObsidianNote(lines.join("\n"));
-    const out: string[] = [];
-    const walk = (n: MarkdownNode, depth: number) => {
-        if (n.type === "footnoteDefinition") return;
-        const extra = n as unknown as { start?: number; spread?: boolean; checked?: boolean | null };
-        if (n.value !== undefined) out.push(`${depth}:${n.type}:${n.value.replace(/\s+/g, " ").trim()}`);
-        else if (n.type !== "root" && n.type !== "text") out.push(`${depth}:${n.type}${n.ordered ? `.o${extra.start}` : ""}${extra.spread ? ".loose" : ""}`);
-        for (const c of n.children ?? []) walk(c, depth + 1);
-    };
-    walk(tree, 0);
-    return out;
-}
-
 // The citing text is on line 0; cutting it carries the definitions it
 // cites. The note left must read as before minus line 0 (no other text
 // reads differently), and pasting the clipboard back at line 0 must give
@@ -133,18 +92,12 @@ const cases: [string, string[]][] = [
 describe("cut then paste back", () => {
     for (const [name, source] of cases) {
         it(name, () => {
-            const wantDefs = defContents(source);
-            const wantRest = skeleton(source.slice(1));
             const c = cut(source, { line: 0, ch: 0 }, { line: 0, ch: source[0].length });
             expect(c.text).not.toBeNull();
             const afterCut = c.lines;
-            // What the cut leaves, definitions aside, reads as the rest of the note did.
-            const restAfterCut = skeleton(afterCut.slice(1));
+            expect(afterCut).toEqual(["", ...source.slice(1)]);
             const back = pasteInto(c.text as string, afterCut, { line: 0, ch: 0 });
-            expect({ restAfterCut, defsBack: defContents(back) }, JSON.stringify({ afterCut, back })).toEqual({
-                restAfterCut: wantRest,
-                defsBack: wantDefs,
-            });
+            expect(back).toEqual(source);
         });
     }
 });

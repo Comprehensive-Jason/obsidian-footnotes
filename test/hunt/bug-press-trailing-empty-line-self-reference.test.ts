@@ -4,8 +4,7 @@ import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-foo
 import { DEFAULT_SETTINGS } from "../../src/settings";
 import { fakeEditor, FakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
-import { messages, resetNotices } from "../helpers/notices";
-import { readNote } from "../../src/parsing/note-reading";
+import { resetNotices } from "../helpers/notices";
 
 // BUG (wrong output on default settings): a numbered press on the empty
 // last line of a note with no footnotes yet writes the new reference
@@ -32,9 +31,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // at the caret. The reference is written at the caret, so CodeMirror puts
 // it after the new label instead of before it.
 //
-// The assertions do not fix the shape of the repair. Either the reference
-// lands outside every definition block, or the press changes nothing and
-// says why in a toast.
+// Characterization of the repair for #75. The reference stays in the prose.
 
 /** A fake editor holding `lines` with one caret at line, ch. */
 function ed(lines: string[], line: number, ch: number): FakeEditor {
@@ -46,37 +43,6 @@ function pl(doc: FakeEditor) {
     return fakePlugin({ ...DEFAULT_SETTINGS, enablePopupEditor: false }, doc);
 }
 
-/** Every line number that sits inside some definition block, its label line included. */
-function blockLines(lines: string[]): Set<number> {
-    const inside = new Set<number>();
-    for (const b of readNote(lines).blocks) {
-        for (let i = b.start; i <= b.end; i++) inside.add(i);
-    }
-    return inside;
-}
-
-/** Does some definition block hold a reference or an inline footnote in its text (after its own label)? */
-function blockHoldsFootnote(lines: string[]): boolean {
-    return readNote(lines).blocks.some((b) =>
-        lines.slice(b.start, b.end + 1).some((l, k) => {
-            const text = k === 0 ? l.replace(/^\[\^[^\]]+\]:/, "") : l;
-            return /\[\^[^\]]+\](?!:)|\^\[/.test(text);
-        }),
-    );
-}
-
-/** Is there a reference on some line outside every definition block? */
-function referenceInProse(lines: string[]): boolean {
-    const inside = blockLines(lines);
-    return lines.some((l, i) => !inside.has(i) && /\[\^[^\]]+\](?!:)/.test(l));
-}
-
-/** The repair this pin accepts: the reference went to the prose and no definition holds one, or nothing changed and a toast explained. */
-function acceptable(before: string[], after: string[]): boolean {
-    if (!blockHoldsFootnote(after) && referenceInProse(after)) return true;
-    return after.join("\n") === before.join("\n") && messages().length > 0;
-}
-
 beforeEach(resetNotices);
 
 describe("a numbered press on the note's trailing empty line", () => {
@@ -84,16 +50,14 @@ describe("a numbered press on the note's trailing empty line", () => {
         const lines = ["Alpha bravo, charlie.", ""];
         const doc = ed(lines, 1, 0);
         await insertAutonumFootnote(pl(doc));
-        // Today: ["Alpha bravo, charlie.", "", "[^1]: [^1]"].
-        expect(acceptable(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(["Alpha bravo, charlie.", "[^1]", "", "[^1]: "]);
     });
 
     it("on the middle of two trailing empty lines keeps the reference out of its own definition", async () => {
         const lines = ["Alpha", "", ""];
         const doc = ed(lines, 1, 0);
         await insertAutonumFootnote(pl(doc));
-        // Today: ["Alpha", "", "[^1]: [^1]"].
-        expect(acceptable(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(["Alpha", "[^1]", "", "[^1]: "]);
     });
 
     // Issue #75 (2026-12-08), reported on 0.2.0: the same bug in a note
@@ -135,7 +99,6 @@ describe("a numbered press on the note's trailing empty line", () => {
             words: true,
         });
         await insertAutonumFootnote(pl(doc));
-        // Today: ["Alpha[^1] bravo", "", "[^1]: [^1]"].
-        expect(acceptable(lines, doc.lines)).toBe(true);
+        expect(doc.lines).toEqual(["Alpha[^1] bravo", "[^1]", "", "[^1]: "]);
     });
 });

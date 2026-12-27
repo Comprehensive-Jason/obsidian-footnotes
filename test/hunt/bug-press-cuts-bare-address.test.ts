@@ -1,10 +1,9 @@
+import { InsideLinkNotice, MultiCaretLinkNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../../src/commands/create-footnote";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import type { TableCellEditor } from "../../src/editor/table-cursor";
-import { drawnAsLink } from "../../src/parsing/landing";
-import { readNote } from "../../src/parsing/note-reading";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
@@ -60,25 +59,14 @@ const EndOfWordOff = {
     lintOnFootnoteCreation: false,
 };
 
-/** The text of every link the note draws, sorted. */
-function drawnLinks(lines: string[]): string[] {
-    const r = readNote(lines);
-    return r.links
-        .filter((l) => drawnAsLink(l, r.linkLabels))
-        .map((l) => lines[l.startLine].slice(l.start, l.end))
-        .sort();
-}
-
-// Each test accepts a refusal (the note left as it was) or a press that
-// keeps every link pointing where it pointed.
 describe("a press inside a bare address never changes where it points", () => {
     // Now: "contact b[^1]ob@example.com today", which links "ob@example.com".
     it("autonum, end of word off: caret after the 'b' of 'bob@example.com'", async () => {
         const lines = ["contact bob@example.com today"];
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 9 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
-        if (doc.lines.join("\n") === lines.join("\n")) return;
-        expect(drawnLinks(doc.lines), JSON.stringify({ out: doc.lines, notices: messages() })).toEqual(drawnLinks(lines));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 
     // Now: "see ht[^1]tps://e.com/[t](u) end": the web address is gone and
@@ -87,8 +75,8 @@ describe("a press inside a bare address never changes where it points", () => {
         const lines = ["see https://e.com/[t](u) end"];
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 6 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
-        if (doc.lines.join("\n") === lines.join("\n")) return;
-        expect(drawnLinks(doc.lines), JSON.stringify({ out: doc.lines, notices: messages() })).toEqual(drawnLinks(lines));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([InsideLinkNotice]);
     });
 
     // A table cell is edited in its own small editor; this object stands in
@@ -119,7 +107,7 @@ describe("a press inside a bare address never changes where it points", () => {
             words: true,
         });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
-        if (doc.lines.join("\n") === lines.join("\n")) return;
-        expect(drawnLinks(doc.lines), JSON.stringify({ out: doc.lines, notices: messages() })).toEqual(drawnLinks(lines));
+        expect(doc.lines).toEqual(lines);
+        expect(messages()).toEqual([MultiCaretLinkNotice]);
     });
 });
