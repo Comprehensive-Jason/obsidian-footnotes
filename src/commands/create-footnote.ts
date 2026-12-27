@@ -17,7 +17,7 @@ import {
 } from "../parsing/footnote-grammar";
 import { openFootnotePopup, popupEditingAvailable } from "./footnote-popup";
 import { jumpToFootnoteDefinition } from "./navigation";
-import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor } from "../parsing/footnote-prefix";
 import { adjustFootnotePosition, cellInFrontOfPunctuationBehindCaret, cellInFrontOfTakenPunctuation, endOfWordOffset, moveCursorAndSetJumpPoint } from "../editor/cursor-motion";
 import { cellFootnotes, cellImageStarts, cellLinkLikeEndAt } from "../parsing/landing";
 import { planDefinitionAppend } from "./definition-append";
@@ -31,7 +31,7 @@ import {
 import { safeInsertionCh, simulateChanges } from "../editor/insertion-liveness";
 import { lintAfterFootnoteCreation } from "../linting/linter";
 import { maskInlineRegions, readCell } from "../parsing/cell-reading";
-import { warnTableEdgeCaretIfOutside, warnProtectedCaretIfInside } from "./press-guards";
+import { activeFootnotePrefix, warnTableEdgeCaretIfOutside, warnProtectedCaretIfInside } from "./press-guards";
 import { cellCaret, TableCellEditor } from "../editor/table-cursor";
 
 import { cursorAdvice, Opener, Reason, refusal, showNotice } from "../editor/notice";

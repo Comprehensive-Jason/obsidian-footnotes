@@ -11,7 +11,7 @@
 // referee suite read them for the whole note at once
 // (scripts/oracle/reader-facts.ts, test/obsidian-referee.test.ts).
 
-import { MarkdownNode, normalizeLineBreaks, parseObsidianNote } from "./obsidian-markdown";
+import { balancedBracketEnd, MarkdownNode, normalizeLineBreaks, parseObsidianNote } from "./obsidian-markdown";
 
 /**
  * What holds a definition, counted from the outside in: how many quotes or
@@ -208,19 +208,9 @@ function lastLineOf(node: MarkdownNode): number {
  * definition's URL.
  */
 function afterLabel(doc: string, from: number, end: number): number {
-    let i = doc.indexOf("[", from);
-    let depth = 0;
-    while (i !== -1 && i < end) {
-        const c = doc[i];
-        if (c === "\\") {
-            i += 2;
-            continue;
-        }
-        if (c === "[") depth++;
-        else if (c === "]" && --depth === 0) return i + 1;
-        i++;
-    }
-    return end;
+    const open = doc.indexOf("[", from);
+    const close = open === -1 ? -1 : balancedBracketEnd(doc, open, end);
+    return close === -1 ? end : close + 1;
 }
 
 /**

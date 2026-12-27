@@ -191,7 +191,7 @@ function gathered(text: string, view: DocumentView, sectionHeading: string): { t
     const base = body.join("\n");
     let headingPart = "";
     if (sectionHeading !== "" && base !== "") {
-        // The same layout rule addFootnoteSectionHeader uses: a blank
+        // The same layout rule buildDefinitionAppend uses: a blank
         // line always separates the heading from the text above it.
         // That is how markdown blocks are kept apart, and it also stops
         // a heading that starts with a "---" divider from turning the

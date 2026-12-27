@@ -13,7 +13,7 @@ import { replaceMinimal } from "../editor/write-back";
 import { rewriteDocument } from "./rewrite-document";
 import { GatedLint, gatedLint, heldBackBy, HoldingRule } from "./rule-gate";
 import { definitionLabel, quotedReference } from "../parsing/footnote-grammar";
-import { footnotePrefix, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefix, footnotePrefixProblem, validPrefix } from "../parsing/footnote-prefix";
 import { FootnotePlacement } from "../parsing/landing";
 import { readNote } from "../parsing/note-reading";
 import { AppWithCommands, AppWithPlugins, readingViewActive, viewEditor, WindowWithVim } from "../editor/obsidian-internals";
@@ -44,7 +44,11 @@ import { invalidPrefix, refusal, showNotice } from "../editor/notice";
 // user's settings into the options the rules take, and running the lint
 // automatically when a trigger fires (on save, and on footnote creation).
 
-/** The section heading setting as the lint takes it: trimmed, or "" while the setting is off. */
+/**
+ * The section heading setting, trimmed, or "" while the setting is off. The
+ * lint and the commands that add a first footnote both read it here: they
+ * have to agree on it, or each lint would add the heading again.
+ */
 export function configuredSectionHeading(plugin: FootnotePlugin): string {
     return plugin.settings.enableFootnoteSectionHeading
         ? trimmedSectionHeading(plugin.settings.footnoteSectionHeading)
@@ -61,7 +65,7 @@ export function configuredSectionHeading(plugin: FootnotePlugin): string {
  * pin bug-settings-section-heading-trailing-newline). A blank line at
  * either end says nothing: the plugin always puts one around the heading.
  */
-export function trimmedSectionHeading(heading: string): string {
+function trimmedSectionHeading(heading: string): string {
     return heading.replace(/^(?:[ \t]*\r?\n)+/, "").replace(/(?:\r?\n[ \t]*)+$/, "");
 }
 
@@ -351,12 +355,8 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
         // The note's own footnote-prefix, when the prefix behavior is on and
         // the prefix is valid. An invalid one changes nothing here, since
         // the lint guard cancels those runs before they get this far.
-        const notePrefix = options.applyNotePrefix ? footnotePrefix(result) : "";
-        const validPrefix =
-            notePrefix && footnotePrefixProblem(notePrefix) === null
-                ? notePrefix
-                : "";
-        if (options.applyNotePrefix && validPrefix) {
+        const notePrefix = options.applyNotePrefix ? validPrefix(footnotePrefix(result)) : "";
+        if (notePrefix) {
             // This runs BEFORE reindex on purpose. Footnotes that do not
             // carry the prefix yet adopt it here: a plain number is given
             // the next free slot past the current highest, and a named
@@ -364,7 +364,7 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
             // renumbers the whole namespace in reading order. Doing it this
             // way round means one lint settles the note; the other order
             // would need a second pass.
-            result = applyFootnotePrefixRule.apply(result, { prefix: validPrefix });
+            result = applyFootnotePrefixRule.apply(result, { prefix: notePrefix });
         }
         if (options.reindex ?? true) {
             result = reIndexFootnotesRule.apply(result, {
@@ -372,10 +372,10 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
                 // A footnote that carries this note's prefix counts as a numbered
                 // footnote too: reindex renumbers "2-1", "2-2", "2-3" inside their
                 // own prefix namespace, the same way it renumbers plain "1", "2",
-                // "3". This is a quality-of-life choice. validPrefix is the empty
+                // "3". This is a quality-of-life choice. notePrefix is the empty
                 // string unless the apply-prefix rule is on, so one flag drives
                 // both prefix behaviours.
-                prefix: validPrefix,
+                prefix: notePrefix,
                 // An orphan still here is one the orphan rule refused to
                 // cut, so reindex leaves it in its slot rather than moving
                 // it where the next lint would cut it (hunt 2026-10-05
@@ -516,13 +516,12 @@ export function lastLintHeldBack(markdown: string): boolean {
 export function heldByTheLint(markdown: string, options: LintOptions): Map<HoldingRule, string[]> {
     return heldBackBy(() => {
         if (options.fixPunctuation ?? true) footnoteAfterPunctuationRule.apply(markdown, { placement: options.placement });
-        const notePrefix = options.applyNotePrefix ? footnotePrefix(markdown) : "";
-        const validPrefix = notePrefix && footnotePrefixProblem(notePrefix) === null ? notePrefix : "";
-        if (options.applyNotePrefix && validPrefix) applyFootnotePrefixRule.apply(markdown, { prefix: validPrefix });
+        const notePrefix = options.applyNotePrefix ? validPrefix(footnotePrefix(markdown)) : "";
+        if (notePrefix) applyFootnotePrefixRule.apply(markdown, { prefix: notePrefix });
         if (options.reindex ?? true) {
             reIndexFootnotesRule.apply(markdown, {
                 ...options.reindexOptions,
-                prefix: validPrefix,
+                prefix: notePrefix,
                 leaveOrphansInPlace: options.removeOrphanedDefinitions ?? false,
                 leaveDuplicatesInPlace: options.mergeDuplicateDefinitions ?? false,
             });

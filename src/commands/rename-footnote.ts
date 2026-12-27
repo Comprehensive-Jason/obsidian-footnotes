@@ -4,7 +4,7 @@ import type FootnotePlugin from "../main";
 import { ValidatedTextModal } from "./validated-text-modal";
 import { footnoteNameProblem } from "../parsing/footnote-grammar";
 import { DocContext, docContext } from "../editor/doc-context";
-import { footnotePrefixFromEditor, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor, validPrefix } from "../parsing/footnote-prefix";
 import { simulateChanges } from "../editor/insertion-liveness";
 import { judgeEdit } from "../editor/result-gate";
 import { runOutsideTableCell } from "../editor/table-cursor";
@@ -469,7 +469,5 @@ function armedSweepPrefix(plugin: FootnotePlugin, doc: Editor): string | undefin
 /** The note's prefix whenever the prefix feature is on and the prefix is valid, whether or not the apply-prefix rule is armed. A name that is just this prefix is the bare-prefix placeholder, never a real name. */
 function notePlaceholderPrefix(plugin: FootnotePlugin, doc: Editor): string | undefined {
     if (!plugin.settings.enableFootnotePrefix) return undefined;
-    const prefix = footnotePrefixFromEditor(doc);
-    if (!prefix || footnotePrefixProblem(prefix) !== null) return undefined;
-    return prefix;
+    return validPrefix(footnotePrefixFromEditor(doc)) || undefined;
 }

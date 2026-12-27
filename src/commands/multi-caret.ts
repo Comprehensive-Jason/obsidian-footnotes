@@ -7,7 +7,7 @@ import {
     idListIncludes,
     referenceText,
 } from "../parsing/footnote-grammar";
-import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor } from "../parsing/footnote-prefix";
 import { adjustFootnotePosition, comparePositions } from "../editor/cursor-motion";
 import { planDefinitionAppend } from "./definition-append";
 import { judgeEdit } from "../editor/result-gate";
@@ -22,6 +22,7 @@ import {
     refusedCreation,
 } from "./create-footnote";
 import {
+    activeFootnotePrefix,
     caretGuardsHandled,
     warnDefinitionCaretIfInside,
     warnPrefilledReferenceIfInside,

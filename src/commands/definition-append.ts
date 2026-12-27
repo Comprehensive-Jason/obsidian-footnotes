@@ -4,7 +4,7 @@ import type FootnotePlugin from "../main";
 import { contextOfLines, DocContext, definitionNames } from "../editor/doc-context";
 import { composeChanges, mapPosition, simulateChanges, simulatedAnchors } from "../editor/insertion-liveness";
 import { definitionLabel } from "../parsing/footnote-grammar";
-import { trimmedSectionHeading } from "../linting/linter";
+import { configuredSectionHeading } from "../linting/linter";
 import { findSectionHeadingEnd } from "../linting/section-heading";
 import { labelOutrunsLookahead } from "../parsing/definition-layout";
 
@@ -30,41 +30,6 @@ export function plainOnLabelLine(text: string): string {
 interface TextRange {
     from: EditorPosition;
     to: EditorPosition;
-}
-
-/**
- * The section heading a first footnote goes under: the setting's text when
- * the setting is on, without the blank lines at its start and end, the way
- * the lint reads it (trimmedSectionHeading); "" when the setting is off.
- * The setting is a text box that takes several lines, so a line break after
- * "# Footnotes" is one Enter away. Read as typed, it put an extra blank line
- * under a new heading, and a "# Footnotes" already ending the note was not
- * found, so a second one was added (found while fixing, 2026-10-06, pin
- * bug-settings-section-heading-trailing-newline).
- */
-function sectionHeading(plugin: FootnotePlugin): string {
-    return plugin.settings.enableFootnoteSectionHeading ? trimmedSectionHeading(plugin.settings.footnoteSectionHeading) : "";
-}
-
-function addFootnoteSectionHeader(plugin: FootnotePlugin): string {
-    //If the "Enable Footnote Section Heading" setting is on, return the
-    //"Footnote Section Heading" setting's text. Otherwise return "".
-
-    // A heading whose text has been cleared out counts as no heading at
-    // all. Lint already reads "" that way, and without this check the
-    // "\n\n" prefix plus an empty heading would leave stray blank lines
-    // sitting above the first footnote.
-    const heading = sectionHeading(plugin);
-    if (heading) {
-        // The setting holds real markdown; older plain-text values are
-        // converted when the plugin loads. A blank line always goes
-        // between the heading and whatever is above it. That is the
-        // markdown convention for blocks (requested 2026-07-20), and it
-        // also stops a heading that begins with a divider from turning the
-        // line above it into a setext heading.
-        return `\n\n${heading}`;
-    }
-    return "";
 }
 
 // Works out the edit that adds a "[^name]: " label to the note's
@@ -154,7 +119,7 @@ export function buildDefinitionAppend(
     // put the definition under it, rather than adding a second heading at
     // the end of the note. The setting can hold markdown spanning several
     // lines, so what is matched is a run of lines, not one line.
-    const heading = sectionHeading(plugin);
+    const heading = configuredSectionHeading(plugin);
     if (heading) {
         // findSectionHeadingEnd is the single piece of code that finds the
         // heading, shared with the move-to-bottom rule. They have to agree
@@ -223,19 +188,20 @@ export function buildDefinitionAppend(
     let text = `\n[^${footnoteId}]: `;
     let written: TextRange | undefined;
     if (isFirstFootnote) {
-        let heading = addFootnoteSectionHeader(plugin);
-        // The heading already brings a blank line of its own above it. If
-        // the line we are inserting after is itself blank, which happens
-        // when trimming is off and the note ends empty, that blank line is
-        // already there, so drop the heading's one.
-        if (heading && lines[fromLine].trim() === "") {
-            heading = heading.slice(1);
-        }
-        text = heading + "\n" + text;
+        text = "\n" + text;
         if (heading) {
+            // A blank line always goes between the heading and whatever is
+            // above it. That is the markdown convention for blocks (requested
+            // 2026-07-20), and it also stops a heading that begins with a
+            // divider from turning the line above it into a setext heading.
+            // If the line we are inserting after is itself blank, which
+            // happens when trimming is off and the note ends empty, that
+            // blank line is already there.
+            const breaks = lines[fromLine].trim() === "" ? "\n" : "\n\n";
+            text = breaks + heading + text;
             // the heading's own lines, under the line breaks in front of it
-            const headingLines = sectionHeading(plugin).split("\n");
-            const start = fromLine + heading.length - sectionHeading(plugin).length;
+            const headingLines = heading.split("\n");
+            const start = fromLine + breaks.length;
             written = {
                 from: { line: start, ch: 0 },
                 to: { line: start + headingLines.length - 1, ch: headingLines[headingLines.length - 1].length },

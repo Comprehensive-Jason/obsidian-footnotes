@@ -11,6 +11,7 @@ import { readCell } from "./cell-reading";
 import { finalDotOwner, LineFootnotes, lineFootnotes, NoFootnotes } from "./final-dot";
 import { escapedAt } from "./footnote-grammar";
 import { NoteReading, readNote } from "./note-reading";
+import { balancedBracketEnd } from "./obsidian-markdown";
 
 /**
  * The trailing punctuation an insert hops over on its way to the end of a
@@ -369,23 +370,6 @@ function markRunEnd(text: string, at: number, formattingEnds: readonly number[] 
 function isWordCharAt(text: string, i: number): boolean {
     const cp = text.codePointAt(i);
     return cp !== undefined && /[\p{L}\p{N}\p{M}]/u.test(String.fromCodePoint(cp));
-}
-
-/** The index of the "]" that closes the "[" at `open`, counting nested square brackets and skipping escaped ones, or -1. */
-function balancedBracketEnd(text: string, open: number): number {
-    let depth = 0;
-    for (let i = open; i < text.length; i++) {
-        if (text[i] === "\\") {
-            i++;
-            continue;
-        }
-        if (text[i] === "[") depth++;
-        else if (text[i] === "]") {
-            depth--;
-            if (depth === 0) return i;
-        }
-    }
-    return -1;
 }
 
 /**

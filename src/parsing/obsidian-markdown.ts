@@ -39,8 +39,6 @@ export interface MarkdownNode {
     label?: string;
     /** For a reference link, a reference image, or a link reference definition: its label in lower case, with runs of spaces as one, so a link and its definition match. */
     identifier?: string;
-    /** For a reference link or image: "full" for "[text][label]", "collapsed" for "[text][]", and "shortcut" for "[text]". */
-    referenceType?: string;
     /** The text of a leaf node (code, math, HTML, plain text). */
     value?: string;
     /** For a heading: its level, 1 to 6. */
@@ -240,7 +238,6 @@ function restoreBracketedText(parent: MarkdownNode, doc: string, inLink: boolean
         const node: MarkdownNode = {
             type: image ? "imageReference" : "linkReference",
             identifier: foldedLabel(label),
-            referenceType: doc.slice(close + 1, to) === "[]" ? "collapsed" : "shortcut",
             position: { start, end: pointAt(doc, start, to) },
         };
         if (!image) {
@@ -360,7 +357,7 @@ function definitionCutOffByTheEnd(doc: string, from: number): boolean {
     let url = 0;
     if (doc[i] === "<") {
         const open = ++i;
-        while (i < length && !"<>[]".slice(1).includes(doc[i])) i++;
+        while (i < length && !">[]".includes(doc[i])) i++;
         if (i >= length) return true;
         if (doc[i] !== ">") return false;
         url = i - open;
@@ -449,4 +446,21 @@ export function parseObsidianNote(text: string, startsNote = true): { tree: Mark
     }
     restoreShapes(tree, doc, false, false);
     return { tree, containerColumns, readsPastEnd: readsPastTheEnd(tree, doc) };
+}
+
+/** The index of the "]" that closes the "[" at `open`, counting nested square brackets and skipping escaped ones, or -1 when none does before `end`. */
+export function balancedBracketEnd(text: string, open: number, end = text.length): number {
+    let depth = 0;
+    for (let i = open; i < end; i++) {
+        if (text[i] === "\\") {
+            i++;
+            continue;
+        }
+        if (text[i] === "[") depth++;
+        else if (text[i] === "]") {
+            depth--;
+            if (depth === 0) return i;
+        }
+    }
+    return -1;
 }

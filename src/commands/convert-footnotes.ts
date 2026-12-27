@@ -15,9 +15,10 @@ import { noticeLintAlerts } from "../linting/lint-alerts";
 import { creationLintOf, withEmptySectionHeadingRemoved } from "../linting/linter";
 import { commentedLabelLines } from "../linting/rules/remove-orphaned-references";
 import { computeNextFootnoteNumber, definitionLabel, nameForBody, quotedReference } from "../parsing/footnote-grammar";
-import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor } from "../parsing/footnote-prefix";
 import { plainOnLabelLine, planDefinitionAppend } from "./definition-append";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
+import { activeFootnotePrefix } from "./press-guards";
 
 // Converting a note's footnotes between the two styles (T6 of the 2026-09
 // feature round; Jason's rulings 2026-09-19 to 2026-09-21).

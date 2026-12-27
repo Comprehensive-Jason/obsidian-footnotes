@@ -1,5 +1,5 @@
 import type FootnotePlugin from "../main";
-import { footnotePrefix, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefix, validPrefix } from "../parsing/footnote-prefix";
 import { labelShapedLines, underlinedLazyLabelNames } from "../parsing/label-shapes";
 import { normalizeEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
@@ -124,8 +124,7 @@ export function orphanSafePrefixFor(
     markdown: string,
 ): string {
     if (!plugin.settings.enableFootnotePrefix) return "";
-    const prefix = footnotePrefix(markdown);
-    return prefix && footnotePrefixProblem(prefix) === null ? prefix : "";
+    return validPrefix(footnotePrefix(markdown));
 }
 
 // Unlike the orphan and duplicate alerts, this one is not tied to a
@@ -456,8 +455,7 @@ function noticeSectionHeadingNotAdded(plugin: FootnotePlugin, markdown: string) 
 // (lastLintHeldBack), since a lint the gate passed whole held nothing.
 function heldChanges(plugin: FootnotePlugin, markdown: string): string[] {
     if (!lastLintHeldBack(markdown)) return [];
-    const heading = configuredSectionHeading(plugin);
-    const held = heldByTheLint(markdown, lintOptionsFromSettings(plugin, sectionHeadingProblem(heading) === null ? heading : "", markdown));
+    const held = heldByTheLint(markdown, lintOptionsFromSettings(plugin, headingTheMoveUses(plugin), markdown));
     return [
         ...(held.get("punctuation") ?? []).map(quotedName),
         ...(held.get("prefix") ?? []).map(quotedName),

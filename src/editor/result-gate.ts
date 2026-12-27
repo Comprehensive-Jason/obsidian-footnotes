@@ -833,7 +833,7 @@ const lazyOf = new WeakMap<Side, ReadonlySet<number>>();
 function lazyLines(side: Side): ReadonlySet<number> {
     let lazy = lazyOf.get(side);
     if (lazy === undefined) {
-        lazy = new Set(side.windows.flatMap((window) => lazyDefinitionLabelLines(side.lines as string[], window, side.reading)));
+        lazy = new Set(side.windows.flatMap((window) => lazyDefinitionLabelLines(side.lines, window, side.reading)));
         lazyOf.set(side, lazy);
     }
     return lazy;
@@ -872,7 +872,7 @@ function referenceVerdict(after: NoteReading, lines: readonly string[], at: Note
     if ((lines[at.line] ?? "")[at.ch + text.length] === ":") {
         if (after.labelsOn(at.line).some((label) => label.start === at.ch)) return "formatting";
         const lead = (lines[at.line] ?? "").slice(after.containerEnd(at.line), at.ch);
-        if (/^ *$/.test(lead) && labelShapedLines(lines as string[], { from: at.line, to: at.line + 1 }, after).length > 0) return "formatting";
+        if (/^ *$/.test(lead) && labelShapedLines(lines, { from: at.line, to: at.line + 1 }, after).length > 0) return "formatting";
     }
     if (!live) return deadReason(after, at);
     return after.definitionAt(at.line) !== null ? "nested" : null;

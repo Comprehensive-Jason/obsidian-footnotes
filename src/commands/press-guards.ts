@@ -2,7 +2,7 @@ import { Editor, EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../main";
 import { emptyReferenceStart, referenceText } from "../parsing/footnote-grammar";
-import { footnotePrefixFromEditor, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor, footnotePrefixProblem, validPrefix } from "../parsing/footnote-prefix";
 import {
     exitInlineFootnoteIfInside,
     warnEmptyInlineFootnoteIfInside,
@@ -22,7 +22,7 @@ import {
     tableRowCellSpans,
 } from "../editor/table-cursor";
 
-import { Advice, cursorAdvice, Opener, Reason, refusal, showNotice } from "../editor/notice";
+import { Advice, cursorAdvice, invalidPrefix, Opener, Reason, refusal, showNotice } from "../editor/notice";
 // The press guards. A footnote key has been pressed: does anything OTHER
 // than creation own this press? An empty placeholder gets a warning, a
 // filled inline footnote hops the caret out of itself, and protected text,
@@ -287,11 +287,11 @@ export function warnPrefilledReferenceIfInside(
         ? cell.state.doc.toString()
         : doc.getLine((cursorPosition ?? doc.getCursor()).line);
     if (!rawText.includes("[^")) return false;
-    const prefix = footnotePrefixFromEditor(doc);
     // check the prefix is valid, but say nothing about it here. Complaining
     // about an invalid prefix is the insert path's job, not something every
     // caret guard should do.
-    if (!prefix || footnotePrefixProblem(prefix) !== null) return false;
+    const prefix = validPrefix(footnotePrefixFromEditor(doc));
+    if (!prefix) return false;
     const placeholder = referenceText(prefix);
     if (!caretInsidePlaceholder(doc, cell, placeholder, cursorPosition)) {
         return false;
@@ -368,4 +368,35 @@ function warnEmptyReferenceIfInside(
         8000,
     );
     return true;
+}
+
+// The prefix an insert should actually use. It is "" when the feature is
+// switched off in settings or the note has no prefix, the prefix itself
+// when the prefix works, and null when it can't. Null BLOCKS the insert and
+// shows an explanation; falling back to an unprefixed footnote was worse,
+// because it just left the user something to delete (reported 2026-08-07).
+//
+// The prefix arrives already extracted, so each caller can pick the cheaper
+// way to read it: footnotePrefixFromEditor on a press, footnotePrefix when
+// the full note text is already in hand (review item F1 - never build a
+// string of the whole document on a keypress).
+//
+// `opener` is how the refusal starts: "footnotes" for a press with several
+// cursors, "convert" for a conversion.
+export function activeFootnotePrefix(
+    plugin: FootnotePlugin,
+    prefix: string,
+    opener: Opener = "footnote",
+): string | null {
+    if (!plugin.settings.enableFootnotePrefix) return "";
+    if (!prefix) return "";
+    const problem = footnotePrefixProblem(prefix);
+    if (problem) {
+        showNotice(
+            refusal(opener, invalidPrefix(prefix, problem)),
+            8000,
+        );
+        return null;
+    }
+    return prefix;
 }

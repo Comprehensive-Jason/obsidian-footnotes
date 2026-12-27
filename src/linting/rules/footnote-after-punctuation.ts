@@ -92,11 +92,11 @@ function swapInSegment(
     original: string,
     masked: string,
     units: readonly MovableUnit[],
-    placement: FootnotePlacement = "after",
-    keeps: (segment: string) => boolean = () => true,
-    images: ReadonlySet<number> = new Set(),
-    linkEndsAt: (segment: string, at: number) => boolean = () => false,
-    textStart = 0,
+    placement: FootnotePlacement,
+    keeps: (segment: string) => boolean,
+    images: ReadonlySet<number>,
+    linkEndsAt: (segment: string, at: number) => boolean,
+    textStart: number,
     formattingEnds: readonly number[] = [],
 ): string {
     // The footnotes on the stretch, which the question about a final dot reads

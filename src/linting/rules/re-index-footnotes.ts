@@ -1,5 +1,5 @@
 import { holdBack, rulePasses } from "../rule-gate";
-import { footnotePrefixProblem } from "../../parsing/footnote-prefix";
+import { validPrefix } from "../../parsing/footnote-prefix";
 import { nameForBody } from "../../parsing/footnote-grammar";
 import { definitionLabelIn } from "../../parsing/label-shapes";
 import { Definition, NoteReading } from "../../parsing/note-reading";
@@ -183,17 +183,14 @@ export function reindexFootnotes(markdown: string, options: ReindexOptions = {})
 
 function reindexOnce(
     markdown: string,
-    options: ReindexOptions = {},
+    options: ReindexOptions,
 ): string {
     const renumberNamed = options.renumberNamedFootnotes ?? false;
     const nameNumbered = options.nameNumberedFootnotes ?? false;
     // The namespace prefix. It is written out with the case the user gave
     // it, but matched without regard to case, since footnote names are
     // compared that way everywhere.
-    const prefixOut =
-        options.prefix && footnotePrefixProblem(options.prefix) === null
-            ? options.prefix
-            : "";
+    const prefixOut = validPrefix(options.prefix ?? "");
     const prefixFolded = prefixOut.toLowerCase();
     const isPrefixedNumbered = (name: string) =>
         prefixFolded !== "" &&
