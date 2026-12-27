@@ -45,7 +45,7 @@ describe("a whole note with its section heading, pasted into an empty note", () 
         const doc = editor([""], { line: 0, ch: 0 });
         const plugin = fakePlugin({ ...on, enableFootnoteSectionHeading: true, footnoteSectionHeading: "# Footnotes" }, doc);
         handlePaste(plugin, clipboardEvent("text[^1]\n\n# Footnotes\n\n[^1]: one") as never, doc);
-        // Today: "text[^1]", "", "# Footnotes", "# Footnotes", "", "[^1]: one".
+        // Before the fix: "text[^1]", "", "# Footnotes", "# Footnotes", "", "[^1]: one".
         expect(doc.lines.filter((l) => l === "# Footnotes")).toHaveLength(1);
     });
 });

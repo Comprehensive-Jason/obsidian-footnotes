@@ -62,7 +62,7 @@ describe("a carried definition from a list item's margin keeps being a definitio
         const doc = editor(source, { line: 0, ch: 0 }, { line: 0, ch: 5 });
         const copy = clipboardEvent();
         handleCopy(fakePlugin(on, doc), copy as never);
-        // Today: "x[^1]\n\n    [^1]: one", an indented code block.
+        // Before the fix: "x[^1]\n\n    [^1]: one", an indented code block.
         expect(definedNames(copy.written["text/plain"].split("\n"))).toEqual(["1"]);
     });
 
@@ -75,7 +75,7 @@ describe("a carried definition from a list item's margin keeps being a definitio
         resetCarryRegister();
         const dest = editor(["dest", ""], { line: 1, ch: 0 });
         const took = handlePaste(fakePlugin(on, dest), clipboardEvent(copy.written["text/plain"]) as never, dest);
-        // Today: false; the editor's own paste lands "    [^1]: one" as code.
+        // Before the fix: false; the editor's own paste lands "    [^1]: one" as code.
         expect(took).toBe(true);
     });
 });

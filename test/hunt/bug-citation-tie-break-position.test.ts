@@ -53,14 +53,14 @@ describe("an emptied orphan citation line next to a renumbered one", () => {
         expect(lintFootnotes(before, options).split("\n")).toEqual(["Para.", "", "", "", "[^1]", "", "End", "", "[^1]: two"]);
     });
 
-    // Now: the caret at the end of "[^2]" (line 4) lands at the start of
+    // Before the fix: the caret at the end of "[^2]" (line 4) lands at the start of
     // "End" (line 6, column 0).
     it("the caret at the end of the renumbered citation line stays at its end", () => {
         const after = lintFootnotes(before, options);
         expect(mapCaret(before, after, 4, 4)).toEqual({ line: 4, ch: 4 });
     });
 
-    // Now: lines 2 and 4 both map to line 4.
+    // Before the fix: lines 2 and 4 both map to line 4.
     it("a second pane's caret on the emptied line stays on its line", () => {
         const after = lintFootnotes(before, options);
         const map = lineMapper(lineDiffChanges(before, after), before);
@@ -74,7 +74,7 @@ describe("an emptied orphan citation line next to a renumbered one", () => {
 // of them are in one stretch between the paired "Text" line and the end of
 // the note.
 describe("an emptied citation line among renumbered ones (every text changes, so the text says nothing about which was emptied)", () => {
-    // Now: the diff rewrites "[^9]" into "[^1]" and "[^5]" into "[^2]", and
+    // Before the fix: the diff rewrites "[^9]" into "[^1]" and "[^5]" into "[^2]", and
     // deletes the "[^7]" line, so the caret at the end of "[^5]" goes to
     // line 6.
     it("orphan at the top, two renumbered below: the caret at the end of each renumbered line stays there", () => {
@@ -87,7 +87,7 @@ describe("an emptied citation line among renumbered ones (every text changes, so
         expect(mapCaret(before, after, 6, 4)).toEqual({ line: 6, ch: 4 });
     });
 
-    // Now: lines 4 and 6 both map to line 6.
+    // Before the fix: lines 4 and 6 both map to line 6.
     it("orphan at the top, two renumbered below: another pane's caret on each renumbered line stays on it", () => {
         const before = ["Text", "", "[^9]", "", "[^5]", "", "[^7]", "", "[^5]: five", "[^7]: seven"].join("\n");
         const after = lintFootnotes(before, { removeOrphanedReferences: true });
@@ -95,7 +95,7 @@ describe("an emptied citation line among renumbered ones (every text changes, so
         expect([4, 6].map(map)).toEqual([4, 6]);
     });
 
-    // Now: the caret at the end of "[^7]" (line 6) lands at the start of the
+    // Before the fix: the caret at the end of "[^7]" (line 6) lands at the start of the
     // first definition (line 8).
     it("orphan in the middle of two renumbered lines: the caret at the end of the last stays there", () => {
         const before = ["Text", "", "[^5]", "", "[^9]", "", "[^7]", "", "[^5]: five", "[^7]: seven"].join("\n");
@@ -106,7 +106,7 @@ describe("an emptied citation line among renumbered ones (every text changes, so
         expect([2, 6].map(map)).toEqual([2, 6]);
     });
 
-    // Now: the caret at the end of "[^2]" (line 4) goes to line 6.
+    // Before the fix: the caret at the end of "[^2]" (line 4) goes to line 6.
     it("orphan at the top, two swapped below: the caret at the end of each stays there", () => {
         const before = ["Text", "", "[^9]", "", "[^2]", "", "[^1]", "", "[^1]: one", "[^2]: two"].join("\n");
         const after = lintFootnotes(before, { removeOrphanedReferences: true });

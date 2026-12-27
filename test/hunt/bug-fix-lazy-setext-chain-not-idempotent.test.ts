@@ -76,7 +76,6 @@ describe("fixing a lazy label above a setext underline makes the next label lazy
     });
 
     it("the rule leaves no lazy label behind", () => {
-        // it leaves line 4, "[^2]: b", which the fix itself turned lazy
         expect(lazyIn(fixLazyDefinitions(SETEXT))).toEqual([]);
     });
 
@@ -86,8 +85,6 @@ describe("fixing a lazy label above a setext underline makes the next label lazy
     });
 
     it("a longer chain of underlines is fixed in one go too", () => {
-        // two lazy labels counted at the start, three needed: "[^3]: c" is
-        // still lazy when the rule gives up
         expect(lazyIn(fixLazyDefinitions(CHAIN))).toEqual([]);
     });
 });

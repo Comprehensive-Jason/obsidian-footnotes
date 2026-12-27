@@ -34,8 +34,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // blank line between them. A block that starts at column 0 with "[^2]:"
 // interrupts the block above it; one that starts indented 4 columns or
 // with an ordered marker other than "1." does not, so it joins the block
-// above. How carried in-item definitions should land is the open
-// question pinned in spec-carried-in-item-definitions-landing-shape.
+// above. The landing rule is pinned in spec-carried-in-item-definitions-landing-shape.
 
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {
@@ -94,7 +93,7 @@ describe("a second carried definition that sat in a list item lands as a definit
         const source = ["x[^1] y[^2]", "", "[^1]: one", "", "- item", "", "    [^2]: two"];
         expect(definedNames(source)).toEqual(["1", "2"]);
         const dest = copyAndPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 11 });
-        // Today: ["dest", "x[^1] y[^2]", "", "[^1]: one", "    [^2]: two"], [^2] undefined.
+        // Before the fix: ["dest", "x[^1] y[^2]", "", "[^1]: one", "    [^2]: two"], [^2] undefined.
         expect(definedNames(dest)).toContain("2");
     });
 
@@ -102,7 +101,7 @@ describe("a second carried definition that sat in a list item lands as a definit
         const source = ["x[^1] y[^2]", "", "[^1]: one", "", "3. [^2]: two"];
         expect(definedNames(source)).toEqual(["1", "2"]);
         const dest = copyAndPaste(source, { line: 0, ch: 0 }, { line: 0, ch: 11 });
-        // Today: ["dest", "x[^1] y[^2]", "", "[^1]: one", "3. [^2]: two"], [^2] undefined.
+        // Before the fix: ["dest", "x[^1] y[^2]", "", "[^1]: one", "3. [^2]: two"], [^2] undefined.
         expect(definedNames(dest)).toContain("2");
     });
 
@@ -112,7 +111,7 @@ describe("a second carried definition that sat in a list item lands as a definit
         const copy = clipboardEvent();
         handleCopy(fakePlugin(on, doc), copy as never);
         const text = copy.written["text/plain"];
-        // Today: "x[^1] y[^2]\n\n[^1]: one\n    [^2]: two".
+        // Before the fix: "x[^1] y[^2]\n\n[^1]: one\n    [^2]: two".
         expect(definedNames(text.split("\n"))).toEqual(["1", "2"]);
     });
 

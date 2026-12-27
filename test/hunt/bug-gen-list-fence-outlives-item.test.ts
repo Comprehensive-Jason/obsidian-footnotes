@@ -25,9 +25,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // container-fence pins: bug-list-item-fence and bug-list-fence-indented-closer
 // only cover CLOSED list fences.
 //
-// NOTE: this contradicts the last test of bug-list-fence-indented-closer
-// ("an unclosed list fence still protects to EOF"), which pins the current
-// behavior without any ground-truth note. A fix needs to re-ligate that pin.
+// The unclosed fence ends with the list item (A3, 2026-09-15, bug-list-fence-indented-closer).
 
 describe("an unclosed fence inside a list item dies with the item", () => {
     it("the text after an unclosed list fence is live, not code", () => {
@@ -78,8 +76,6 @@ describe("an unclosed fence inside a list item dies with the item", () => {
     });
 
     it("the pinned EOF-swallow shape itself (re-litigation)", () => {
-        // the existing pin expects [true,true,true,true] + endsProtected;
-        // micromark reads "swallowed" as a live paragraph
         const reading = readNote("10. ```\n    code\n\nswallowed".split("\n"));
         expect(reading.protectedLines).toEqual([true, true, false, false]);
         expect(reading.openRegionFrom !== -1).toBe(false);

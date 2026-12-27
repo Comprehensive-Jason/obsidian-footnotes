@@ -56,22 +56,22 @@ async function press(line: string, ch: number, placement: FootnotePlacement) {
 
 describe("CJK punctuation with the next sentence right after it", () => {
     it("After: a press lands after the full stop that ends its sentence", async () => {
-        // Today: "中文，英文[^1]。第三句。"
+        // Before the fix: "中文，英文[^1]。第三句。"
         expect(await press("中文，英文。第三句。", 4, "after")).toBe("中文，英文。[^1]第三句。");
     });
 
     it("After: a press lands after a fullwidth comma", async () => {
-        // Today: "中文[^1]，英文。第三句。"
+        // Before the fix: "中文[^1]，英文。第三句。"
         expect(await press("中文，英文。第三句。", 1, "after")).toBe("中文，[^1]英文。第三句。");
     });
 
     it("After: Japanese, the same", async () => {
-        // Today: "これは文[^1]。次の文。"
+        // Before the fix: "これは文[^1]。次の文。"
         expect(await press("これは文。次の文。", 2, "after")).toBe("これは文。[^1]次の文。");
     });
 
     it("After: the lint moves a reference typed in front of the full stop past it", () => {
-        // Today: unchanged.
+        // Before the fix: unchanged.
         expect(footnoteAfterPunctuation("中文，英文[^1]。第三句。\n\n[^1]: note", "after").split("\n")[0]).toBe("中文，英文。[^1]第三句。");
     });
 

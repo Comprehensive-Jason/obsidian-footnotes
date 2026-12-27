@@ -91,7 +91,7 @@ beforeEach(() => {
 describe("a cut that starts at the end of the definition it takes", () => {
     const note = ["Intro", "", "[^a]: def", "", "Para[^a]."];
 
-    // Now: the caret is at { line: 2, ch: 9 } on the empty line 2.
+    // Before the fix: the caret is at { line: 2, ch: 9 } on the empty line 2.
     it("the caret it leaves is inside the line it is on", () => {
         const c = cut(note, { line: 2, ch: 9 }, { line: 4, ch: 9 });
         expect(c.taken).toBe(true);
@@ -99,7 +99,7 @@ describe("a cut that starts at the end of the definition it takes", () => {
         expect(c.caret.ch, JSON.stringify(c)).toBeLessThanOrEqual(c.lines[c.caret.line].length);
     });
 
-    // Now: "Intro", "", "", "", "Para[^a].", "", "[^a]: def". The paste is
+    // Before the fix: "Intro", "", "", "", "Para[^a].", "", "[^a]: def". The paste is
     // made at the end of the empty line, where the editor shows the caret.
     it("pasted straight back where the editor shows the caret (the end of that empty line), the note comes back exactly", () => {
         const c = cut(note, { line: 2, ch: 9 }, { line: 4, ch: 9 });
@@ -108,7 +108,7 @@ describe("a cut that starts at the end of the definition it takes", () => {
         expect(back.lines, JSON.stringify({ c, back: back.lines })).toEqual(note);
     });
 
-    // Now: the caret is at { line: 0, ch: 19 } on the empty line 0.
+    // Before the fix: the caret is at { line: 0, ch: 19 } on the empty line 0.
     it("a definition of two lines, cut from the end of its continuation line: the caret is inside its line", () => {
         const twoLines = ["[^note]: alpha", "    continued alpha", "", "alpha[^Note].", "", "tail"];
         const c = cut(twoLines, { line: 1, ch: 19 }, { line: 3, ch: 13 });

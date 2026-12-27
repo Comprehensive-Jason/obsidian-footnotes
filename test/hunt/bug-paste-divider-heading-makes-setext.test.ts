@@ -65,7 +65,7 @@ describe("a divider section heading in a note that holds only the new text", () 
     it("press in an empty note with a divider heading: the reference line does not become a setext heading", async () => {
         const doc = emptyNote([""]);
         await insertAutonumFootnote(fakePlugin(settings("---\n## Notes"), doc));
-        // Today: ["[^1]", "---", "## Notes", "", "[^1]: "].
+        // Before the fix: ["[^1]", "---", "## Notes", "", "[^1]: "].
         const i = doc.lines.indexOf("---");
         expect(doc.lines[i - 1]).toBe("");
     });

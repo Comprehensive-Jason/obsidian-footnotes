@@ -77,7 +77,7 @@ function commented(lines: string[], text: string): boolean {
 }
 
 describe("a press at a '%%' block comment's opener undoes the comment", () => {
-    // Now: "Text[^1] here", "", "[^10]%%", "hidden prose",
+    // Before the fix: "Text[^1] here", "", "[^10]%%", "hidden prose",
     // "[^9]: hidden definition", "", "[^10]: ", "", "%%", "", "[^1]: one":
     // the last "%%" opens a comment that hides [^1]'s definition.
     it("[^1]'s definition is still a definition after the press", async () => {
@@ -89,7 +89,7 @@ describe("a press at a '%%' block comment's opener undoes the comment", () => {
         expect(readNote(doc.lines).definitions.map((d) => d.name), JSON.stringify(doc.lines)).toContain("1");
     });
 
-    // Now: "text", "", "[^1]%%", "hidden draft", "", "[^1]: ", "", "%%",
+    // Before the fix: "text", "", "[^1]%%", "hidden draft", "", "[^1]: ", "", "%%",
     // "", "shown after": "hidden draft" shows and "shown after" is hidden.
     it('autonum: ch 0 of "%%" leaves the comment as it was (or refuses)', async () => {
         const lines = ["text", "", "%%", "hidden draft", "%%", "", "shown after"];
@@ -103,7 +103,7 @@ describe("a press at a '%%' block comment's opener undoes the comment", () => {
 });
 
 describe("a press between the two '%' of an inline comment's mark splits the comment", () => {
-    // Now: "a %[^1]%hidden%% b": no comment left, "hidden" shows.
+    // Before the fix: "a %[^1]%hidden%% b": no comment left, "hidden" shows.
     it('autonum: between the two "%" of the opener refuses or keeps the comment', async () => {
         const lines = ["a %%hidden%% b"];
         const doc = fakeEditor(lines, { cursor: { line: 0, ch: 3 }, edits: true, wholeDoc: true, words: true });
@@ -113,7 +113,7 @@ describe("a press between the two '%' of an inline comment's mark splits the com
         expect(readNote(doc.lines).comments.length, JSON.stringify({ lines: doc.lines, notices: messages() })).toBe(1);
     });
 
-    // Now: "a %%hidden%[^1]% b": no comment left.
+    // Before the fix: "a %%hidden%[^1]% b": no comment left.
     it('autonum: between the two "%" of the closer refuses or keeps the comment', async () => {
         const lines = ["a %%hidden%% b"];
         const doc = fakeEditor(lines, { cursor: { line: 0, ch: 11 }, edits: true, wholeDoc: true, words: true });

@@ -79,7 +79,7 @@ describe("U3: the popup's save-back and a definition appended below its own", ()
                 ed.insertAt("Text[^1]".length, " pasted[^2]");
             },
         });
-        // Today: the "[^2]: carried" line is gone.
+        // Before the fix: the "[^2]: carried" line is gone.
         expect(result).toBe(["Text[^1] pasted[^2] more", "", "[^1]: the definition", "[^2]: carried"].join("\n"));
     });
 });
@@ -111,7 +111,7 @@ describe("U4: the popup's save-back and a copy of the label below the definition
                 ed.insertAt("Text[^1]".length, " typed");
             },
         });
-        // Today: " typed" is gone.
+        // Before the fix: " typed" is gone.
         expect(result).toBe(
             ["Text[^1] typed more", "", "[^1]: the definition", "", "```", "[^1]: example", "```"].join("\n"),
         );
@@ -127,7 +127,7 @@ describe("U4: the popup's save-back and a copy of the label below the definition
                 ed.insertAt("Text[^1]".length, " typed");
             },
         });
-        // Today: " typed" is gone.
+        // Before the fix: " typed" is gone.
         expect(result).toBe(
             ["Text[^1] typed more", "", "[^1]: the definition", "", "%%", "[^1]: an old draft", "%%"].join("\n"),
         );
@@ -147,7 +147,7 @@ describe("U5: the popup's save-back and a definition inside a callout", () => {
                 ed.insertAt(ed.getValue().length - " more".length, " typed");
             },
         });
-        // Today: " typed" is gone.
+        // Before the fix: " typed" is gone.
         expect(result).toBe(["> [!note] Sources", "> [^1]: the definition", "", "Text[^1] typed more"].join("\n"));
     });
 

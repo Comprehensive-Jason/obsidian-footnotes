@@ -39,7 +39,7 @@ describe("merge with a held definition at the end of the first copy", () => {
     it("the merged text stays a's, and b's text is unchanged", () => {
         const note = ["Text[^a] and[^b].", "", "[^a]: one", "", "    [^b]: inner", "", "[^a]: two"].join("\n");
         const out = mergeDuplicateFootnoteDefinitions(note);
-        // Today: "[^a]: one", "", "    [^b]: inner", "    two", and b reads "inner two".
+        // Before the fix: "[^a]: one", "", "    [^b]: inner", "    two", and b reads "inner two".
         expect(rendered(out, "b")).toBe("inner");
         expect(rendered(out, "a")).toContain("two");
     });

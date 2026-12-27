@@ -45,13 +45,13 @@ import { lintFootnotes } from "../../src/linting/linter";
 // final line break the same edit is refused on check 5.
 
 describe("the lint does not join two lists around a definition at the end of the note", () => {
-    // Now: "Steps\n\n1. Mix\n\n1. Bake.[^a]\n\n[^a]: by hand\n"
+    // Before the fix: "Steps\n\n1. Mix\n\n1. Bake.[^a]\n\n[^a]: by hand\n"
     it("numbered: the second list keeps its own 1.", () => {
         const out = lintFootnotes("Steps\n\n1. Mix\n\n[^a]: by hand\n\n1. Bake[^a].\n");
         expect(out).toBe("Steps\n\n1. Mix\n\n[^a]: by hand\n\n1. Bake.[^a]\n");
     });
 
-    // Now: "Steps\n\n- Mix\n\n- Bake.[^a]\n\n[^a]: by hand\n"
+    // Before the fix: "Steps\n\n- Mix\n\n- Bake.[^a]\n\n[^a]: by hand\n"
     it("bullets: the two lists stay apart", () => {
         const out = lintFootnotes("Steps\n\n- Mix\n\n[^a]: by hand\n\n- Bake[^a].\n");
         expect(out).toBe("Steps\n\n- Mix\n\n[^a]: by hand\n\n- Bake.[^a]\n");

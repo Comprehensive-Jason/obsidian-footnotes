@@ -42,7 +42,7 @@ describe("the missing names of a foreign clipboard whose text is indented", () =
         const back = paste(["Dest."], { line: 0, ch: 5 }, clip);
         expect(back.taken).toBe(true);
         const toast = messages().find((m) => m.startsWith("Pasted with"));
-        // Today: "Pasted with 1 footnote definition: 1 added."
+        // Before the fix: "Pasted with 1 footnote definition: 1 added."
         expect(toast, JSON.stringify({ lines: back.lines, toasts: messages() })).toContain("[^9]");
     });
 });

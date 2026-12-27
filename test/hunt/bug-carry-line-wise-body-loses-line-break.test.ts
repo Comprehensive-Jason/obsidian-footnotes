@@ -73,7 +73,7 @@ describe("a line-wise selection keeps its trailing line break through the clipbo
         handleCut(on(doc), e as never);
         expect(e.defaultPrevented).toBe(true);
         const back = pasteThroughKeyboard(doc.lines, { line: 0, ch: 0 }, e.written["text/plain"]);
-        // Today: the first line reads "Intro[^1] text.Next para."
+        // Before the fix: the first line reads "Intro[^1] text.Next para."
         expect(back.slice(0, 3)).toEqual(["Intro[^1] text.", "", "Next para."]);
     });
 
@@ -82,7 +82,7 @@ describe("a line-wise selection keeps its trailing line break through the clipbo
         const destination = ["Other note.", "", "Last para."];
         const text = copy(source, { line: 0, ch: 0 }, { line: 2, ch: 0 });
         const lines = pasteForeign(destination, { line: 2, ch: 0 }, text);
-        // Today: the pasted paragraph and "Last para." share one line
+        // Before the fix: the pasted paragraph and "Last para." share one line
         expect(lines).toContain("First[^1] paragraph.");
         expect(lines).toContain("Last para.");
     });

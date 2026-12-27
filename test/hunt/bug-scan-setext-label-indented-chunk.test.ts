@@ -26,7 +26,7 @@ import { lintFootnotes } from "../../src/linting/linter";
 describe("a setext underline under a label line ends the block (the label is heading text)", () => {
     it("the default lint never rewrites an indented code chunk under a '[^1]: x' / '===' heading", () => {
         const doc = "x[^3]\n\n[^1]: x\n===\n\n    chunk [^9]\n\n[^3]: three";
-        // Today: "x[^1]\n\n[^2]: x\n===\n\n    chunk [^3]\n\n[^1]: three".
+        // Before the fix: "x[^1]\n\n[^2]: x\n===\n\n    chunk [^3]\n\n[^1]: three".
         expect(lintFootnotes(doc)).toContain("    chunk [^9]");
     });
 

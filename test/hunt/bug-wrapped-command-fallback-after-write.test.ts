@@ -131,7 +131,7 @@ describe("a wrapped command whose carry already wrote does not also run Obsidian
         wrapClipboardCommands(phonePlugin(doc, settings, commands));
         clip.text = "a[^1] b\n\n[^1]: one";
         await commands["editor:paste"].editorCallback(doc);
-        // Today: calls ["paste"], and "a[^1] b" plus the raw "[^1]: one" land twice.
+        // Before the fix: calls ["paste"], and "a[^1] b" plus the raw "[^1]: one" land twice.
         expect(calls).toEqual([]);
         expect(doc.lines.filter((l) => l.includes("a[^1] b")).length).toBe(1);
     });

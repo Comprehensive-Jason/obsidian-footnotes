@@ -26,27 +26,6 @@
 // written: the note after must read the same as the note before, except
 // for what the edit meant to change (ADR 0003).
 
-// a selection holding a reference that
-// has no definition yet now converts with the numbered key.
-//
-// The draft: "Smith says[^smith] something." / "" / "Later text cites
-// [^smith] again." The user typed "[^smith]" in two places, meaning to
-// write its definition later (an orphaned reference: nothing defines it
-// yet). They select the first sentence whole and press the numbered key.
-//
-// ADR 0001's consequence: "A selection that contains or cuts through any
-// live reference, placeholder, or inline footnote refuses to convert, with a
-// toast." A "[^smith]" outside code is live in GLOSSARY.md's sense (it parses
-// as a footnote reference; only a fake inside protected text is not live).
-// At 34d5377 and at 3a47f7a the press was refused with the nesting notice.
-// Since 8ee7ca8 (Jason's ruling 1) gate check 2 counts a reference only when
-// its name has a definition, so this selection passes and "[^smith]" moves
-// into the new footnote's text: a footnote inside a footnote as soon as
-// [^smith] is defined, and the plugin then refuses every press that would
-// define it (ruling 1), so the draft's other "[^smith]" can no longer get
-// its definition from the plugin. The inline key still refuses the same
-// selection (the inline footnote's references count whether or not they are
-// defined), so the two keys now disagree.
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote, insertInlineFootnote, insertNamedFootnote } from "../../src/commands/insert-or-navigate-footnotes";
@@ -136,5 +115,4 @@ describe("a selection holding a reference with no definition yet", () => {
         expect(doc.lines).toEqual(lines);
         expect(messages()).toContain(NestedFootnoteNotice);
     });
-
 });

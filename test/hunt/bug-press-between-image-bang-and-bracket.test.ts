@@ -58,7 +58,7 @@ const After = {
 describe("the '!' of an image or embed split from its '['", () => {
     const Off = { ...After, insertAtEndOfWord: false };
 
-    // Now: "see chart![^1][[f.png]] more".
+    // Before the fix: "see chart![^1][[f.png]] more".
     it("numbered press, end-of-word off, caret between '!' and '[[': refused like any caret inside the embed", async () => {
         const doc = fakeEditor(["see chart![[f.png]] more"], { cursor: { line: 0, ch: 10 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Off, doc));
@@ -66,7 +66,7 @@ describe("the '!' of an image or embed split from its '['", () => {
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 
-    // Now: "see chart![^1][alt](p.png) more".
+    // Before the fix: "see chart![^1][alt](p.png) more".
     it("numbered press, end-of-word off, caret between '!' and '[alt](p.png)' keeps the image", async () => {
         const doc = fakeEditor(["see chart![alt](p.png) more"], { cursor: { line: 0, ch: 10 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Off, doc));
@@ -74,7 +74,7 @@ describe("the '!' of an image or embed split from its '['", () => {
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 
-    // Now: "see chart![^][[f.png]] more".
+    // Before the fix: "see chart![^][[f.png]] more".
     it("named key between '!' and '[[' keeps the embed", async () => {
         const doc = fakeEditor(["see chart![[f.png]] more"], { cursor: { line: 0, ch: 10 }, edits: true, wholeDoc: true, words: true });
         await insertNamedFootnote(fakePlugin(Off, doc));
@@ -82,7 +82,7 @@ describe("the '!' of an image or embed split from its '['", () => {
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 
-    // Now: "see[^1][[f.png]] more", the "!" gone into the footnote's text.
+    // Before the fix: "see[^1][[f.png]] more", the "!" gone into the footnote's text.
     it("selection 'chart!' of 'see chart![[f.png]] more' keeps the embed", async () => {
         const doc = fakeEditor(["see chart![[f.png]] more"], {
             cursor: { line: 0, ch: 10 },
@@ -96,7 +96,7 @@ describe("the '!' of an image or embed split from its '['", () => {
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 
-    // Now: "see^[chart!][[f.png]] more".
+    // Before the fix: "see^[chart!][[f.png]] more".
     it("inline key on the selection 'chart!' keeps the embed", async () => {
         const doc = fakeEditor(["see chart![[f.png]] more"], {
             cursor: { line: 0, ch: 10 },
@@ -111,7 +111,7 @@ describe("the '!' of an image or embed split from its '['", () => {
     });
 
     // A table cell is edited in its own small editor; this stands in for
-    // it and records what the press writes. Now: one write, between the
+    // it and records what the press writes. Before the fix: one write, between the
     // "!" and the "[[".
     it("cell press between '!' and '[[' writes nothing", () => {
         const dispatched: unknown[] = [];

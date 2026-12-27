@@ -53,7 +53,7 @@ describe("folds through the normal-to-inline conversion", () => {
         ]);
         // "## Part two" was folded over its body (lines 4 to 7 before).
         const folds = [{ from: 4, to: 7 }];
-        // Today: [] (the fold is dropped).
+        // Before the fix: [] (the fold is dropped).
         expect(mapFoldLines(folds, lineDiffChanges(before, result.markdown), before)).toEqual([{ from: 3, to: 5 }]);
     });
 });
@@ -65,7 +65,7 @@ describe("folds through the default lint", () => {
         const before = ["# H2", "", "[^1]: alpha", "", "# H0^[note].", "", "# H1", "", "alpha", "", "Lorem ipsum[^1]."].join("\n");
         const after = lintFootnotes(before, {});
         expect(after.split("\n").slice(0, 4)).toEqual(["# H2", "", "# H0.^[note]", ""]);
-        // "# H0^[note]." was folded over lines 4 and 5. Today: [] (the fold is dropped).
+        // "# H0^[note]." was folded over lines 4 and 5. Before the fix: [] (the fold is dropped).
         expect(mapFoldLines([{ from: 4, to: 5 }], lineDiffChanges(before, after), before)).toEqual([{ from: 2, to: 3 }]);
     });
 });

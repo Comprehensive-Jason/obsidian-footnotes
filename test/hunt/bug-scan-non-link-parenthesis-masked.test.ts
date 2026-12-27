@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-
-
 import { lintFootnotes } from "../../src/linting/linter";
 import { readNote } from "../../src/parsing/note-reading";
 
@@ -18,8 +16,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // "one", and nothing is said. The same happens after an escaped opener,
 // "\[t](a[^1])", and after a "]" with no "[" before it, "note](a[^1])".
 //
-// Needs a Reading-view check for the space-in-address face only: the
-// escaped-opener and no-opener faces follow from CommonMark directly.
+// Reading view answers for these notes are saved in pins.json under bug-scan-non-link-parenthesis-masked.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X11.
 //

@@ -44,8 +44,6 @@ describe("a section heading holding a dead or escaped reference", () => {
     });
 
     it("control: a live reference really would desync (the heading copy is renamed)", () => {
-        // reindex renumbers the heading's own [^9], so the setting stops
-        // matching - exactly what the guard exists for
         const doc = "x[^9]\n\n[^9]: def";
         expect(lintFootnotes(doc, { sectionHeading: "" })).not.toContain("[^9]");
     });

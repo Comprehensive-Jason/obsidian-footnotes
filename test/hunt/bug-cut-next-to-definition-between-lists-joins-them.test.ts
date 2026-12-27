@@ -93,7 +93,7 @@ beforeEach(() => {
 });
 
 describe("a cut next to a definition between two lists", () => {
-    // Now: "- a", "- b", "", "- d", one loose list. The editor's own cut
+    // Before the fix: "- a", "- b", "", "- d", one loose list. The editor's own cut
     // would leave two lists; taking the definition too makes one.
     it("cutting the second list's first item (Shift+Down) leaves the two lists apart", () => {
         const before = ["- a", "- b", "", "[^1]: one", "", "- c[^1]", "- d"];
@@ -103,7 +103,7 @@ describe("a cut next to a definition between two lists", () => {
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
-    // Now: "1. a", "2. b", "", "2. d", and Reading view numbers "d" 3.
+    // Before the fix: "1. a", "2. b", "", "2. d", and Reading view numbers "d" 3.
     it("numbered: cutting the second list's first item leaves the numbering alone", () => {
         const before = ["1. a", "2. b", "", "[^1]: one", "", "1. c[^1]", "2. d"];
         const c = cut(before, { line: 5, ch: 0 }, { line: 6, ch: 0 });
@@ -120,7 +120,7 @@ describe("a cut next to a definition between two lists", () => {
         expect(listStarts(c.lines), JSON.stringify(c.lines)).toBe(2);
     });
 
-    // Now: "- a", "- b", "", "- c", "- d", one loose list of four, with
+    // Before the fix: "- a", "- b", "", "- c", "- d", one loose list of four, with
     // the notice "Cut with 1 footnote definition that nothing else used;
     // paste to carry it along."
     it("cutting the paragraph above the second list leaves the lists apart", () => {

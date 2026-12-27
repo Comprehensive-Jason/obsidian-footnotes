@@ -60,13 +60,13 @@ describe("a lazy label at an item's content column of 4", () => {
 
     it("nested item: fix-lazy turns it into a definition inside its item", () => {
         const out = fixLazyDefinitions(NESTED.join("\n"));
-        // Today: [], nothing is fixed.
+        // Before the fix: [], nothing is fixed.
         expect(readNote(out.split("\n")).definitions.map((d) => d.name)).toEqual(["b"]);
     });
 
     for (const [name, lines] of [["nested item", NESTED], ["wide ordered item", WIDE]] as const) {
         it(`${name}: Delete orphaned references leaves the label and its reference alone`, () => {
-            // Today: "Use here." and ": lazy ...", both "[^b]" gone.
+            // Before the fix: "Use here." and ": lazy ...", both "[^b]" gone.
             expect(removeOrphanedFootnoteReferences(lines.join("\n"))).toBe(lines.join("\n"));
         });
     }

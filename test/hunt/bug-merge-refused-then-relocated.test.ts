@@ -49,14 +49,14 @@ describe("merge refused between two lists, then reindex moves the copies", () =>
         expect(duplicateFootnoteDefinitionNames(doc)).toEqual(["a"]);
     });
 
-    // Now: once = "x[^1]\n\n[^1]: nine\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
+    // Before the fix: once = "x[^1]\n\n[^1]: nine\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
     // twice = "x[^1]\n\n[^1]: nine\n\n- x\n\n[^a]: one\n    two\n\n- y".
     it("the lint with Merge duplicate definitions on is idempotent", () => {
         const once = lintFootnotes(doc, options);
         expect(lintFootnotes(once, options)).toBe(once);
     });
 
-    // Now: no alert at all after the first lint, though [^a] is still
+    // Before the fix: no alert at all after the first lint, though [^a] is still
     // defined twice.
     it("the duplicate alert after one lint names [^a] (never silent)", () => {
         resetNotices();
@@ -69,7 +69,7 @@ describe("merge refused between two lists, then reindex moves the copies", () =>
 
     // The same shape with named footnotes only, so reindex swaps the slots
     // without renumbering anything.
-    // Now: once = "Text[^b]\n\n[^b]: three\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
+    // Before the fix: once = "Text[^b]\n\n[^b]: three\n\n- x\n\n[^a]: one\n\n- y\n\n[^a]: two",
     // and the second lint merges the copies. (Fixed by leaving both copies
     // in their slots, so the test name says what it checks: one lint
     // settles the note.)

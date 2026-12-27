@@ -61,7 +61,7 @@ describe("a pasted body that starts indented is renamed like any other", () => {
         const text = copy(["Text[^2] here", "", "[^2]: two", "    see[^1] more", "", "[^1]: one"], { line: 3, ch: 0 }, { line: 3, ch: 16 });
         expect(text).toBe("    see[^1] more\n\n[^1]: one");
         const lines = pasteRegister(["dest[^1] word", "", "[^1]: uno"], { line: 0, ch: 8 }, text);
-        // Today: ["dest[^1]    see[^1] more word", "", "[^1]: uno", "[^2]: one"]
+        // Before the fix: ["dest[^1]    see[^1] more word", "", "[^1]: uno", "[^2]: one"]
         expect(lines).toEqual(["dest[^1]    see[^2] more word", "", "[^1]: uno", "[^2]: one"]);
     });
 
@@ -69,7 +69,7 @@ describe("a pasted body that starts indented is renamed like any other", () => {
         const text = copy(["- top[^2]", "\t- nested[^1] point", "", "[^1]: one", "[^2]: two"], { line: 1, ch: 0 }, { line: 1, ch: 19 });
         expect(text).toBe("\t- nested[^1] point\n\n[^1]: one");
         const lines = pasteRegister(["- mine[^1]", "", "", "[^1]: uno"], { line: 1, ch: 0 }, text);
-        // Today: "\t- nested[^1] point" beside "[^2]: one", so the nested item now cites "uno"
+        // Before the fix: "\t- nested[^1] point" beside "[^2]: one", so the nested item now cites "uno"
         expect(lines[1]).toBe("\t- nested[^2] point");
         expect(lines).toContain("[^2]: one");
     });

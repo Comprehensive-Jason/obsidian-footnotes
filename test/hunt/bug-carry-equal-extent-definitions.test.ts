@@ -58,7 +58,7 @@ describe("two definitions on one line (rule E2) travel with text citing both", (
         expect(missing).toEqual([]);
         // one block holding both, or two blocks: either way both names are defined in what travels
         const defined = readNote(carried.flatMap((block) => [...block.lines, ""])).definitions.map((d) => d.name).sort();
-        // Today: [] - neither definition travels.
+        // Before the fix: [] - neither definition travels.
         expect(defined).toEqual(["1", "2"]);
     });
 

@@ -76,7 +76,7 @@ describe("the default lint, a rename, and a definition between two lists", () =>
         expect(lists(everyday)).toEqual(["bullets, 1 items", "bullets, 2 items"]);
     });
 
-    // Now: "- Oysters grow.[^1]", "", "- Tides rise.[^2]", "- Tides
+    // Before the fix: "- Oysters grow.[^1]", "", "- Tides rise.[^2]", "- Tides
     // fall.[^2]", one loose list of three, with "[^src]: Smith 2020." moved
     // to the bottom.
     it("bullets: the lint keeps the two lists apart", () => {
@@ -90,7 +90,7 @@ describe("the default lint, a rename, and a definition between two lists", () =>
         expect(lists(after), JSON.stringify(after.split("\n"))).toEqual(["ordered from 1, 2 items", "ordered from 1, 2 items"]);
     });
 
-    // The smallest shape. Now: "Intro.[^a]", "", "- one.[^1]", "",
+    // The smallest shape. Before the fix: "Intro.[^a]", "", "- one.[^1]", "",
     // "- two.[^1]", "", "[^a]: A.", "[^1]: B.", one loose list of two.
     it("smallest: a footnote the lint renumbers, cited in both lists", () => {
         const note = ["Intro[^a].", "", "- one[^2].", "", "[^a]: A.", "", "- two[^2].", "", "[^2]: B."].join("\n");

@@ -32,7 +32,7 @@ describe("an inline footnote with a bare pipe in a table row", () => {
         const lines = ["| x^[a | b] | c |", "| - | - | - |"];
         const doc = fakeEditor(lines, { wholeDoc: true, edits: true, cursor: { line: 0, ch: 0 } });
         convertInlineFootnotesToNormal(fakePlugin({}, doc), doc);
-        // Today: "| x[^1] | c |", "| - | - | - |", "", "[^1]: a | b".
+        // Before the fix: "| x[^1] | c |", "| - | - | - |", "", "[^1]: a | b".
         expect(doc.lines).toEqual(lines);
     });
 });

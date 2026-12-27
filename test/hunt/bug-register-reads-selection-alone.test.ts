@@ -117,7 +117,7 @@ describe("a span copied out of a sentence or a comment is carried as a definitio
         const source = ["Use [^1]: to define, see[^1].", "", "[^1]: one"];
         const c = cut(source, { line: 0, ch: 4 }, { line: 0, ch: 19 });
         const back = paste(c.lines, { line: 0, ch: 4 }, c.clip);
-        // Today: ["Use , see[^1].", "", "[^1]: one", "[^2]: to define", "[^2]: one"]
+        // Before the fix: ["Use , see[^1].", "", "[^1]: one", "[^2]: to define", "[^2]: one"]
         expect(back.lines, JSON.stringify({ c, register: carryRegister(), back, toasts: messages() })).toEqual(source);
     });
 
@@ -127,7 +127,7 @@ describe("a span copied out of a sentence or a comment is carried as a definitio
         const back = paste(["dest abc def"], { line: 0, ch: 8 }, clip);
         const ctx = JSON.stringify({ clip, register: carryRegister(), back, toasts: messages() });
         expect(back.taken, ctx).toBe(true);
-        // Today: ["dest abc def", "", "[^1]: to define", "[^1]: one"]
+        // Before the fix: ["dest abc def", "", "[^1]: to define", "[^1]: one"]
         expect(back.lines, ctx).toEqual(["dest abc[^1]: to define def", "", "[^1]: one"]);
     });
 
@@ -191,13 +191,13 @@ describe("a line that is no definition in the note, cut and pasted back at the s
 describe("a line that is no definition in the note, copied and pasted over itself", () => {
     it("a lazy label under a paragraph", () => {
         const note = ["Para.", "[^x]: lazy text"];
-        // Today: ["Para.", "", "", "[^x]: lazy text"]
+        // Before the fix: ["Para.", "", "", "[^x]: lazy text"]
         expect(copyOverItself(note, { line: 1, ch: 0 }, { line: 1, ch: 15 })).toEqual(note);
     });
 
     it("a lazy label under a list item's text, copied in part", () => {
         const note = ["- item[^91]", "  [^91]: lazy under a list item"];
-        // Today: ["- item[^91]", "azy under a list item", "", "[^1]: l"]
+        // Before the fix: ["- item[^91]", "azy under a list item", "", "[^1]: l"]
         expect(copyOverItself(note, { line: 1, ch: 0 }, { line: 1, ch: 10 })).toEqual(note);
     });
 

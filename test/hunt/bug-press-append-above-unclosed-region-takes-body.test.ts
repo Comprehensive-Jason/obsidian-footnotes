@@ -54,7 +54,7 @@ describe("the append above an unclosed region keeps the region with its own foot
             const doc = fakeEditor([...lines], { edits: true });
             const { change } = buildDefinitionAppend(docContext(doc), "2", false, fakePlugin());
             doc.transaction({ changes: [change] });
-            // Today: "2", the region now continues the new definition.
+            // Before the fix: "2", the region now continues the new definition.
             expect(owner(doc.lines, "hidden")).toBe("1");
         });
     }

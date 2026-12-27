@@ -41,7 +41,7 @@ describe("move-to-bottom unblocks an orphan cut the same lint refused", () => {
         expect(orphanedFootnoteDefinitionNames(doc)).toEqual(["q"]);
     });
 
-    // Now: the first lint gives "a[^b]", "", "> [^q]: orphan q",
+    // Before the fix: the first lint gives "a[^b]", "", "> [^q]: orphan q",
     // "    more", "", "[^b]: def b"; the second deletes "> [^q]: orphan q".
     it("the lint with Delete orphaned definitions on is idempotent", () => {
         const once = lintFootnotes(doc, options);

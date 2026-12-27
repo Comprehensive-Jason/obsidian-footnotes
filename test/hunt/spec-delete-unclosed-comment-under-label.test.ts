@@ -6,7 +6,7 @@ import { deleteFootnoteEverywhere } from "../../src/commands/delete-footnote";
 // never closes, should delete footnote everywhere refuse, rather than
 // delete everything to the end of the note?
 //
-// What it does now: under "[^1]: x" comes a lone "%%" at column 0 that is
+// Original report: under "[^1]: x" comes a lone "%%" at column 0 that is
 // never closed, then "comment to the end", a blank line and "after".
 // Obsidian hides everything from the "%%" on. The plugin counts the open
 // comment as part of footnote 1, so Delete footnote everywhere removes

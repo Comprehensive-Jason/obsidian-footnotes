@@ -41,7 +41,7 @@ import { lintFootnotes } from "../../src/linting/linter";
 // other twin is left for the text fallback, so its fold is dropped.
 
 describe("an orphaned twin whose name is the name the lint gives the used twin", () => {
-    // Now: the fold is dropped (an empty list).
+    // Before the fix: the fold is dropped (an empty list).
     it("the fold on the used twin follows it; the orphan takes nothing", () => {
         const before = ["Intro[^3]", "", "[^1]: Ibid.", "    p. 4", "", "[^3]: Ibid.", "    p. 4", "", "Para."].join("\n");
         const after = lintFootnotes(before, { removeOrphanedDefinitions: true });

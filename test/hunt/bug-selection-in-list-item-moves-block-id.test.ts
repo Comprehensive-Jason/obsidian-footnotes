@@ -68,7 +68,7 @@ describe("a selection inside a list item that ends with the item's block id", ()
         const before = ["Intro.", "", "- The tide rose early", "  and fell late ^tide1", "- next"];
         const { after, notices } = await convert(before, { line: 2, ch: 11 }, { line: 3, ch: 22 });
         expect(notices).toEqual([]);
-        // Today: the definition's last line is "      and fell late ^tide1"
+        // Before the fix: the definition's last line is "      and fell late ^tide1"
         // and no other line holds the id.
         const definitionAt = after.findIndex((line) => line.startsWith("[^1]:"));
         expect(after.slice(definitionAt).join("\n")).not.toContain("^tide1");

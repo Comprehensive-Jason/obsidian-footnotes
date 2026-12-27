@@ -1,7 +1,7 @@
 // spec question Q32 (cluster V4): a selection that ends with the line's
 // block id moves the id into the footnote. Should the id stay on the line?
 //
-// What it does now: "- An item ^i1" / "- Another item" / "" / "See
+// Original report: "- An item ^i1" / "- Another item" / "" / "See
 // [[#^i1]]." (Obsidian writes " ^i1" itself on Copy link to block). The
 // user triple-clicks the first item and presses the numbered key. Result:
 // "- [^1]" with "[^1]: An item ^i1". Live (sprout Obsidian 1.14.4,
@@ -27,31 +27,8 @@
 // end for links to it); ruling Q27 keeps the line's own syntax on the line.
 // Origin: pre-existing (red at 34d5377 and 3a47f7a).
 
-// a selection conversion carries the
-// line's block id into the footnote, and the line loses it. The selection
-// twin of cluster Z12 (pin bug-press-after-block-id).
-//
-// "- An item ^i1", with "[[#^i1]]" linking to it from elsewhere. Obsidian
-// adds such an id itself when the user copies a link to the block. The user
-// triple-clicks the item and presses the numbered key. Ruling Q27 keeps the
-// item's "- " on the line and moves its text into the footnote, but the
-// block id goes along with the text: "- [^1]" with "[^1]: An item ^i1". The
-// item has no block id any more, so the link no longer goes to it. The same
-// happens to a quote line selected whole, and to a drag from a word of a
-// paragraph to the line's end ("Oysters[^1]" with "[^1]: filter water.
-// ^water1"). (A whole paragraph selected and converted is left out: there
-// the whole block moves into the footnote, and taking its id along is
-// arguable.)
-//
-// Source of truth: docs/obsidian-reading-rules.md D4 (a block id counts
-// only at the very end of its block) and the live answers c6:z12-after-id
-// and c6:z12-before-id behind pin bug-press-after-block-id, where a press
-// that moved the id off the paragraph's end was confirmed a bug: "every
-// [[Note#^water1]] link to that paragraph ... stops resolving". Whether a
-// block id at the end of a footnote's text registers a block at all is not
-// in the saved answers (needsLiveOracle); either way the paragraph the
-// link was made to has lost its id. Fix-shape-neutral: the line keeps
-// ending in its block id, or the note is left as it was.
+// A link to a block needs the ID at the end of that block (rule D4,
+// saved answers c6:z12-after-id and c6:z12-before-id).
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertAutonumFootnote, insertInlineFootnote } from "../../src/commands/insert-or-navigate-footnotes";

@@ -59,7 +59,7 @@ describe("the toast after pasting a copied lazy label", () => {
         const destination = editor(["Dest."], { line: 0, ch: 5 });
         handlePaste(fakePlugin(settings, destination), clipboardEvent(clip) as never, destination);
         const toast = messages().find((m) => m.startsWith("Pasted with")) ?? "";
-        // Today: 'Pasted with 1 footnote definition: 1 added. "[^1]" has no definition to carry.'
+        // Before the fix: 'Pasted with 1 footnote definition: 1 added. "[^1]" has no definition to carry.'
         expect(toast).not.toContain("no definition");
     });
 });

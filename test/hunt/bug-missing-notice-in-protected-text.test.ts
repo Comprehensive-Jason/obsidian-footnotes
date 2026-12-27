@@ -44,7 +44,7 @@ describe("no missing-definition notice for a paste into protected text", () => {
         const note = ["Intro.", "", "```", "", "```"];
         const back = paste(note, { line: 3, ch: 0 }, "Here is a footnote[^1].");
         expect(back.taken).toBe(false);
-        // Today: ['"[^1]" has no definition to carry.']
+        // Before the fix: ['"[^1]" has no definition to carry.']
         expect(noDefinitionNotices()).toEqual([]);
     });
 

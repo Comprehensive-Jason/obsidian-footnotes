@@ -61,7 +61,7 @@ describe("merging a later copy under a first copy that ends in a quote or a list
             expect(blocksOf(doc, "[^a]: See also Jones.")).toBe("^footnoteDefinition ^paragraph");
         });
 
-        // Now: "    See also Jones." straight under the quote's or the list's
+        // Before the fix: "    See also Jones." straight under the quote's or the list's
         // last line, read as part of it.
         it(`${what}: the merged text stays out of the quote or list (a paragraph of its own in the footnote)`, () => {
             const merged = mergeDuplicateFootnoteDefinitions(doc);

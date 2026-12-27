@@ -16,8 +16,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // line ("lazy" under "- item") keeps the item open and a definition
 // follows after a blank line.
 //
-// Needs a Reading-view check for the lazy-line face only: the fence face
-// follows from CommonMark directly.
+// Reading view answers for these notes are saved in pins.json under bug-scan-in-item-reader-false-negatives.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X13.
 //

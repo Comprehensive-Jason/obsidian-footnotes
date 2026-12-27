@@ -48,7 +48,7 @@ const fourParagraphs = [
 ].join("\n");
 
 describe("citation lines renumbered by the lint keep the paragraphs around them in place", () => {
-    // Now: the caret at the end of "[^4]" on line 4 is the first to miss,
+    // Before the fix: the caret at the end of "[^4]" on line 4 is the first to miss,
     // and the one on "Fourth paragraph." ends on "Third paragraph.".
     it("a citation line under each paragraph, one added in the middle: every unchanged paragraph line keeps the caret", () => {
         const after = lintFootnotes(fourParagraphs, {});
@@ -56,7 +56,7 @@ describe("citation lines renumbered by the lint keep the paragraphs around them 
         expect(caretMiss(fourParagraphs, after)).toBeNull();
     });
 
-    // Now: lines 0, 3, 6, 9 map to 0, 3, 3, 6.
+    // Before the fix: lines 0, 3, 6, 9 map to 0, 3, 3, 6.
     it("a citation line under each paragraph, one added in the middle: another pane's caret on each paragraph stays on it", () => {
         const after = lintFootnotes(fourParagraphs, {});
         const map = lineMapper(lineDiffChanges(fourParagraphs, after), fourParagraphs);
@@ -64,7 +64,7 @@ describe("citation lines renumbered by the lint keep the paragraphs around them 
         expect([0, 3, 6, 9].map(map)).toEqual([0, 3, 6, 9]);
     });
 
-    // Now: one edit deletes the stretch from "[^3]" through the second
+    // Before the fix: one edit deletes the stretch from "[^3]" through the second
     // "Para line" and writes it back further down.
     it("two paragraphs ending in renumbered reference-only lines: the unchanged prose line between keeps the caret", () => {
         const before = ["Para line", "[^1]", "", "[^3]", "", "Para line", "[^2]"].join("\n");

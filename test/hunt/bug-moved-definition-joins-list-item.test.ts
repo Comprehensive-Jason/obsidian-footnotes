@@ -56,14 +56,14 @@ describe("move-to-bottom puts an indented top-level label into the list item abo
         expect(container("Text[^c]\n\n  [^c]: def\n\n- last item", "c")).toEqual({ quotes: 0, listItems: 0, footnotes: 0 });
     });
 
-    // Now: "Text[^c]", "", "- last item", "", "  [^c]: def", with the
+    // Before the fix: "Text[^c]", "", "- last item", "", "  [^c]: def", with the
     // definition inside the list item.
     it("two-space label, bullet item: the moved definition stays at the top level", () => {
         const out = moveFootnoteDefinitionsToBottom("Text[^c]\n\n  [^c]: def\n\n- last item", "");
         expect(container(out, "c")).toEqual({ quotes: 0, listItems: 0, footnotes: 0 });
     });
 
-    // Now: "Text[^c]", "- item", "", "  [^c]: two-space c", "2. two[^c]":
+    // Before the fix: "Text[^c]", "- item", "", "  [^c]: two-space c", "2. two[^c]":
     // the definition is only "two-space c", and "2. two[^c]" is a new list.
     it("the default lint keeps the definition's text whole (a lazy '2. two' line stays its text)", () => {
         const doc = "  [^c]: two-space c\n2. two[^c]\n\nText[^c]\n- item";

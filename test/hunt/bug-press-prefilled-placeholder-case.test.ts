@@ -40,7 +40,7 @@ describe("the prefilled-placeholder guard folds case", () => {
 
     it("warns inside '[^P.]' under the prefix 'p.'", () => {
         const doc = fakeEditor(note("see [^P.] here"));
-        // Today: false, and no toast
+        // Before the fix: false, and no toast
         expect(
             warnPrefilledReferenceIfInside(fakePlugin({ enableFootnotePrefix: true }), doc, null, { line: 3, ch: 6 }),
         ).toBe(true);
@@ -64,7 +64,7 @@ describe("the prefilled-placeholder guard folds case", () => {
                 doc,
             ),
         );
-        // Today: the note gains "" and "[^P.]: " at the bottom
+        // Before the fix: the note gains "" and "[^P.]: " at the bottom
         expect(doc.lines).toEqual(lines);
     });
 });

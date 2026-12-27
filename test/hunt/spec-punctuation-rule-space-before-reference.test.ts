@@ -2,7 +2,7 @@
 // space before the full stop when the user typed a space before the
 // reference. What should it do?
 //
-// What it does now: with the default settings (After), "Oysters filter
+// Original report: with the default settings (After), "Oysters filter
 // water [^1]." lints to "Oysters filter water .[^1]", and "A claim [^1],
 // and more." to "A claim ,[^1] and more." (live: "water .[1]"). It has done
 // this since the rule's first port (6ca151e).
@@ -39,13 +39,8 @@ import { DEFAULT_SETTINGS, FootnotePluginSettings } from "../../src/settings";
 
 beforeEach(resetNotices);
 
-// probe: the default lint (Fix footnote reference placement on,
-// placement After) on a reference typed with a space in front of it,
-// "a claim [^1]." It moves the reference after the full stop and leaves
-// the space where it was, in front of the full stop: "a claim .[^1]". The
-// result gate passes it, since it compares the words of a line with its
-// references taken out, and "a claim [^1]." already reads "a claim ." that
-// way.
+// The result gate compares words with references removed. The punctuation
+// rule must also remove the space left before the full stop (Q35).
 const defaults: LintOptions = {
     sectionHeading: "",
     fixPunctuation: true,

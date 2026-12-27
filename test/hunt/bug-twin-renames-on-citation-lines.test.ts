@@ -46,7 +46,7 @@ import { lintFootnotes } from "../../src/linting/linter";
 const labelLine = (text: string, name: string) => text.split("\n").findIndex((l) => l.startsWith(`[^${name}]:`));
 
 describe("twins whose renames the lint made are visible only on citation lines", () => {
-    // Now: the fold on [^2]'s definition (lines 9 and 10) comes back on
+    // Before the fix: the fold on [^2]'s definition (lines 9 and 10) comes back on
     // lines 10 and 11, the other twin.
     it("the fold on the first-cited twin follows it to its new name", () => {
         const before = ["Para.", "[^2]", "", "Para.", "[^1]", "", "[^1]: Ibid.", "    p. 4", "", "[^2]: Ibid.", "    p. 4", "", "Tail."].join("\n");

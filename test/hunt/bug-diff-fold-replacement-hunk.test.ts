@@ -59,11 +59,7 @@ describe("mapFoldLines when one lint edit replaces several folded lines mid-docu
     });
 
     it("a fold ending on a covered non-last line of the hunk is dropped whole", () => {
-        // removed() flags line 1 (its next line's start lies inside the
-        // hunk) but NOT line 2 (the hunk stops one char short of line 3):
-        // an arbitrary asymmetry, since both lines were replaced alike.
-        // A fold that already ended on line 1 — say a previous lint shrunk
-        // it there — is dropped outright on the next pass.
+        // The next line also changed, but this fold still ends on line 1.
         const before = "# H\na\nb\ntail";
         const after = "# H\nx\ny\ntail";
         expect(mapFoldLines([{ from: 0, to: 1 }], lineDiffChanges(before, after), before)).toEqual([
@@ -79,11 +75,7 @@ describe("mapFoldLines when one lint edit replaces several folded lines mid-docu
         ]);
     });
 
-    // spec question: when a replacement adds lines to the section (1 -> 2
-    // here), should the fold grow to cover them? The pinned EOF tests
-    // establish that it SHRINKS with the section (2 -> 1 ends on the
-    // surviving line), so the symmetric reading is that it grows too. The
-    // collapse-to-edit-start in mapOffset can only ever keep the old end.
+    // The fold grows with the section, just as it shrinks in the previous case.
     it("one folded line replaced by two: the fold grows with the section", () => {
         const before = "# H\na\ntail";
         const after = "# H\nx\ny\ntail";

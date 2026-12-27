@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-
 import { lintFootnotes } from "../../src/linting/linter";
 import { readNote } from "../../src/parsing/note-reading";
 
@@ -14,10 +13,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // "[^5]" is code. The default lint reads it as a live reference and
 // rewrites the code to "> a `x [^1]".
 //
-// Needs a Reading-view check: micromark reads the two lines as one
-// paragraph with one code span; Obsidian itself has not been probed for
-// this shape. (The same-depth twin, "> `code" over "> span`", was probed
-// and is resolved: bug-code-span-crosses-quote-continuation.)
+// Reading view answers for these notes are saved in pins.json under bug-scan-code-span-across-quote-lazy-line.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X4.
 //
@@ -37,7 +33,7 @@ function liveReferences(doc: string): string[] {
 describe("a code span across a quote's lazy continuation line", () => {
     it("the default lint never rewrites text inside a code span that crosses a quote's lazy line", () => {
         const doc = "> a `x [^5]\ny` b\n\nuse[^1]\n\n[^1]: one";
-        // Today: "> a `x [^1]\ny` b\n\nuse[^2]\n\n[^2]: one".
+        // Before the fix: "> a `x [^1]\ny` b\n\nuse[^2]\n\n[^2]: one".
         expect(lintFootnotes(doc)).toContain("> a `x [^5]");
     });
 

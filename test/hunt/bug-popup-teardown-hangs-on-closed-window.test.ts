@@ -182,7 +182,7 @@ describe("the popup teardown when its own window's timers never fire", () => {
                 resolve(false);
             }, 3000)),
         ]);
-        // Today: false - the settle never finishes; the press that awaits
+        // Before the fix: false - the settle never finishes; the press that awaits
         // it never runs, and the "Saving the previous footnote…" toast
         // (duration 0) never hides.
         expect(settled).toBe(true);

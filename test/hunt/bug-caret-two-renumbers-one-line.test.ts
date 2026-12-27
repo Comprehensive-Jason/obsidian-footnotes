@@ -41,13 +41,13 @@ describe("a caret between two references the lint renumbers on one line", () => 
         expect(lintFootnotes(before, {}).split("\n")[0]).toBe("A[^1] new[^2] Bravo[^3] end.");
     });
 
-    // Now: the caret goes to column 11, inside the reference just pressed.
+    // Before the fix: the caret goes to column 11, inside the reference just pressed.
     it("a caret right after the reference just pressed stays after it", () => {
         const after = lintFootnotes(before, {});
         expect(mapCaret(before, after, 0, "A[^1] new[^3]".length)).toEqual({ line: 0, ch: "A[^1] new[^2]".length });
     });
 
-    // Now: the caret goes to column 11, inside the first reference
+    // Before the fix: the caret goes to column 11, inside the first reference
     // ("new[^|2]").
     it("a caret inside the word between the two stays inside that word", () => {
         const after = lintFootnotes(before, {});

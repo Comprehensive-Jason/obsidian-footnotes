@@ -79,7 +79,6 @@ describe("an orphaned definition whose cut leaves a rule at the cut's edge", () 
     });
 
     it("control: the alert names the orphan the first lint left", () => {
-        // never-silent (ADR 2): while the cut is refused the alert speaks
         expect(orphanedFootnoteDefinitionNames("[^1]: body\n    cont\n---")).toEqual(["1"]);
     });
 

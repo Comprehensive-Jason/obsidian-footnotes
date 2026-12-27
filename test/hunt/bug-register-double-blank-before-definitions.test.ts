@@ -82,7 +82,7 @@ describe("two blank lines between a copied text and its own definition", () => {
 
     it("the register's text for that selection holds no line break", () => {
         copy(source, { line: 0, ch: 0 }, { line: 3, ch: 9 });
-        // Today: "See[^1].\n"
+        // Before the fix: "See[^1].\n"
         expect(carryRegister()?.body).toBe("See[^1].");
     });
 
@@ -91,7 +91,7 @@ describe("two blank lines between a copied text and its own definition", () => {
         const clip = copy(withTail, { line: 0, ch: 0 }, { line: 4, ch: 0 });
         const back = paste(["dest", "x"], { line: 1, ch: 0 }, clip);
         expect(back.taken).toBe(true);
-        // Today: ["dest", "See[^1].", "", "x", "", "[^1]: one"]
+        // Before the fix: ["dest", "See[^1].", "", "x", "", "[^1]: one"]
         expect(back.lines, JSON.stringify({ clip, register: carryRegister() })).toEqual(["dest", "See[^1].", "x", "", "[^1]: one"]);
     });
 });

@@ -56,7 +56,7 @@ describe("a press on the empty line under a definition", () => {
         const lines = ["Text[^1] here.", "", "[^1]: one", "", "More prose."];
         const doc = ed(lines, 3, 0);
         await insertAutonumFootnote(pl(doc));
-        // Today: "[^1]: one", "[^2]: ", "[^2]", "More prose." - the reference
+        // Before the fix: "[^1]: one", "[^2]: ", "[^2]", "More prose." - the reference
         // and the prose under it are the new definition's lazy continuation.
         expect(doc.lines).toEqual(lines);
         expect(messages()).toEqual([NestedFootnoteNotice]);
@@ -66,7 +66,7 @@ describe("a press on the empty line under a definition", () => {
         const lines = ["Text[^n] and[^1] here.", "", "[^n]: named def", "    continued line", "", "[^1]: one"];
         const doc = ed(lines, 4, 0);
         await insertAutonumFootnote(pl(doc));
-        // Today: "[^2]" fills line 4, right under "    continued line", so it
+        // Before the fix: "[^2]" fills line 4, right under "    continued line", so it
         // is the text of footnote n.
         expect(doc.lines).toEqual(lines);
         expect(messages()).toEqual([NestedFootnoteNotice]);
@@ -76,7 +76,7 @@ describe("a press on the empty line under a definition", () => {
         const lines = ["Text[^1] here.", "", "[^1]: one", "", "More prose."];
         const doc = ed(lines, 3, 0);
         await insertInlineFootnote(pl(doc));
-        // Today: "[^1]: one", "^[]", "More prose." - both lines join footnote 1.
+        // Before the fix: "[^1]: one", "^[]", "More prose." - both lines join footnote 1.
         expect(doc.lines).toEqual(lines);
         expect(messages()).toEqual([NestedFootnoteNotice]);
     });
@@ -85,7 +85,7 @@ describe("a press on the empty line under a definition", () => {
         const lines = ["Text[^1] here.", "", "[^1]: one", ""];
         const doc = ed(lines, 3, 0);
         await insertAutonumFootnote(pl(doc));
-        // Today: "[^1]: one", "[^2]: ", "[^2]".
+        // Before the fix: "[^1]: one", "[^2]: ", "[^2]".
         expect(doc.lines).toEqual(lines);
         expect(messages()).toEqual([NestedFootnoteNotice]);
     });
@@ -102,7 +102,7 @@ describe("a press on the empty line under a definition", () => {
             words: true,
         });
         await insertAutonumFootnote(pl(doc));
-        // Today: ["Alpha[^2] bravo", "", "[^1]: one", "[^2]: ", "[^2]"].
+        // Before the fix: ["Alpha[^2] bravo", "", "[^1]: one", "[^2]: ", "[^2]"].
         expect(doc.lines).toEqual(lines);
         expect(messages()).toEqual([MultiCaretNestedNotice]);
     });

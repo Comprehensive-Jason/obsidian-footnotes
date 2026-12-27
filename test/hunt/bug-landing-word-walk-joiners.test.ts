@@ -41,27 +41,27 @@ describe("the word walks cross a joiner inside a word", () => {
     it("a press on a Persian sentence lands after the word, not between its halves", () => {
         const line = `${persian} ${nextWord}`;
         // caret after the first letter of the first word
-        // Today: 2, at the non-joiner
+        // Before the fix: 2, at the non-joiner
         expect(endOfWordOffset(line, 1, "after")).toBe(persian.length);
     });
 
     it("the end-of-word walk crosses the ZWNJ inside a Persian word", () => {
-        // Today: 2
+        // Before the fix: 2
         expect(endOfWordOffset(persian, 1, "none")).toBe(persian.length);
     });
 
     it("the selection end walk crosses the ZWNJ inside a Persian word", () => {
-        // Today: 2
+        // Before the fix: 2
         expect(endOfWordForSelection(persian, 1, "before")).toBe(persian.length);
     });
 
     it("the start-of-word walk crosses the ZWNJ inside a Persian word", () => {
-        // Today: 3, just after the non-joiner
+        // Before the fix: 3, just after the non-joiner
         expect(startOfWordOffset(persian, 5)).toBe(0);
     });
 
     it("the end-of-word walk crosses a ZWJ inside a Devanagari word", () => {
-        // Today: 2, at the joiner
+        // Before the fix: 2, at the joiner
         expect(endOfWordOffset(hindi, 1, "none")).toBe(hindi.length);
     });
 });

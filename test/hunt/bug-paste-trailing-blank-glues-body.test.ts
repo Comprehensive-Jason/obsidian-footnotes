@@ -60,7 +60,7 @@ beforeEach(() => {
 
 describe("paste at the end of a note with no definitions yet", () => {
     it("paste on the trailing blank line: the body is not glued to the definition", () => {
-        // Today: ["intro", "", "[^1]: onea[^1] b"].
+        // Before the fix: ["intro", "", "[^1]: onea[^1] b"].
         expect(paste(["intro", ""], { line: 1, ch: 0 }, text)).toEqual(["intro", "a[^1] b", "", "[^1]: one"]);
     });
 

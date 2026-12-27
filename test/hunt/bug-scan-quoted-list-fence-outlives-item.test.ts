@@ -11,8 +11,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // ended. The plugin still reads "> [^1]: x" as code: footnote 1 has no
 // definition to it, and the lint and the commands leave the line alone.
 //
-// Needs a Reading-view check: the unquoted list-item case was probed, the
-// quoted one has not been yet.
+// Reading view answers for these notes are saved in pins.json under bug-scan-quoted-list-fence-outlives-item.
 //
 // Hunt 2026-10-02, round 2, lens context. Cluster X3.
 //

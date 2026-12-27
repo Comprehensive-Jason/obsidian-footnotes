@@ -43,7 +43,7 @@ describe("a quoted and a column-0 definition of one name", () => {
     it("Merge off: the duplicate alert names it", () => {
         const note = ["a[^a] b", "", "> [^a]: one", "", "[^a]: two"];
         noticeLintAlerts(fakePlugin({ ...DEFAULT_SETTINGS }), note.join("\n"));
-        // Today: no alert at all.
+        // Before the fix: no alert at all.
         expect(messages().some((m) => m.includes("more than once"))).toBe(true);
     });
 });

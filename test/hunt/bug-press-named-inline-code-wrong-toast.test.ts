@@ -45,7 +45,7 @@ describe("the '[^]]' check reads the raw line only", () => {
         const doc = fakeEditor([text], { cursor: { line: 0, ch }, edits: true, wholeDoc: true, words: true });
         await insertNamedFootnote(fakePlugin({ ...DEFAULT_SETTINGS, enablePopupEditor: false }, doc));
         expect(doc.lines).toEqual([text]);
-        // Today: "Footnote names can't contain spaces, ..." (the invalid-name toast).
+        // Before the fix: "Footnote names can't contain spaces, ..." (the invalid-name toast).
         expect(messages().join(" ")).toMatch(/protected|code/i);
     });
 });

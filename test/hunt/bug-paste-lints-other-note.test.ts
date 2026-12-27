@@ -59,7 +59,7 @@ describe("lint on creation after a carried paste", () => {
         } as unknown as FootnotePlugin;
         handlePaste(plugin, clipboardEvent("c[^7]\n\n[^7]: seven") as never, popover);
         expect(popover.lines).toEqual(["pc[^7]", "", "[^7]: seven"]);
-        // Today: the main note is rewritten to ["text[^1]", "", "[^1]: one"]
+        // Before the fix: the main note is rewritten to ["text[^1]", "", "[^1]: one"]
         expect(main.lines).toEqual(["[^1]: one", "", "text[^1]"]);
     });
 });

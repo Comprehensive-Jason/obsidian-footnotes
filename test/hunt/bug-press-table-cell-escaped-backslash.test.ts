@@ -46,7 +46,7 @@ describe("a cell holding a literal escaped backslash", () => {
         const line = "| a\\\\b [^1] |";
         const cellText = "a\\\\b [^1]";
         const head = cellText.indexOf("[^") + 1;
-        // Today: 9, one column too far
+        // Before the fix: 9, one column too far
         expect(resolve(line, cellText, head)?.ch).toBe(line.indexOf("[^") + 1);
     });
 
@@ -86,7 +86,7 @@ describe("a cell holding a literal escaped backslash", () => {
 
         // As in bug-table-escape-offset's press test: the press navigates
         // (here it adds the missing definition) and never writes the cell.
-        // Today: the cell is written once, nesting a new reference
+        // Before the fix: the cell is written once, nesting a new reference
         expect(cellChanges).toEqual([]);
         expect(appliedChanges.map((change) => change.text)).toEqual(["\n\n[^note]: "]);
     });
