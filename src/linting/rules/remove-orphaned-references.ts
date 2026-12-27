@@ -1,7 +1,7 @@
 import { rulePasses } from "../rule-gate";
-import { readNote } from "../../parsing/note-reading";
+import { NoteReading, readNote } from "../../parsing/note-reading";
 import { definitionLabelWithName, labelShapedLines } from "../../parsing/label-shapes";
-import { spacesGoWithFootnoteBefore, wordEndBefore } from "../../parsing/landing";
+import { imageStartsOn, spacesGoWithFootnoteBefore, wordEndBefore } from "../../parsing/landing";
 import { normalizeEol, restoreEol } from "../../parsing/line-edits";
 import { FootnoteRule } from "../rule";
 
@@ -304,7 +304,7 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
     // (Kimi hunt cycle 4), and a name half deleted would confuse the alert
     // that speaks in names. The whole set is tried first, since that is
     // the common case and costs one judgment.
-    const all = lines.map((line, i) => orphansOn(i).reduce((text, { start, end }) => cutOne(text, start, end, reading.blockSyntaxEnd(i)), line));
+    const all = lines.map((line, i) => orphansOn(i).reduce((text, { start, end }) => cutOne(text, start, end, reading, i), line));
     const orphanNames: string[] = [];
     for (let i = 0; i < lines.length; i++) {
         for (const { name } of reading.referencesOn(i)) {
@@ -324,7 +324,7 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
                 .referencesOn(i)
                 .filter(({ name }) => name.toLowerCase() === folded)
                 .reverse()
-                .reduce((text, { start, end }) => cutOne(text, start, end, now.blockSyntaxEnd(i)), line),
+                .reduce((text, { start, end }) => cutOne(text, start, end, now, i), line),
         );
         if (trial.every((line, i) => line === current[i])) continue;
         if (!rulePasses(current, trial, { removed: [folded] })) continue;
@@ -363,8 +363,9 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
  * Shared with the Delete footnote command, which cuts references the same
  * way (T4, 2026-09-21).
  */
-export function cutOne(line: string, start: number, end: number, textStart = 0): string {
-    const head = line.slice(0, spacesGoWithFootnoteBefore(line, end) ? wordEndBefore(line, start, textStart) : start);
+export function cutOne(line: string, start: number, end: number, reading: NoteReading, i: number): string {
+    const textStart = reading.blockSyntaxEnd(i);
+    const head = line.slice(0, spacesGoWithFootnoteBefore(line, end, imageStartsOn(reading, i)) ? wordEndBefore(line, start, textStart) : start);
     let copied = end;
     if (line[copied] === " " && (head === "" || head.endsWith(" "))) copied++;
     const tail = line.slice(copied);

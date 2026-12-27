@@ -308,8 +308,8 @@ function closesBracketedText(text: string, close: number): boolean {
  * and taking the space from "[see [^1]](http://x)" changed the link, so the
  * deletion was refused (hunt 2026-11-06, cycle 10).
  */
-export function spacesGoWithFootnoteBefore(text: string, at: number): boolean {
-    if (punctuationAt(text, at)) return true;
+export function spacesGoWithFootnoteBefore(text: string, at: number, images: ReadonlySet<number>): boolean {
+    if (punctuationAt(text, at, images)) return true;
     return at < text.length && ClosingMarkChars.includes(text[at]) && !"*_~=]".includes(text[at]) && markRunEnd(text, at) !== -1;
 }
 
