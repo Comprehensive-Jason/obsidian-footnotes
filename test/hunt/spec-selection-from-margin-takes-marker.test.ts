@@ -86,30 +86,30 @@ async function convert(lines: string[], from: number, to: number, fn = insertAut
     return doc;
 }
 
-describe("spec question: a selection from column 0 over a line's marker, ending mid-line", () => {
+describe("a selection from column 0 over a line's marker, ending mid-line", () => {
     // Before the ruling: "[^1] is blue today." / "" / "[^1]: > The sky", no notice.
-    it("quote, numbered key: the rest of the line stays quoted", async () => {
+    it("quote, numbered key: conversion is refused to preserve the quote", async () => {
         const before = ["> The sky is blue today."];
         const doc = await convert(before, 0, "> The sky".length);
         expect(doc.lines).toEqual(before);
         expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
-    it("list item, numbered key: the rest of the line stays a list item", async () => {
+    it("list item, numbered key: conversion is refused to preserve the list item", async () => {
         const before = ["- milk and eggs"];
         const doc = await convert(before, 0, "- milk".length);
         expect(doc.lines).toEqual(before);
         expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
-    it("quote, inline key: the rest of the line stays quoted", async () => {
+    it("quote, inline key: conversion is refused to preserve the quote", async () => {
         const before = ["> The sky is blue today."];
         const doc = await convert(before, 0, "> The sky".length, insertInlineFootnote);
         expect(doc.lines).toEqual(before);
         expect(messages()).toEqual([SelectionFormattingNotice]);
     });
 
-    it("heading, numbered key: the rest of the line stays a heading", async () => {
+    it("heading, numbered key: conversion is refused to preserve the heading", async () => {
         const before = ["# Heading here"];
         const doc = await convert(before, 0, "# Heading".length);
         expect(doc.lines).toEqual(before);

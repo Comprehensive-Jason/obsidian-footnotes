@@ -59,7 +59,7 @@ const pluginWithDeletionOn = () =>
         enableFootnotePrefix: false,
     });
 
-describe("an orphaned reference the rule refused to delete is reported nowhere", () => {
+describe("the alert names an orphaned reference the rule refused to delete", () => {
     it("the refused reference is named in an alert", () => {
         const doc = "[^1]: alpha\n\n[^42]\n\n    indented code[^73]";
         const after = lintFootnotes(doc, { ...pipeline, removeOrphanedReferences: true });

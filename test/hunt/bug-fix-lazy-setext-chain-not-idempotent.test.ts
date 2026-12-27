@@ -65,7 +65,7 @@ const lazyIn = (doc: string): number[] => {
 const SETEXT = ["para", "[^1]: a", "===", "[^2]: b", "", "x[^1] y[^2]"].join("\n");
 const CHAIN = ["para", "[^1]: a", "===", "[^2]: b", "===", "[^3]: c", "", "x[^1] y[^2] z[^3]"].join("\n");
 
-describe("fixing a lazy label above a setext underline makes the next label lazy", () => {
+describe("fixing the lazy label below a setext underline", () => {
     it("before the fix, the second label is the lazy one and the first is underlined (Reading view, 2026-09-16)", () => {
         // the "===" under a two-line paragraph is literal text, so
         // "[^2]: b" under it is lazy; "[^1]: a" has the underline right

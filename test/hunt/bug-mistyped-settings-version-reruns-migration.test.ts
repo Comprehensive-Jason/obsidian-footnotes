@@ -40,7 +40,7 @@ function withSaved(data: Record<string, unknown>): {
 }
 
 describe("a settingsVersion whose type does not match its default", () => {
-    it('a version saved as the string "2" leaves the heading alone', async () => {
+    it('a version saved as the string "3" leaves the heading alone', async () => {
         // Dropping the string version used to run the heading migration again.
         const { plugin, saves } = withSaved({
             settingsVersion: "3",

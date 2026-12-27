@@ -79,8 +79,7 @@ describe("bug: a definition block above the caret falsely refused creation", () 
         ]);
     });
 
-    it("a deep stack of definitions above shifts by more than one line", async () => {
-        // the section-heading slot path inserts TWO lines above the caret
+    it("a new definition below two others shifts the prose down one line", async () => {
         const doc = fakeEditor(
             ["[^a]: one", "[^b]: two", "", "tail prose here"],
             { line: 3, ch: 4 },

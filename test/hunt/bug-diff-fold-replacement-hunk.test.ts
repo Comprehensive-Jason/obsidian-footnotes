@@ -47,7 +47,7 @@ describe("mapFoldLines when one lint edit replaces several folded lines mid-docu
         ]);
     });
 
-    it("the real lint pipeline produces the same failure through the public write-back path", () => {
+    it("the public lint write-back preserves the fold", () => {
         const before = "body[^2]\n\n## Footnotes\n[^2]: two\n[^1]: one";
         const after = lintFootnotes(before);
         // the pipeline also separates the heading from the definitions with
@@ -58,7 +58,7 @@ describe("mapFoldLines when one lint edit replaces several folded lines mid-docu
         ]);
     });
 
-    it("a fold ending on a covered non-last line of the hunk is dropped whole", () => {
+    it("a fold ending inside the replacement keeps its end", () => {
         // The next line also changed, but this fold still ends on line 1.
         const before = "# H\na\nb\ntail";
         const after = "# H\nx\ny\ntail";

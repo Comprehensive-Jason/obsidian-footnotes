@@ -12,7 +12,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // Root cause: the AllReferences regex has no escape-awareness - it matches "[^…]"
 // even when preceded by a backslash.
 
-describe("fixed 2026-08-10: backslash-escaped references are treated as real footnotes", () => {
+describe("backslash-escaped references stay plain text", () => {
     it("does not treat a backslash-escaped reference as a footnote during reindex", () => {
         const input = "literal \\[^9] real[^7]\n\n[^7]: real";
         expect(reindexFootnotes(input)).toBe("literal \\[^9] real[^1]\n\n[^1]: real");

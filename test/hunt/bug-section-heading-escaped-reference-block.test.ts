@@ -43,7 +43,7 @@ describe("a section heading holding a dead or escaped reference", () => {
         expect(sectionHeadingProblem("# Footnotes [^9]")).not.toBeNull();
     });
 
-    it("control: a live reference really would desync (the heading copy is renamed)", () => {
+    it("control: reindex renumbers a live reference in prose", () => {
         const doc = "x[^9]\n\n[^9]: def";
         expect(lintFootnotes(doc, { sectionHeading: "" })).not.toContain("[^9]");
     });

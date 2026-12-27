@@ -87,7 +87,7 @@ describe("a selection holding a reference with no definition yet", () => {
         expect(messages()).toContain(NestedFootnoteNotice);
     });
 
-    it("control: a table cell's whole text holding the same undefined reference is still refused, so the cell and the main editor disagree", () => {
+    it("control: the table cell refuses the same undefined reference as the main editor", () => {
         const text = "falls[^smith] sharply";
         const dispatched: unknown[] = [];
         const cell: TableCellEditor = {

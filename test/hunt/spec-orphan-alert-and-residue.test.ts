@@ -130,19 +130,17 @@ describe("the orphaned-definition alert and the chain it stands in for (Jason's 
 });
 
 describe("deleting the last definition block of a note", () => {
-    it("leaves the end of the note where it was", () => {
-        // today it comes back as "a[^1]\n\n[^1]: one\n", one line longer at
-        // the bottom than it went in
+    it("removes the blank line above the deleted block", () => {
         const doc = "a[^1]\n\n[^1]: one\n\n[^orphan]: stray";
         expect(removeOrphanedFootnoteDefinitions(doc)).toBe("a[^1]\n\n[^1]: one");
     });
 
-    it("the residue is at least stable: a second run changes nothing", () => {
+    it("a second run changes nothing", () => {
         const once = removeOrphanedFootnoteDefinitions("a[^1]\n\n[^1]: one\n\n[^orphan]: stray");
         expect(removeOrphanedFootnoteDefinitions(once)).toBe(once);
     });
 
-    it("the merge rule, which shares the same machinery, holds the opposite line", () => {
+    it("merging also leaves no extra blank line at the end", () => {
         // "Never hand back more blank lines at the end than the note
         // started with"
         expect(mergeDuplicateFootnoteDefinitions("a[^1]\n\n[^1]: one\n\n[^1]: dup")).toBe(

@@ -41,7 +41,7 @@ function facts(doc: string) {
     return { inItem: inItemDefinitionLabels(lines), blocks: readNote(lines).blocks };
 }
 
-describe("in-item labels the reader misses", () => {
+describe("in-item labels after a fence or lazy line", () => {
     it("a label directly under a fence closed inside the item is an in-item definition, not a document-level block", () => {
         const f = facts("- item\n\n  ```\n  code\n  ```\n  [^x]: def\n\nuse[^x]");
         expect(f.inItem.map((h) => h.line)).toEqual([5]);

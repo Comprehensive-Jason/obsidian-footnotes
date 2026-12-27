@@ -9,7 +9,7 @@ import { lintFootnotes } from "../../src/linting/linter";
 // "\ufeff" is the byte order mark
 const BOM = "\ufeff";
 
-describe("spec question: a definition label on line 0 behind a byte order mark", () => {
+describe("a definition label on line 0 behind a byte order mark", () => {
     it("survives a lint", () => {
         const doc = `${BOM}[^1]: def\n\nProse[^1].\n`;
         expect(lintFootnotes(doc, {})).toContain("[^1]: def");

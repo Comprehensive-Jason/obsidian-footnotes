@@ -37,7 +37,7 @@ describe("a quoted definition with a continuation line", () => {
         expect(doc.moves).toEqual([{ line: 3, ch: single[3].length }]);
     });
 
-    it("(b) under reading two, the jump lands at the end of the last continuation line", () => {
+    it("the jump lands at the end of the last continuation line", () => {
         const doc = fakeEditor(multi, { wholeDoc: true });
         expect(
             jumpToFootnoteDefinition("cq", { line: 1, ch: 11 }, fakePlugin({ enablePopupEditor: false }, doc), doc),
@@ -45,7 +45,7 @@ describe("a quoted definition with a continuation line", () => {
         expect(doc.moves).toEqual([{ line: 4, ch: multi[4].length }]);
     });
 
-    it("(c) under reading two, a press on that continuation line jumps back to the reference", () => {
+    it("a press on that continuation line jumps back to the reference", () => {
         const doc = fakeEditor(multi, { wholeDoc: true });
         const handled = shouldJumpFromDefinitionToReference(
             multi[4],

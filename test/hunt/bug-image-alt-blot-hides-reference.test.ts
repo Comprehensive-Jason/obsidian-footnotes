@@ -57,7 +57,7 @@ const deleteOrphans: LintOptions = {
     sectionHeading: "",
 };
 
-describe("an image on the line poisons the reference-shape index", () => {
+describe("reference names on a line with an image", () => {
     it("control: a dollar-in-name reference beside math, with no image, stays visible", () => {
         // the scanner's own documented rule: a "$" inside "[^...]" is name
         // text; only the "$m$" pair is masked

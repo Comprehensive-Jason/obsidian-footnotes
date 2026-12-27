@@ -132,22 +132,20 @@ describe("an interrupting block ends the definition, so the chunk under it is co
         expect(readNote(lines).protectedLines).toEqual([false, true, true, true, false]);
     });
 
-    it("the reference in the chunk counts as live (one-line comment case)", () => {
+    it("the code chunk after a one-line comment has no live references", () => {
         const lines = ["[^1]: body", "<!-- c -->", "    chunk[^73]"];
         expect(readNote(lines).referencesOn(2)).toEqual([]);
     });
 
-    it("reindex renumbers the dead reference inside the code chunk", () => {
+    it("reindex leaves the code chunk unchanged", () => {
         const doc = "use[^1] here\n\n[^1]: body\n<!-- c -->\n    chunk[^73]";
-        // [^73] is dead code text in Reading view: reindex must leave it,
-        // but the scan shows a live reference in the chunk's slot after
-        // [^1], so the code text is rewritten to [^2]
+        // Reading view treats [^73] as code, so reindex must leave it alone.
         expect(
             lintFootnotes(doc, only({ reindex: true })),
         ).toBe(doc);
     });
 
-    it("and delete-orphaned-references cuts text out of the code chunk", () => {
+    it("delete-orphaned-references leaves the code chunk unchanged", () => {
         const doc = "use[^1] here\n\n[^1]: body\n<!-- c -->\n    chunk[^73]";
         expect(
             lintFootnotes(doc, only({ removeOrphanedReferences: true })),

@@ -175,7 +175,7 @@ describe("the popup teardown when its own window's timers never fire", () => {
 
         // however long the user waits, the settle must finish (it is the
         // only gate every footnote command passes through). Race it
-        // against a 500 ms timer on the MAIN window, which is alive.
+        // against a 3000 ms timer on the MAIN window, which is alive.
         const settled = await Promise.race([
             settleFootnotePopupWithFeedback().then(() => true, () => true),
             new Promise<boolean>((resolve) => window.setTimeout(() => {

@@ -53,13 +53,8 @@ describe("cut: the caret afterwards", () => {
         expect(doc.cursor).toEqual({ line: 4, ch: 4 });
     });
 
-    // A variant from round 2 (lens interactions, cluster I5): the cut takes
-    // the only footnote's last reference, so the definition goes, the
-    // section is empty, and Remove empty section heading takes the heading
-    // and the blank lines above it, the cut's own emptied line among them.
-    // The note is left as "intro" alone, and the caret is left on line 2,
-    // past the end of the note.
-    it("keeps the caret inside the note when the heading removal takes the cut's own (now blank) line", () => {
+    // Removing the empty heading must preserve the cut line for the caret.
+    it("keeps the caret on the emptied line when the heading is removed", () => {
         const lines = ["intro", "", "a[^1] b", "", "# Footnotes", "", "[^1]: one"];
         const doc = editor(lines, { line: 2, ch: 0 }, { line: 2, ch: 7 });
         const plugin = fakePlugin(
@@ -77,13 +72,8 @@ describe("cut: the caret afterwards", () => {
         expect(doc.cursor).toEqual({ line: 2, ch: 0 });
     });
 
-    // A variant from round 3 (lens carry-model): the same thing at default
-    // settings, with no section heading at all. Cutting the whole line
-    // "Only[^1] here." orphans the definition, so it goes, and Remove blank
-    // last lines then takes the blank lines left behind, the cut's own
-    // emptied line among them. The note is left as "Intro." alone, and the
-    // caret is left on line 2, past the end of the note.
-    it("keeps the caret inside the note when the cut's own emptied line is trimmed away at default settings", () => {
+    // The cut line survives without a heading too.
+    it("keeps the caret on the emptied line at default settings", () => {
         const lines = ["Intro.", "", "Only[^1] here.", "", "[^1]: one"];
         const doc = editor(lines, { line: 2, ch: 0 }, { line: 2, ch: 14 });
         handleCut(fakePlugin({ carryFootnotesOnCopy: true }, doc), clipboardEvent() as never);

@@ -38,7 +38,7 @@ import { messages, resetNotices } from "../helpers/notices";
 
 beforeEach(resetNotices);
 
-describe("the '[^]]' check reads the raw line only", () => {
+describe("a named press on '[^]]' in code", () => {
     it("a named press between '[^]' and ']' inside inline code gets the protected-text toast", async () => {
         const text = "Type `[^]]` to see.";
         const ch = text.indexOf("[^]") + 3;

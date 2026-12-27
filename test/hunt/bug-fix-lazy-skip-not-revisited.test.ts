@@ -13,7 +13,7 @@ import { fixLazyDefinitions } from "../../src/linting/rules/fix-lazy-definitions
 const doc =
     "- item\n  [^37]: a\nx $$\n$$ tail\n[^3]: b\nstray[^26] reference\n[^21]: first\n    continuation\n\n    second para[^22]";
 
-describe("fix-lazy's skip verdict is state-dependent and skipped labels are never revisited", () => {
+describe("fixing a lazy label above a math block", () => {
     it("fixLazyDefinitions on its own is idempotent", () => {
         const once = fixLazyDefinitions(doc);
         expect(fixLazyDefinitions(once)).toBe(once);

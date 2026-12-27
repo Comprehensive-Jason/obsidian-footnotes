@@ -16,7 +16,7 @@ import { reindexFootnotes } from "../../src/linting/rules/re-index-footnotes";
 // post-permutation nested-reference order settles within a single call.
 // Provenance: iteration-1/eval-0/with_skill/run-1 (transforms hunt), lens: properties.
 
-describe("bug: reindex not idempotent with references nested in reordered definitions", () => {
+describe("reindex with references nested in reordered definitions", () => {
     const doc = [
         "body[^b] text[^a].",
         "",

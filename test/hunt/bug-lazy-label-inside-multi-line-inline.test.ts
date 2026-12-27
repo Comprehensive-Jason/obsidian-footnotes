@@ -57,7 +57,7 @@ describe("a label-shaped line inside an inline construct running over two lines"
         expect(lintFootnotes(INLINE_NOTE, DEFAULT_LINT)).toContain("and^[inline\n[^9]: not a def] end.");
     });
 
-    it("the default lint keeps a multi-line inline HTML tag whole (needs a live check, RG2)", () => {
+    it("the default lint keeps a multi-line inline HTML tag whole", () => {
         // today: 'a <span title="x\n\n[^1]: one\n[^2]: y">z</span> b.[^1]\n'
         expect(lintFootnotes(INLINE_TAG, DEFAULT_LINT)).toContain('<span title="x\n[^9]: y">z</span>');
     });

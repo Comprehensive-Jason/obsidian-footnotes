@@ -19,7 +19,7 @@ import { removeOrphanedFootnoteDefinitions } from "../../src/linting/rules/remov
 // anything: its keepOrphanedDefinitions option is gone, and these tests
 // run the orphan rule and then reindex, which is the lint's only route.
 
-describe("bug: reindex orphan deletion needs two runs (destroys text on the 2nd)", () => {
+describe("transitive orphan deletion settles in one run", () => {
     const doc = "para.\n\n[^1]: uses[^2] inside\n[^2]: two body";
     const f = (d: string) => reindexFootnotes(removeOrphanedFootnoteDefinitions(d));
 

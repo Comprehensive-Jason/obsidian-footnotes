@@ -46,7 +46,7 @@ import { readNote } from "../../src/parsing/note-reading";
 /** The note's definition names, in order. */
 const names = (text: string): string[] => readNote(text.split("\n")).definitions.map((d) => d.name);
 
-describe("a lazy %% tail blocks the merge and the reindex swap", () => {
+describe("merge and reindex with a lazy %% tail", () => {
     // Before the fix: false.
     it("the root: the result gate passes a %% tail moved up the note (it was protectedTextAlike until stage 3 of the result gate design)", () => {
         const before = "Text[^1] and[^2].\n\n[^2]: one\n[^1]: two\n%%".split("\n");

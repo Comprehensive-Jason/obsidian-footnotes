@@ -112,7 +112,7 @@ beforeEach(() => {
     resetCarryRegister();
 });
 
-describe("a span copied out of a sentence or a comment is carried as a definition", () => {
+describe("a label copied from a sentence or comment stays text", () => {
     it("'[^1]: to define' cut out of a sentence and pasted back into its own line gives the sentence back", () => {
         const source = ["Use [^1]: to define, see[^1].", "", "[^1]: one"];
         const c = cut(source, { line: 0, ch: 4 }, { line: 0, ch: 19 });
