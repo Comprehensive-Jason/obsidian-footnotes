@@ -23,6 +23,18 @@ function carry(lines: string[], from: { line: number; ch: number }, to: { line: 
 }
 
 describe("carriedDefinitions", () => {
+    // Characterization: a large copy keeps citation order even when every
+    // definition is in the opposite order. Check the result, never the clock.
+    it("carries many distinct names in first-reference order", () => {
+        const names = Array.from({ length: 100 }, (_, i) => String(i + 1));
+        const text = names.map((name) => `x[^${name}]`).join(" ");
+        const definitions = names.map((name) => `[^${name}]: body ${name}`);
+        expect(carry([text, "", ...[...definitions].reverse()], { line: 0, ch: 0 }, { line: 0, ch: text.length })).toEqual({
+            carried: names.map((name, i) => ({ name, lines: [definitions[i]] })),
+            missing: [],
+        });
+    });
+
     it("carries the definition of a reference inside the selection when its block lies outside", () => {
         expect(carry(["a[^1] b", "", "[^1]: one"], { line: 0, ch: 0 }, { line: 0, ch: 7 })).toEqual({
             carried: [{ name: "1", lines: ["[^1]: one"] }],
