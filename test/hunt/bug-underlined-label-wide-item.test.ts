@@ -98,6 +98,7 @@ describe("an underlined label at a wide item's content column", () => {
         // accepts.
         it(`${what}: Delete footnote everywhere refuses to turn the item into a heading`, () => {
             const plan = deleteFootnoteEverywhere(note.join("\n"), "b");
+            // Characterization: deleting it and keeping the line would be fine too.
             expect(plan).toEqual({
                 kind: "refused",
                 reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",

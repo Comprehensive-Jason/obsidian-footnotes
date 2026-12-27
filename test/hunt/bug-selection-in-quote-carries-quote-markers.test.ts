@@ -80,6 +80,7 @@ describe("a selection over two lines of a quote's paragraph", () => {
     it("the same in a callout's body", async () => {
         const before = ["> [!note] Title", "> The tide rose early", "> and fell late that day.", "", "After."];
         const { after, notices } = await convert(before, { line: 1, ch: 11 }, { line: 2, ch: 15 });
+        // Characterization: a refusal with a notice would be fine too.
         expect(after).toEqual(["> [!note] Title", "> The tide[^1] that day.", "", "After.", "", "[^1]: rose early", "    and fell late"]);
         expect(notices).toEqual([]);
     });
@@ -87,6 +88,7 @@ describe("a selection over two lines of a quote's paragraph", () => {
     it("the same when the selection ends the quote's last line", async () => {
         const before = ["> The tide rose early", "> and fell late.", "", "After."];
         const { after, notices } = await convert(before, { line: 0, ch: 11 }, { line: 1, ch: 16 });
+        // Characterization: a refusal with a notice would be fine too.
         expect(after).toEqual(["> The tide[^1]", "", "After.", "", "[^1]: rose early", "    and fell late."]);
         expect(notices).toEqual([]);
     });

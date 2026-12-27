@@ -26,9 +26,9 @@ export function usePopupWindow() {
 }
 
 /** A main editor backed by one string: edits splice offsets, so it shares nothing with the plugin's own change simulation. */
-export function valueEditor(initial: string) {
+export function valueEditor(initial: string, caret: EditorPosition = { line: 0, ch: 0 }) {
     let value = initial;
-    let cursor: EditorPosition = { line: 0, ch: 0 };
+    let cursor = caret;
     const lines = () => value.split("\n");
     const posToOffset = (pos: EditorPosition) => {
         const ls = lines();
@@ -67,6 +67,15 @@ export function valueEditor(initial: string) {
                 .map((c) => ({ from: posToOffset(c.from), to: posToOffset(c.to ?? c.from), text: c.text }))
                 .sort((a, b) => b.from - a.from);
             for (const c of changes) value = value.slice(0, c.from) + c.text + value.slice(c.to);
+        },
+        removeLine(line: number) {
+            const ls = lines();
+            ls.splice(line, 1);
+            value = ls.join("\n");
+        },
+        /** an edit the user (or another route) makes in the main editor */
+        insertAt(offset: number, text: string) {
+            value = value.slice(0, offset) + text + value.slice(offset);
         },
     };
 }

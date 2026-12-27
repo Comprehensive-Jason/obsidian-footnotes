@@ -92,6 +92,7 @@ describe("Delete orphaned references on, a label straight under a long footnote"
     // the alert said to add the blank line.
     it("ends with footnote 2 defined", () => {
         const out = lintFootnotes(note, { removeOrphanedReferences: true });
+        // Characterization: an alert that says to add a blank line would be fine too.
         expect(names(out)).toEqual(["1", "2"]);
     });
 });
@@ -105,6 +106,7 @@ describe("default settings, the same note: what the user is told", () => {
     it("fixes the lazy label without asking the user to write a definition", () => {
         const out = lintFootnotes(note);
         noticeLintAlerts(fakePlugin({}), out);
+        // Characterization: an alert that says to add a blank line would be fine too.
         expect(names(out)).toEqual(["1", "2"]);
         expect(messages()).toEqual([]);
     });

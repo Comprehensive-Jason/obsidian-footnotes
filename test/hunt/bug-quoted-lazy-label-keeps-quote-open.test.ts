@@ -13,7 +13,7 @@
 //   >     chunk[^73]
 //
 // What the user would see in Reading view: the label line is paragraph
-// text (the manual-definition-labels-after-prose tests's callout fixture proves a quoted label under a
+// text (the callout fixture in the manual-definition-labels-after-prose tests proves a quoted label under a
 // quoted body line renders as plain "[^1]: ..." prose, not a definition),
 // so this is "after a plain quoted paragraph" - the chunk renders as
 // quoted CODE with the literal string "chunk[^73]". The plugin's own

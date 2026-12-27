@@ -66,6 +66,7 @@ describe("a press inside a bare address never changes where it points", () => {
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 9 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
         expect(doc.lines).toEqual(lines);
+        // Characterization: a press that keeps every link pointing where it did would be fine too.
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 
@@ -76,6 +77,7 @@ describe("a press inside a bare address never changes where it points", () => {
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 6 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
         expect(doc.lines).toEqual(lines);
+        // Characterization: a press that keeps every link pointing where it did would be fine too.
         expect(messages()).toEqual([InsideLinkNotice]);
     });
 
@@ -108,6 +110,7 @@ describe("a press inside a bare address never changes where it points", () => {
         });
         await insertAutonumFootnote(fakePlugin(EndOfWordOff, doc));
         expect(doc.lines).toEqual(lines);
+        // Characterization: a press that keeps every link pointing where it did would be fine too.
         expect(messages()).toEqual([MultiCaretLinkNotice]);
     });
 });

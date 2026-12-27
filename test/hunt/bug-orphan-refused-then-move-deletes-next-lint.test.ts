@@ -50,6 +50,7 @@ describe("move-to-bottom unblocks an orphan cut the same lint refused", () => {
 
     it("removes the orphan on the first lint", () => {
         const once = lintFootnotes(doc, options);
+        // Characterization: leaving [^q] with an alert would be fine too.
         expect(once).toEqual("a[^b]\n\n    more\n\n[^b]: def b");
         expect(orphanedFootnoteDefinitionNames(once)).toEqual([]);
         expect(removeOrphanedFootnoteDefinitions(once)).toBe(once);

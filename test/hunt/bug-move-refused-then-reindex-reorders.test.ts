@@ -53,6 +53,7 @@ describe("the move refuses an indented label, reindex reorders, the next lint ga
     // Before the fix: the definitions are not gathered, and definitionsHoldingTheMoveBack gives [].
     it("gathers both definitions on the first lint of the reduced note", () => {
         const once = lintFootnotes(shrunk);
+        // Characterization: an alert that names the definitions would be fine too.
         expect(once).toEqual("Text.[^a]\n\n- item\n\n[^a]: a\n  [^1]: one");
     });
 });
@@ -81,6 +82,7 @@ describe("the same with numbered footnotes cited in the other order", () => {
     // Before the fix: the definitions are not gathered, and definitionsHoldingTheMoveBack gives [].
     it("gathers both renumbered definitions on the first lint", () => {
         const once = lintFootnotes(doc, options);
+        // Characterization: an alert that names the definitions would be fine too.
         expect(once).toEqual("y[^1] x[^2]\n\n- item\n\n [^1]: one\n   [^2]: two");
     });
 });

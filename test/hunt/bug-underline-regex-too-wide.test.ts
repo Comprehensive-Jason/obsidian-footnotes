@@ -83,11 +83,13 @@ describe("an underline-shaped line that Obsidian reads as no underline", () => {
         it(`${what}: Delete footnote everywhere keeps the line under the label`, () => {
             const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
             if (deletion === null) {
+                // Characterization: deleting it and keeping the line would be fine too.
                 expect(plan).toEqual({
                     kind: "refused",
                     reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",
                 });
             } else {
+                // Characterization: a refusal would keep the text safe too.
                 expect(plan).toEqual({ kind: "deleted", markdown: deletion, references: 1, definitions: 1 });
             }
         });
@@ -99,6 +101,7 @@ describe("an underline-shaped line that Obsidian reads as no underline", () => {
         const lines = ["See[^1]", "", "> a", "[^1]: lazy", ">    ===", "", "More"];
         expect(readNote(lines).lineBlocks[4]).toBe("blockquote paragraph");
         const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        // Characterization: deleting it and keeping the line would be fine too.
         expect(plan).toEqual({
             kind: "refused",
             reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",

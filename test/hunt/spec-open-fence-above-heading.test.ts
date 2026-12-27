@@ -44,6 +44,7 @@ describe("a definition above the section heading when the note ends in an open f
     it("gathers the definition under the heading when the note ends in an open fence", () => {
         const note = "Text[^c].\n\n[^c]: def\n\n## Footnotes\n\nAfter text\n\n```\ncode";
         const linted = lintFootnotes(note, { sectionHeading: "## Footnotes" });
+        // Characterization: leaving it above the heading with an alert would be fine too.
         expect(linted).toBe("Text.[^c]\n\n## Footnotes\n\n[^c]: def\n\nAfter text\n\n```\ncode");
     });
 });

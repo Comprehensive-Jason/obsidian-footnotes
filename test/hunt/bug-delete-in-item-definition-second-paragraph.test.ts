@@ -35,6 +35,7 @@ describe("an in-item definition whose text runs on after a blank line", () => {
     it("is refused or taken whole", () => {
         const out = md(["- [^i]: first", "", "      second paragraph of i", "", "p[^i]"], "i");
         // Before the fix: "- \n\n      second paragraph of i\n\np".
+        // Characterization: a refusal would keep the text safe too.
         expect(out).toBe("- \n\np");
     });
 });

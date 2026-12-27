@@ -54,6 +54,7 @@ describe("a press at column 0 in front of a line-initial colon", () => {
         const doc = fakeEditor([...lines], { cursor: { line: 0, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertNamedFootnote(fakePlugin(Settings, doc));
         expect(doc.lines).toEqual(lines);
+        // Characterization: a press that lands a live reference would be fine too.
         expect(messages()).toEqual([BlockSyntaxNotice]);
     });
 
@@ -62,6 +63,7 @@ describe("a press at column 0 in front of a line-initial colon", () => {
         const doc = fakeEditor([...lines], { cursor: { line: 1, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));
         expect(doc.lines).toEqual(lines);
+        // Characterization: a press that lands a live reference would be fine too.
         expect(messages()).toEqual([BlockSyntaxNotice]);
     });
 });

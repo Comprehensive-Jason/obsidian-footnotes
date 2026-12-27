@@ -72,6 +72,7 @@ describe("a lazy label over a '---' that is a horizontal rule of its own", () =>
 
         it(`${what}: Delete footnote everywhere keeps the horizontal rule`, () => {
             const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+            // Characterization: a refusal would keep the text safe too.
             expect(plan.kind).toBe("deleted");
             if (plan.kind === "deleted") expect(plan.markdown.split("\n")).toContain(lines[label + 1]);
         });

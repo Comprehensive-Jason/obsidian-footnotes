@@ -91,7 +91,7 @@ describe("a press at a '%%' block comment's opener undoes the comment", () => {
 
     // Before the fix: "text", "", "[^1]%%", "hidden draft", "", "[^1]: ", "", "%%",
     // "", "shown after": "hidden draft" shows and "shown after" is hidden.
-    it('autonum: ch 0 of "%%" leaves the comment as it was (or refuses)', async () => {
+    it('autonum: ch 0 of "%%" is refused and leaves the comment as it was', async () => {
         const lines = ["text", "", "%%", "hidden draft", "%%", "", "shown after"];
         const doc = fakeEditor(lines, { cursor: { line: 2, ch: 0 }, edits: true, wholeDoc: true, words: true });
         await insertAutonumFootnote(fakePlugin(Settings, doc));

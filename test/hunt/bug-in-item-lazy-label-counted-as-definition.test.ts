@@ -74,6 +74,7 @@ describe("a label inside a list item, directly under prose", () => {
 
     it("reports the lazy label and no orphan", () => {
         const { lazy, orphans } = readersOf(LAZY_ITEM);
+        // Characterization: which of the two alerts names the label is pinned as it is.
         expect(lazy).toEqual(["lc"]);
         expect(orphans).toEqual([]);
     });
@@ -84,6 +85,7 @@ describe("a label inside a list item, directly under prose", () => {
 
     it("the quoted spelling's reference is alerted too", () => {
         const { lazy, orphans } = readersOf(LAZY_QUOTED_ITEM);
+        // Characterization: which of the two alerts names the label is pinned as it is.
         expect(lazy).toEqual(["lb"]);
         expect(orphans).toEqual([]);
     });

@@ -59,6 +59,7 @@ describe("Delete footnote everywhere and the definition it leaves orphaned", () 
         const stillThere = doc.getValue().includes("[^m]: cited only by n");
         const named = messages().some((m) => m.includes('"[^m]"') && m.includes("nothing references"));
         // Before the fix: still there, and not named.
+        // Characterization: deleting the orphan would be fine too.
         expect(stillThere).toBe(true);
         expect(named).toBe(true);
     });

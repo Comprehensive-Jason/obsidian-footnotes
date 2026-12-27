@@ -1,65 +1,10 @@
-import { fakeEl } from "./popup";
+import { fakeEl, valueEditor } from "./popup";
 import { expect } from "vitest";
 import { MarkdownView } from "obsidian";
 import type { EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../../src/main";
 import { openFootnotePopup, settleFootnotePopupWithFeedback, toggleCloseFootnotePopup } from "../../src/commands/footnote-popup";
-
-/** A main editor backed by one string: edits splice offsets, and nothing shares the plugin's own change simulation. */
-function valueEditor(initial: string, caret: EditorPosition) {
-    let value = initial;
-    let cursor = caret;
-    const lines = () => value.split("\n");
-    const posToOffset = (pos: EditorPosition) => {
-        const ls = lines();
-        let off = 0;
-        for (let i = 0; i < pos.line; i++) off += ls[i].length + 1;
-        return off + pos.ch;
-    };
-    const offsetToPos = (offset: number): EditorPosition => {
-        const ls = lines();
-        let rest = offset;
-        for (let i = 0; i < ls.length; i++) {
-            if (rest <= ls[i].length) return { line: i, ch: rest };
-            rest -= ls[i].length + 1;
-        }
-        return { line: ls.length - 1, ch: ls[ls.length - 1].length };
-    };
-    return {
-        getValue: () => value,
-        setValue: (v: string) => {
-            value = v;
-        },
-        getLine: (n: number) => lines()[n],
-        lineCount: () => lines().length,
-        lastLine: () => lines().length - 1,
-        getCursor: () => cursor,
-        setCursor: (pos: EditorPosition) => {
-            cursor = pos;
-        },
-        listSelections: () => [{ anchor: cursor, head: cursor }],
-        focus() {},
-        posToOffset,
-        offsetToPos,
-        getScrollInfo: () => ({ top: 0, left: 0 }),
-        transaction(spec: { changes?: { from: EditorPosition; to?: EditorPosition; text: string }[] }) {
-            const changes = (spec.changes ?? [])
-                .map((c) => ({ from: posToOffset(c.from), to: posToOffset(c.to ?? c.from), text: c.text }))
-                .sort((a, b) => b.from - a.from);
-            for (const c of changes) value = value.slice(0, c.from) + c.text + value.slice(c.to);
-        },
-        removeLine(line: number) {
-            const ls = lines();
-            ls.splice(line, 1);
-            value = ls.join("\n");
-        },
-        /** an edit the user (or another route) makes in the main editor */
-        insertAt(offset: number, text: string) {
-            value = value.slice(0, offset) + text + value.slice(offset);
-        },
-    };
-}
 
 /** What the test reads back from the fake popup's embedded editor. */
 interface FakeEmbed {

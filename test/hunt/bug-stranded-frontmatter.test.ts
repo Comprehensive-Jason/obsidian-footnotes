@@ -16,6 +16,7 @@ describe("a cut at the start of the note keeps a divider out of frontmatter", ()
         const out = moveFootnoteDefinitionsToBottom(doc);
         const lines = out.split("\n");
         const proseLine = lines.findIndex((l) => l.startsWith("text[^"));
+        // Characterization: the blank line left at the top is pinned as it is.
         expect(out).toEqual("\n---\ntext[^1]\n---\nmore\n\n[^1]: def");
         expect(readNote(lines).protectedLines[proseLine]).toBe(false);
     });
@@ -23,6 +24,7 @@ describe("a cut at the start of the note keeps a divider out of frontmatter", ()
     it("the orphan rule and reindex keep the definition whose reference sits after a stranded '---'", () => {
         const doc = "[^9]: orphan\n\n---\ntext[^1]\n---\n\n[^1]: def";
         const out = reindexFootnotes(removeOrphanedFootnoteDefinitions(doc));
+        // Characterization: the blank line left at the top is pinned as it is.
         expect(out).toEqual("\n---\ntext[^1]\n---\n\n[^1]: def");
     });
 
@@ -31,6 +33,7 @@ describe("a cut at the start of the note keeps a divider out of frontmatter", ()
         const out = lintFootnotes(doc);
         const lines = out.split("\n");
         const proseLine = lines.findIndex((l) => l.startsWith("text[^"));
+        // Characterization: the blank line left at the top is pinned as it is.
         expect(out).toEqual("\n---\ntext[^1]\n---\nmore\n\n[^1]: def");
         expect(readNote(lines).protectedLines[proseLine]).toBe(false);
         expect(out).toContain("[^1]: def");

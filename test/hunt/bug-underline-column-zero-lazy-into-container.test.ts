@@ -61,6 +61,7 @@ describe("bug: a column-0 lazy label over an underline-shaped line inside the co
     it("Delete footnote everywhere refuses a quoted '> ===' below a lazy label", () => {
         const lines = ["> Text[^1] here", "[^1]: def", "> ===", "", "More"];
         const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        // Characterization: deleting it and keeping the line would be fine too.
         expect(plan).toEqual({
             kind: "refused",
             reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",
@@ -70,6 +71,7 @@ describe("bug: a column-0 lazy label over an underline-shaped line inside the co
     it("an item's horizontal rule '  ---' under a column-0 lazy label in the item: Delete footnote everywhere keeps the line under the label", () => {
         const lines = ["- Text[^1] here", "[^1]: def", "  ---", "", "More"];
         const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        // Characterization: a refusal would keep the text safe too.
         expect(plan).toEqual({
             kind: "deleted",
             markdown: "- Text here\n\n  ---\n\nMore",

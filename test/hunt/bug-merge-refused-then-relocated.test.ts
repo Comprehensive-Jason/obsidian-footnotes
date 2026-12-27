@@ -62,6 +62,7 @@ describe("merge refused between two lists, then reindex moves the copies", () =>
         resetNotices();
         const once = lintFootnotes(doc, options);
         noticeLintAlerts(fakePlugin({ lintMergeDuplicateDefinitions: true }), once);
+        // Characterization: merging the copies on the first lint would be fine too.
         expect(duplicateFootnoteDefinitionNames(once)).toEqual(["a"]);
         // the duplicate alert says what is wrong as well since 2026-11-05 (Jason)
         expect(messages()).toContain('This note defines "[^a]" more than once. Obsidian renders only the last definition. The lint left them as they are, because merging them would change how Obsidian reads the text around them. Merge them by hand.');

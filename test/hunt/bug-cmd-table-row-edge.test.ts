@@ -36,6 +36,7 @@ describe("a caret press at a table row's outer edge (main-editor path)", () => {
         resetNotices();
         await insertAutonumFootnote(fakePlugin(doc));
         expect(doc.lines).toEqual(TABLE);
+        // Characterization: landing inside the row's cells would be fine too.
         expect(messages()).toEqual(["No footnote was created: the cursor is at the edge of a table row, outside its cells. Put it inside a cell."]);
     });
 
@@ -48,6 +49,7 @@ describe("a caret press at a table row's outer edge (main-editor path)", () => {
         resetNotices();
         await insertAutonumFootnote(fakePlugin(doc));
         expect(doc.lines).toEqual(TABLE);
+        // Characterization: landing inside the row's cells would be fine too.
         expect(messages()).toEqual(["No footnote was created: the cursor is at the edge of a table row, outside its cells. Put it inside a cell."]);
     });
 
