@@ -115,6 +115,13 @@ export function warnProtectedCaretIfInside(
         const reading = ctx.reading();
         const line = cursorPosition.line;
         const lineProtected = reading.protectedLines[line] ?? false;
+        // A block ID on its own line links to the block above it. Writing on
+        // either side would break that link, even inside a quote or callout
+        // (rule D4, bug-press-after-block-id).
+        if (!lineProtected && /^[ \t]*(?:>[ \t]*)*\^[A-Za-z0-9-]+$/.test(doc.getLine(line))) {
+            showNotice(refusal(opener, "this line holds a block ID.", cursorAdvice(opener)), 8000);
+            return true;
+        }
         if (!lineProtected && caretInBlockSyntax(ctx, cursorPosition)) {
             showNotice(refusal(opener, Reason.formatting, cursorAdvice(opener)), 8000);
             return true;
