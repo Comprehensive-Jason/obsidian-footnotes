@@ -75,5 +75,7 @@ describe("the page-selection rule and a table cell's editor (phone toolbar model
         handleCut(plugin, event as never);
         // Before the fix: line 0 and its definition are cut, and the cell's text is not.
         expect(doc.lines).toEqual(NOTE);
+        expect(event.defaultPrevented).toBe(false);
+        expect(event.written).toEqual({});
     });
 });

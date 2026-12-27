@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe("a cut whose selection is the section's last definition", () => {
-    it("is left to the editor, so the heading stays until the next lint takes it out", () => {
+    it("leaves the cut to the editor", () => {
         const doc = editor(["Body [^1] here", "", "# Footnotes", "", "[^1]: one"], { line: 4, ch: 0 }, { line: 4, ch: 9 });
         const settings = {
             carryFootnotesOnCopy: true,
@@ -61,11 +61,12 @@ describe("a cut whose selection is the section's last definition", () => {
         const event = clipboardEvent();
         handleCut(fakePlugin(settings, doc), event as never);
         expect(event.defaultPrevented).toBe(false);
-        // The hook left the cut alone, so do what the editor's own cut does:
-        // delete the selected text.
-        doc.transaction({ changes: [{ from: { line: 4, ch: 0 }, to: { line: 4, ch: 9 }, text: "" }] });
-        expect(doc.lines).toContain("# Footnotes");
-        const linted = lintFootnotes(doc.lines.join("\n"), { removeEmptySectionHeading: true, sectionHeading: "# Footnotes" });
+        expect(doc.transactions).toBe(0);
+        expect(event.written).toEqual({});
+    });
+
+    it("the next lint removes the heading after the editor cuts the definition", () => {
+        const linted = lintFootnotes("Body [^1] here\n\n# Footnotes\n\n", { removeEmptySectionHeading: true, sectionHeading: "# Footnotes" });
         expect(linted).not.toContain("# Footnotes");
     });
 });

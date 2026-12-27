@@ -70,9 +70,9 @@ describe("a selection inside a list item that ends with the item's block id", ()
         expect(notices).toEqual([]);
         // Before the fix: the definition's last line is "      and fell late ^tide1"
         // and no other line holds the id.
-        const definitionAt = after.findIndex((line) => line.startsWith("[^1]:"));
-        expect(after.slice(definitionAt).join("\n")).not.toContain("^tide1");
-        expect(after.slice(0, definitionAt).join("\n")).toContain("^tide1");
+        expect(after).toEqual([
+            "Intro.", "", "- The tide[^1] ^tide1", "- next", "", "[^1]: rose early", "    and fell late",
+        ]);
     });
 
     // Characterization: the shapes that already keep the id.

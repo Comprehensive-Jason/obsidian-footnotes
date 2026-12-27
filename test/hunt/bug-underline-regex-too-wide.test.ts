@@ -51,15 +51,15 @@ import { readNote } from "../../src/parsing/note-reading";
 // the label with /^ {0,3}(?:=+|-+) *$/, which allows up to three spaces in
 // front and any number after.
 
-const Shapes: { what: string; under: string; block: RegExp; fixed: boolean }[] = [
-    { what: "an indented thematic break", under: "  ---", block: /^\^thematicBreak$/, fixed: true },
-    { what: "a thematic break with a trailing space", under: "--- ", block: /^\^thematicBreak$/, fixed: true },
-    { what: "an indented '==='", under: "   ===", block: /^paragraph$/, fixed: false },
-    { what: "a '===' with a trailing space", under: "=== ", block: /^paragraph$/, fixed: true },
+const Shapes: { what: string; under: string; block: RegExp; fixed: boolean; deletion: string | null }[] = [
+    { what: "an indented thematic break", under: "  ---", block: /^\^thematicBreak$/, fixed: true, deletion: "Text here\n\n  ---\n\nMore" },
+    { what: "a thematic break with a trailing space", under: "--- ", block: /^\^thematicBreak$/, fixed: true, deletion: "Text here\n--- \n\nMore" },
+    { what: "an indented '==='", under: "   ===", block: /^paragraph$/, fixed: false, deletion: null },
+    { what: "a '===' with a trailing space", under: "=== ", block: /^paragraph$/, fixed: true, deletion: "Text here\n=== \n\nMore" },
 ];
 
 describe("an underline-shaped line that Obsidian reads as no underline", () => {
-    for (const { what, under, block, fixed: fixes } of Shapes) {
+    for (const { what, under, block, fixed: fixes, deletion } of Shapes) {
         const lines = ["Text[^1] here", "[^1]: def", under, "", "More"];
         const fixed = ["Text[^1] here", "", "[^1]: def", under, "", "More"];
 
@@ -79,9 +79,15 @@ describe("an underline-shaped line that Obsidian reads as no underline", () => {
         });
 
         it(`${what}: Delete footnote everywhere keeps the line under the label`, () => {
-            const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-            // A refusal would do too; cutting the line under the label would not.
-            expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes(under)).toBe(true);
+            const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+            if (deletion === null) {
+                expect(plan).toEqual({
+                    kind: "refused",
+                    reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",
+                });
+            } else {
+                expect(plan).toEqual({ kind: "deleted", markdown: deletion, references: 1, definitions: 1 });
+            }
         });
     }
 
@@ -94,16 +100,19 @@ describe("an underline-shaped line that Obsidian reads as no underline", () => {
     // (added by the fix, 2026-10-06).
     it("a lazy label over '=== ': Delete footnote everywhere keeps the paragraph whole", () => {
         const lines = ["Text[^1] here", "[^1]: def", "=== ", "", "More"];
-        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-        expect(plan.markdown).toBe(["Text here", "=== ", "", "More"].join("\n"));
+        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        expect(plan).toMatchObject({ kind: "deleted", markdown: ["Text here", "=== ", "", "More"].join("\n") });
     });
 
     // The face new since cec4352 (R2). At cec4352 the quote depths of the
     // two lines differed, the label counted as lazy, and the delete refused.
-    it("a lazy label in a quote over '>    ===': Delete footnote everywhere keeps the quoted line", () => {
+    it("a lazy label in a quote over '>    ===': Delete footnote everywhere refuses the edit", () => {
         const lines = ["See[^1]", "", "> a", "[^1]: lazy", ">    ===", "", "More"];
         expect(readNote(lines).lineBlocks[4]).toBe("blockquote paragraph");
-        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-        expect(plan.kind === "refused" || (plan.markdown ?? "").includes(">    ===")).toBe(true);
+        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        expect(plan).toEqual({
+            kind: "refused",
+            reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",
+        });
     });
 });

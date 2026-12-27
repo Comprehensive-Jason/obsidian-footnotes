@@ -58,18 +58,24 @@ import { readNote } from "../../src/parsing/note-reading";
 // the note with a blank line above the label, as fix-lazy does.
 
 describe("bug: a column-0 lazy label over an underline-shaped line inside the container it carries on", () => {
-    it("a quoted '> ===' under a column-0 lazy label in the quote: Delete footnote everywhere keeps the line under the label", () => {
+    it("Delete footnote everywhere refuses a quoted '> ===' below a lazy label", () => {
         const lines = ["> Text[^1] here", "[^1]: def", "> ===", "", "More"];
-        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-        // Today the plan deletes, and its note reads "> Text here", "", "More".
-        expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes("> ===")).toBe(true);
+        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        expect(plan).toEqual({
+            kind: "refused",
+            reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",
+        });
     });
 
     it("an item's horizontal rule '  ---' under a column-0 lazy label in the item: Delete footnote everywhere keeps the line under the label", () => {
         const lines = ["- Text[^1] here", "[^1]: def", "  ---", "", "More"];
-        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1") as { kind: string; markdown?: string };
-        // Today the plan deletes, and its note reads "- Text here", "", "More".
-        expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes("  ---")).toBe(true);
+        const plan = deleteFootnoteEverywhere(lines.join("\n"), "1");
+        expect(plan).toEqual({
+            kind: "deleted",
+            markdown: "- Text here\n\n  ---\n\nMore",
+            references: 1,
+            definitions: 1,
+        });
     });
 
     it("a quoted '> ===' under a column-0 lazy label: fix-lazy leaves it lazy, since its blank line would split the quote (Jason's ruling B6)", () => {

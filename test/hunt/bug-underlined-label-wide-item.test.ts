@@ -96,9 +96,12 @@ describe("an underlined label at a wide item's content column", () => {
         // under the item's text would make that text a heading, so the
         // command refuses, which bug-delete-cuts-rule-under-lazy-label
         // accepts.
-        it(`${what}: Delete footnote everywhere keeps the '---' (or refuses)`, () => {
-            const plan = deleteFootnoteEverywhere(note.join("\n"), "b") as { kind: string; markdown?: string };
-            expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes(note[note.length - 1])).toBe(true);
+        it(`${what}: Delete footnote everywhere refuses to turn the item into a heading`, () => {
+            const plan = deleteFootnoteEverywhere(note.join("\n"), "b");
+            expect(plan).toEqual({
+                kind: "refused",
+                reason: "Nothing was deleted: it would change how Obsidian reads the text around it. Delete it by hand.",
+            });
         });
     }
 });

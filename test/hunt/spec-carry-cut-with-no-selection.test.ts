@@ -56,7 +56,7 @@ describe("Ctrl+X with only a caret keeps the editor's own cut", () => {
         expect(messages()).toEqual([]);
     });
 
-    it("the definition stays behind, and the lint alert names it", () => {
+    it("the lint alert names the orphan in the note after a native line cut", () => {
         // The note as the editor's own cut leaves it: the line and its line
         // break are gone, and the definition is still there. The default
         // settings keep an orphaned definition and alert about it.
