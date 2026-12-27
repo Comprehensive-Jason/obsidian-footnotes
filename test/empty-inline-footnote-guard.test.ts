@@ -25,18 +25,7 @@ function fakeEditor(lines: string[], cursor: EditorPosition): FakeEditor {
 }
 
 function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
+    return sharedFakePlugin({}, doc);
 }
 
 afterEach(() => {

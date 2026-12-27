@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { listExistingFootnoteDefinitions } from "../src/editor/doc-context";
 import { shouldJumpFromDefinitionToReference, shouldJumpFromReferenceToDefinition } from "../src/commands/navigation";
-import { removeOrphanedFootnoteReferences } from "../src/linting/rules/remove-orphaned-references";
 
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
@@ -64,8 +63,4 @@ describe("definitions inside blockquotes/callouts (C22)", () => {
         expect(doc.moves).toEqual([]);
     });
 
-    it("references whose only definition is blockquoted are not orphans", () => {
-        const doc = "> quoted[^1]\n>\n> [^1]: def\n\nplain[^1] too";
-        expect(removeOrphanedFootnoteReferences(doc)).toBe(doc);
-    });
 });

@@ -45,7 +45,7 @@ describe("lineDiffChanges", () => {
         expect(lineDiffChanges(before, after)).toEqual([{ from: 4, to: 9, text: ".[^1]" }]);
     });
 
-    it("two separate edits become two hunks, leaving the lines between them alone", () => {
+    it("edits on separate lines become hunks of their own, leaving the lines between them alone", () => {
         const before = "one[^2]\nkeep\nkeep\nkeep\n\n[^2]: two\n[^1]: one";
         const after = "one[^1]\nkeep\nkeep\nkeep\n\n[^1]: two\n[^2]: one";
         const changes = lineDiffChanges(before, after);

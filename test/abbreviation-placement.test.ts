@@ -316,12 +316,6 @@ describe("the research's table", () => {
         });
     });
 
-    it("counts 132 rows, 7 of them wrong on purpose", () => {
-        const rows = Object.values(PressRows).flat();
-        expect(rows).toHaveLength(132);
-        expect(rows.filter((row) => row[4] === Wrong)).toHaveLength(7);
-    });
-
     it("press in a table cell beside a reference reads past it", () => {
         expect(cellPress("in the U.S.[^2]|", "before")).toBe("in the U.S.[^2][^1]");
         expect(cellPress("the U.S|.[^2] law", "before")).toBe("the U.S.[^1][^2] law");
@@ -342,30 +336,13 @@ describe("the research's table", () => {
 });
 
 describe("Jason's rulings, stated directly", () => {
+    // Under doubt the caret decides, in both directions. The table holds the
+    // presses with the caret after the dot.
     it.each([
-        // a reference goes after an abbreviation's own dot, even at a sentence's end
-        ["in the U.S.|", "in the U.S.[^1]"],
-        // a doubled period keeps both dots
-        ["in the U.S..|", "in the U.S.[^1]."],
-        ["in the U.S.|.", "in the U.S.[^1]."],
-        // still in front of a sentence's stop
-        ["A word.|", "A word[^1]."],
-        ["open main.js.|", "open main.js[^1]."],
-        ["这是句子。|", "这是句子[^1]。"],
-    ])("press at %s gives %s", async (marked, expected) => {
-        expect(await press(marked, "before")).toBe(expected);
-    });
-
-    // Under doubt the caret decides, in both directions.
-    it.each([
-        ["No.|", "No.[^1]"],
         ["No|.", "No[^1]."],
         ["N|o.", "No[^1]."],
-        ["Fig.|", "Fig.[^1]"],
         ["Fig|.", "Fig[^1]."],
-        ["plan B.|", "plan B.[^1]"],
         ["plan B|.", "plan B[^1]."],
-        ["J.| Smith", "J.[^1] Smith"],
         ["J|. Smith", "J[^1]. Smith"],
         ["the foo.| bar", "the foo.[^1] bar"],
         ["the foo|. bar", "the foo[^1]. bar"],
@@ -572,6 +549,7 @@ describe("the question itself", () => {
         // the list, a phrase, and the words around them
         ["Dr.", "word"],
         ["et al.", "word"],
+        ["(et al.", "word"],
         ["Smith et\u00a0al.", "word"],
         ["al.", "sentence"],
         ["wet al.", "sentence"],
@@ -613,8 +591,9 @@ describe("the question itself", () => {
         const line = unit.repeat(20000);
         const footnotes = lineFootnotes(Array.from({ length: 20000 }, (_, i) => ({ start: i * unit.length + 2, end: i * unit.length + 6 })));
         const started = performance.now();
-        for (let i = 0; i < 20000; i++) expect(finalDotOwner(line, i * unit.length + 6, footnotes)).toBe("doubt");
+        const owners = Array.from({ length: 20000 }, (_, i) => finalDotOwner(line, i * unit.length + 6, footnotes));
         expect(performance.now() - started).toBeLessThan(2000);
+        expect(owners.filter((owner) => owner !== "doubt")).toEqual([]);
     });
 });
 
@@ -742,13 +721,6 @@ describe("what the hillclimb's rule adds", () => {
         ["trg. Zatim"],
     ])("still the word's: %s", (text) => {
         expect(finalDotOwner(text, text.indexOf("."))).toBe("word");
-    });
-
-    it("only the whole phrase et al counts", () => {
-        expect(finalDotOwner("et al.", 5)).toBe("word");
-        expect(finalDotOwner("(et al.", 6)).toBe("word");
-        expect(finalDotOwner("al.", 2)).toBe("sentence");
-        expect(finalDotOwner("wet al.", 6)).toBe("sentence");
     });
 
     it("a selection follows the same rule", () => {

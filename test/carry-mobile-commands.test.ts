@@ -178,10 +178,12 @@ describe("wrapping Obsidian's commands safely", () => {
     });
 
     it("leaves a command alone when it has no action of the expected shape", () => {
-        const odd = { callback: () => undefined };
+        const callback = () => undefined;
+        const odd = { callback };
         const plugin = { settings: {}, app: { commands: { commands: { "editor:copy": odd } } }, register: () => undefined } as unknown as FootnotePlugin;
         wrapClipboardCommands(plugin);
-        expect(odd).toEqual({ callback: odd.callback });
+        expect(Object.keys(odd)).toEqual(["callback"]);
+        expect(odd.callback).toBe(callback);
     });
 
     it("leaves things alone when the app has no command registry at all", () => {

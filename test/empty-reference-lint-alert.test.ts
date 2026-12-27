@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
-import {
-    countEmptyFootnoteReferences,
-} from "../src/linting/lint-alerts";
+import { fakePlugin } from "./helpers/fake-plugin";
+import { countEmptyFootnoteReferences } from "../src/linting/lint-alerts";
 import { lintRulesAllDisabled } from "../src/linting/linter";
 
 // QOL sweep (2026-08-07): the lint paths alert on abandoned empty "[^]"
@@ -25,6 +23,8 @@ describe("countEmptyFootnoteReferences", () => {
     it("ignores [^] inside code fences and inline code (#41 semantics)", () => {
         const markdown = "```\n[^]\n```\nand `x [^] y` in code";
         expect(countEmptyFootnoteReferences(markdown)).toBe(0);
+        // a live one beside the fence still counts
+        expect(countEmptyFootnoteReferences("```\n[^]\n```\nlive [^] here")).toBe(1);
     });
 
     it("ignores [^] inside frontmatter", () => {
@@ -54,44 +54,17 @@ describe("countEmptyFootnoteReferences", () => {
     });
 });
 
-function pluginWithLintSettings(
-    overrides: Record<string, boolean>,
-): FootnotePlugin {
-    return {
-        settings: {
-            lintFixPunctuation: false,
-            lintFixLazyDefinitions: false,
-            lintMoveToBottom: false,
-            lintReindex: false,
-            lintApplyPrefix: false,
-            enableFootnotePrefix: false,
-            ...overrides,
-        },
-    } as unknown as FootnotePlugin;
-}
-
 describe("lintRulesAllDisabled", () => {
     it("is true when every rule is off", () => {
-        expect(lintRulesAllDisabled(pluginWithLintSettings({}))).toBe(true);
+        expect(lintRulesAllDisabled(fakePlugin({}))).toBe(true);
     });
 
     it("is false when any rule is on", () => {
-        expect(
-            lintRulesAllDisabled(pluginWithLintSettings({ lintReindex: true })),
-        ).toBe(false);
+        expect(lintRulesAllDisabled(fakePlugin({ lintReindex: true }))).toBe(false);
     });
 
     it("apply-prefix only counts while the prefix feature is on", () => {
-        expect(
-            lintRulesAllDisabled(pluginWithLintSettings({ lintApplyPrefix: true })),
-        ).toBe(true);
-        expect(
-            lintRulesAllDisabled(
-                pluginWithLintSettings({
-                    lintApplyPrefix: true,
-                    enableFootnotePrefix: true,
-                }),
-            ),
-        ).toBe(false);
+        expect(lintRulesAllDisabled(fakePlugin({ lintApplyPrefix: true }))).toBe(true);
+        expect(lintRulesAllDisabled(fakePlugin({ lintApplyPrefix: true, enableFootnotePrefix: true }))).toBe(false);
     });
 });

@@ -1,16 +1,11 @@
 import { EditorPosition } from "obsidian";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { noticeCalls } from "./mocks/obsidian";
 import { resetNotices } from "./helpers/notices";
 
 import FootnotePlugin from "../src/main";
-import {
-    insertAutonumFootnote,
-    insertInlineFootnote,
-    insertNamedFootnote,
-    pasteInlineFootnote,
-} from "../src/commands/insert-or-navigate-footnotes";
+import { insertAutonumFootnote } from "../src/commands/insert-or-navigate-footnotes";
 import {
     fakeEditor as sharedFakeEditor,
     FakeEditor,
@@ -29,62 +24,15 @@ function fakeEditor(lines: string[], cursor: EditorPosition): FakeEditor {
 }
 
 function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
+    return sharedFakePlugin({}, doc);
 }
 
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
-
-// caret between the brackets of "[^]", where a first named press leaves it
-const LINE = "word [^] more";
-const INSIDE = { line: 0, ch: 7 };
-
-describe("footnote commands inside an empty [^] reference", () => {
-    it("numbered command warns instead of nesting [^N] into it", async () => {
-        const doc = fakeEditor([LINE], { ...INSIDE });
-        await insertAutonumFootnote(fakePlugin(doc));
-        expect(doc.appliedChanges).toEqual([]);
-        expect(doc.cursor).toEqual(INSIDE);
-    });
-
-    it("named command warns instead of hopping the caret out", async () => {
-        const doc = fakeEditor([LINE], { ...INSIDE });
-        await insertNamedFootnote(fakePlugin(doc));
-        expect(doc.appliedChanges).toEqual([]);
-        expect(doc.cursor).toEqual(INSIDE);
-    });
-
-    it("inline command warns instead of nesting ^[] into it", async () => {
-        const doc = fakeEditor([LINE], { ...INSIDE });
-        await insertInlineFootnote(fakePlugin(doc));
-        expect(doc.appliedChanges).toEqual([]);
-        expect(doc.cursor).toEqual(INSIDE);
-    });
-
-    it("paste command warns instead of nesting the clipboard into it", async () => {
-        vi.stubGlobal("navigator", {
-            clipboard: { readText: () => Promise.resolve("clip") },
-        });
-        const doc = fakeEditor([LINE], { ...INSIDE });
-        await pasteInlineFootnote(fakePlugin(doc));
-        expect(doc.appliedChanges).toEqual([]);
-        expect(doc.cursor).toEqual(INSIDE);
-    });
-
+// The warning itself is checked for all four keys in
+// manual-named-footnotes.test.ts ("every command inside an empty '[^]'
+// reference"). Here are the places where it must stay quiet.
+describe("the empty-reference warning stays quiet", () => {
     it("a caret outside the empty reference inserts normally", async () => {
-        const doc = fakeEditor([LINE], { line: 0, ch: 0 });
+        const doc = fakeEditor(["word [^] more"], { line: 0, ch: 0 });
         await insertAutonumFootnote(fakePlugin(doc));
         expect(doc.appliedChanges.length).toBeGreaterThan(0);
     });
