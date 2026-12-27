@@ -65,8 +65,7 @@ export function stillOrphanedNames(text: string, names: string[]): string[] {
 
 /**
  * Every definition name and every live reference name in `lines`, from
- * the one note reading. The two functions above used to mask the document
- * separately (review B4, 2026-09-09).
+ * the one note reading.
  *
  * Definition names come back as a map from the lowercased name to the
  * casing actually typed, and when a name is defined more than once the LAST

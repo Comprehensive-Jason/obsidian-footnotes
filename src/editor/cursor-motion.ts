@@ -17,8 +17,7 @@ import { nestedSubEditorOwnsFocus } from "./table-cursor";
 // Caret placement. Two things live here: the single function that moves the
 // cursor (it records a vim jump point, and it sends any text changes out in
 // the same transaction), and the end-of-word adjustment that works out
-// where an insertion really goes. Split out of the all-in-one commands file
-// 2026-08-11.
+// where an insertion really goes.
 
 export function moveCursorAndSetJumpPoint(
     doc: Editor,
@@ -136,8 +135,7 @@ const joinsWordAt = (text: string, at: number): boolean => {
 const EndsSelectionGrowth = /[.\u2026\u3002\uff0c\u3001\uff1b\uff1a\uff01\uff1f\uff0e\uff61\uff64\u22ef\u2025\u203c\u2047\u2048\u2049\u300d\u300f\uff09\u3011\u3015\u300b\u3009\uff63\uff3d\uff5d\uff60\u3017\u3019\u301b]/;
 
 /** Which of two positions comes first in the document. Negative, zero, or
- * positive, like any sort comparator. The one copy of it; it used to live
- * in two files. */
+ * positive, like any sort comparator. */
 export function comparePositions(a: EditorPosition, b: EditorPosition): number {
     return a.line - b.line || a.ch - b.ch;
 }

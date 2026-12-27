@@ -97,7 +97,7 @@ interface CutRecord {
 
 let register: CarryRegister | null = null;
 
-/** The register as it stands, for tests and the paste hook. */
+/** The register as it stands, for the tests; the paste hook reads it directly. */
 export function carryRegister(): CarryRegister | null {
     return register;
 }

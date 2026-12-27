@@ -56,8 +56,7 @@ const NoImages: ReadonlySet<number> = new Set();
  * exclamation mark and bracketed text, so in "Wow![x] more" a reference
  * still lands after the "!" (hunt 2026-10-06, cycle 4, cluster P1, pin
  * bug-bang-before-undefined-brackets: every "!" right in front of a "["
- * was taken for an image's). Every caller in the plugin hands its images
- * in, the lint's punctuation rule included; left out, no "!" opens an
+ * was taken for an image's). Left out, no "!" opens an
  * image (the guess from the text alone, every "!" in front of a "[" that
  * does not start "[^", went once the lint asked the reading too).
  */

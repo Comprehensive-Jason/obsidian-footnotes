@@ -3,8 +3,8 @@
 //
 // The commands are the numbered and the named footnote (each of those is
 // "insert OR navigate" - insert-or-navigate-footnotes.ts holds the cascade
-// that decides which), the two inline-footnote inserts, and the
-// whole-document cleanups from src/linting/.
+// that decides which), the two inline-footnote inserts, rename, delete, the
+// two conversions, the note's prefix, and the lint from src/linting/.
 //
 // This file also loads and saves the settings, and runs the one-time
 // migrations that bring old saved values up to date.
@@ -43,6 +43,9 @@ export default class FootnotePlugin extends Plugin {
   // 1.13+) without creating a class field of our own that would hide it
   declare settings: FootnotePluginSettings;
 
+  /** The full id ("plugin:command") of every editor command, noted as each one is registered. The name-the-footnote modal reads this list so that it can answer exactly these commands' hotkeys while it is open. */
+  editorCommandIds: string[] = [];
+
   // The note you are looking at, but only when its text can actually be
   // edited on screen. In Reading view the editor API still works, but it
   // writes into a hidden copy of the note: the insertion is invisible and
@@ -50,10 +53,6 @@ export default class FootnotePlugin extends Plugin {
   // So the text-editing commands drop out of the command palette there.
   // "Set footnote prefix" deliberately stays available in Reading view,
   // because editing the frontmatter is a legitimate thing to do there.
-
-  /** The full id ("plugin:command") of every editor command, noted as each one is registered. The name-the-footnote modal reads this list so that it can answer exactly these commands' hotkeys while it is open. */
-  editorCommandIds: string[] = [];
-
   editableMarkdownView(): MarkdownView | null {
     const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
     return mdView && !readingViewActive(mdView) ? mdView : null;
@@ -366,6 +365,12 @@ export default class FootnotePlugin extends Plugin {
   }
 }
 
+/** The settings whose value is one of a few names, and those names. */
+const FIXED_CHOICES: Record<string, readonly string[]> = {
+  footnotePlacement: ["after", "before", "none"],
+  footnoteNaming: ["keep", "numbered", "named"],
+};
+
 /**
  * The saved data.json, trusted only where a value's type matches the type
  * of its default.
@@ -381,12 +386,6 @@ export default class FootnotePlugin extends Plugin {
  * one-time migrations below read the legacy keys out of them (and delete
  * them).
  */
-/** The settings whose value is one of a few names, and those names. */
-const FIXED_CHOICES: Record<string, readonly string[]> = {
-  footnotePlacement: ["after", "before", "none"],
-  footnoteNaming: ["keep", "numbered", "named"],
-};
-
 function parseSavedSettings(saved: unknown): Partial<FootnotePluginSettings> {
   if (typeof saved !== "object" || saved === null) return {};
   const defaultTypes = new Map(
@@ -490,11 +489,6 @@ function migrateSettingsToV1(
   delete withTidyKeys.tidyOnFileChange;
 }
 
-/** v2 (2026-08-10): the two orphan settings became a matching pair of
- * delete toggles. keepOrphanedDefinitions, which shipped in the betas,
- * carries over with its true and false swapped. The short-lived
- * lintOrphanedMarkers dropdown only ever existed in dev builds, but mapping
- * it across costs just as little. */
 /** v3: the Renumber named footnotes toggle and the converter's own naming
  * dropdown folded into one Preferred footnote naming style choice (Jason, 2026-09-22). A
  * user who renumbered named footnotes is on Numbered; one who named
@@ -514,6 +508,11 @@ function migrateSettingsToV3(settings: FootnotePluginSettings) {
   delete legacy.convertedFootnoteNames;
 }
 
+/** v2 (2026-08-10): the two orphan settings became a matching pair of
+ * delete toggles. keepOrphanedDefinitions, which shipped in the betas,
+ * carries over with its true and false swapped. The short-lived
+ * lintOrphanedMarkers dropdown only ever existed in dev builds, but mapping
+ * it across costs just as little. */
 function migrateSettingsToV2(settings: FootnotePluginSettings) {
   const legacyOrphans = settings as FootnotePluginSettings & {
     keepOrphanedDefinitions?: boolean;

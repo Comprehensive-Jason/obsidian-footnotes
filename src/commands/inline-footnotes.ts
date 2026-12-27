@@ -15,8 +15,7 @@ import { rememberNote } from "../editor/same-note";
 // sanitizing pasted content so it is safe as a body and the two caret
 // guards every command shares; where an inline footnote starts and ends is
 // the note reading's to say (NoteReading.inlineNoteAt and
-// inlineNoteHolding). Split out of the
-// all-in-one commands file 2026-08-11.
+// inlineNoteHolding).
 
 /**
  * The last stretch of both paste commands, shared by the single-caret and

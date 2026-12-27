@@ -8,10 +8,6 @@ import { invalidPrefix, Opener, refusal, showNotice } from "../editor/notice";
 // it is read, what counts as valid, and the settings-aware resolver the
 // insert commands share. The reading is a small hand-written parser that
 // covers only the slice of YAML Obsidian itself shows as a property.
-//
-// It imports only footnote-grammar (plus the FootnotePlugin type, which
-// disappears when the code is compiled, so it costs nothing at runtime).
-// Split out of the all-in-one commands file 2026-08-11.
 
 // Drop a trailing "\r" from a line. Notes saved on Windows end every line
 // with "\r\n", and the leftover "\r" would stop a line from matching either
@@ -109,7 +105,8 @@ export function footnotePrefix(markdownText: string): string {
             // YAML wants a space after the colon. Written without one,
             // "footnote-prefix:2." is just a line of text to YAML, not a
             // property, and Obsidian does not show it as one, so the
-            // pattern insists on the space (bug-prefix-yaml-comment).
+            // pattern insists on the space
+            // (test/prefix-frontmatter-reader.test.ts).
             // Spaces or tabs between the key and the colon are fine to
             // YAML, and Obsidian shows such a property (Kimi sweep
             // 2026-09-13), so they are fine here.

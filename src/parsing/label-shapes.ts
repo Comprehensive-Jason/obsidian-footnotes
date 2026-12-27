@@ -31,8 +31,8 @@ const DefinitionStart = /^ {0,3}\[\^([^[\]\s]+)\]:/;
 // and then its delimiter lines carry these markers too.
 //
 // Each ">" marker owns one optional space after it, and the NEXT marker may
-// sit up to 3 further spaces in. That is the same walk blockquoteDepth
-// does. The old pattern, /^(?: {0,3}>)+ ?/, did not eat the space that
+// sit up to 3 further spaces in. The old pattern, /^(?: {0,3}>)+ ?/, did
+// not eat the space that
 // belongs to each marker, so a perfectly legal ">    > [^1]: x" (the gap of
 // 4 being the marker's own space plus 3 of indent) lost its second marker,
 // and the label behind it went invisible (2026-08-11 review, bug #5).
@@ -97,10 +97,6 @@ export interface DefinitionLabel {
  *
  * The label's positions work on either twin, because masking never changes
  * a line's length. Null when the masked line carries no label.
- *
- * (rename-footnote keeps a variant of its own that checks the raw line
- * first: it needs the RAW label's positions before the masked twin exists,
- * and only then confirms against the twin that the label is live.)
  */
 export function definitionLabelWithName(line: string, masked: string) {
     const label = definitionLabelIn(masked);

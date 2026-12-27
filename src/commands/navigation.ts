@@ -18,8 +18,7 @@ import { addReferenceOrDeleteDefinition, showNotice } from "../editor/notice";
 // popup editor when that setting is on.
 //
 // This file imports the popup but never the linter, so that the linter can
-// depend on jumps without the two importing each other in a circle. Split
-// out of the all-in-one commands file 2026-08-11.
+// depend on jumps without the two importing each other in a circle.
 
 /** Cascade step 1: with the caret on a definition line, jump to the first place that footnote is referenced. Returns whether it handled the press. */
 export function shouldJumpFromDefinitionToReference(

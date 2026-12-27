@@ -120,22 +120,6 @@ export interface ConversionToInline {
 }
 
 /**
- * `markdown` with every single-line footnote definition turned into an
- * "^[body]" inline footnote at each of its references, and its block cut
- * out. The rest are skipped and named (see ConversionToInline.skipped):
- * a definition of more than one line has no inline form and is never
- * flattened (Jason's ruling 2026-08-20 on the analogous selection case);
- * an empty body would make an empty inline footnote; a body holding a
- * footnote, or a reference sitting inside another definition's body or an
- * inline footnote, would nest footnotes (ADR 1); a quoted, in-item or
- * closer-line definition is one the plugin does not cut; an orphan has
- * nowhere to go; a name defined twice, or also defined in a "%%" comment, is
- * ambiguous; and one whose conversion
- * the result gate refuses would change how Obsidian reads the text around it.
- * Protected text is untouched, and a bracket or pipe that would break the
- * inline footnote or a table row is escaped.
- */
-/**
  * Why the conversion leaves `definition` where it is, in the toast's
  * words, or undefined when it may cut it: only a definition at the top
  * level of the note, alone on its lines, is cut.
@@ -150,6 +134,22 @@ function whyLeftInPlace(definition: Definition): string | undefined {
     return undefined;
 }
 
+/**
+ * `markdown` with every single-line footnote definition turned into an
+ * "^[body]" inline footnote at each of its references, and its block cut
+ * out. The rest are skipped and named (see ConversionToInline.skipped):
+ * a definition of more than one line has no inline form and is never
+ * flattened (Jason's ruling 2026-08-20 on the analogous selection case);
+ * an empty body would make an empty inline footnote; a body holding a
+ * footnote, or a reference sitting inside another definition's body or an
+ * inline footnote, would nest footnotes (ADR 1); a quoted, in-item or
+ * closer-line definition is one the plugin does not cut; an orphan has
+ * nowhere to go; a name defined twice, or also defined in a "%%" comment, is
+ * ambiguous; and one whose conversion the result gate refuses would change
+ * how Obsidian reads the text around it.
+ * Protected text is untouched, and a bracket or pipe that would break the
+ * inline footnote or a table row is escaped.
+ */
 export function convertNormalFootnotesToInline(markdown: string): ConversionToInline {
     const { text, eol } = normalizeEol(markdown);
     const lines = text.split("\n");

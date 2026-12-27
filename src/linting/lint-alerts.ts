@@ -48,7 +48,6 @@ import {
 // An alert only reports; it never changes the note, so it is not a lint
 // rule. The 2026-08-07 mandate that rules stay independent of each other is
 // about the chain of rules that rewrite the text, which lives in linter.ts.
-// This file was split out of linter.ts on 2026-08-12.
 
 /**
  * How many unnamed footnote references the note has, outside code and
@@ -588,7 +587,7 @@ function noticeInvalidNames(lines: string[]) {
  * Obsidian's 1,024-character look-ahead is one: Obsidian reads it as more
  * of the long footnote, so its "[^2]" sits inside that footnote's text.
  * What the user meant is a footnote beside the long one, and the alert
- * that helps is the lazy-label one, "Add a blank line above it". This
+ * that helps is the lazy-label one, "Put a blank line above it". This
  * alert used to say a footnote was nested in the long one as well (hunt
  * 2026-10-08, cycle 7, cluster Y7; pin bug-nested-alert-on-lazy-label).
  * A reference after the label on its line still counts.
@@ -709,9 +708,6 @@ function noticeNestedFootnotes(lines: string[]) {
     );
 }
 
-// Every way of starting a lint calls this with the text as it stands AFTER
-// the lint, so the alerts speak whether or not any rule changed anything.
-//
 function noticeCommentedDefinitions(markdown: string) {
     const names = commentedDefinitionNames(markdown);
     if (names.length === 0) return;
@@ -758,14 +754,13 @@ function noticeDefinitionsInsideTables(markdown: string) {
     );
 }
 
+// Every way of starting a lint calls this with the text as it stands AFTER
+// the lint, so the alerts speak whether or not any rule changed anything.
+//
 // The line-ending normalize is done once here and shared by every alert,
 // and the note reading (the parse, the masked twin, the definitions) is
-// remembered per text, so each alert asks it at no extra cost.
-// Each alert used to work them out again for itself, which came to about
-// 40% of the time a lint took, noticeable on every footnote created with
-// lint-on-footnote-creation on (2026-08-11 review, a speed fix). The
-// definition starts were added to the shared bundle on 2026-09-09, when the
-// prose-label rule turned out to have quietly added seven more repeats.
+// remembered per text, so each alert asks it at no extra cost. Working them
+// out per alert came to about 40% of the time a lint took (2026-08-11).
 //
 // `afterLint` says whether a lint, or one of its rules, produced
 // `markdown`. A command that runs none passes false, so an alert that

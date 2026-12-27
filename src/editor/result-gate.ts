@@ -30,9 +30,7 @@
 //
 // Every write path asks it before it writes, and refuses with the notice
 // for the reason it gives (stage 3 of the build, 2026-10-08); the lint's
-// rules ask through rule-gate.ts. It replaced about twenty checks that
-// each judged one command's results, and the shadow mode in which it ran
-// beside them (stage 2, 2026-10-07) went with them.
+// rules ask through rule-gate.ts.
 
 import { lineKey, unmatchedRuns } from "./document-diff";
 import { tableRowCellSpans } from "./table-cursor";

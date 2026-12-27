@@ -27,8 +27,6 @@ import { Advice, cursorAdvice, Opener, Reason, refusal, showNotice } from "../ed
 // than creation own this press? An empty placeholder gets a warning, a
 // filled inline footnote hops the caret out of itself, and protected text,
 // which includes the inside of a definition, refuses the press outright.
-// Split out of the all-in-one commands file 2026-08-12: one subject, sitting
-// one step lower down than the command cascade that calls it.
 
 /**
  * The caret guards that every footnote command runs before it acts. THE
@@ -262,12 +260,6 @@ export function warnTableEdgeCaretIfOutside(
     showNotice(tableEdgeNotice(opener, "edge"), 8000);
     return true;
 }
-
-// (navigateDefinitionLabelIfInside used to live here, 2026-08-12/13: the
-// label-only navigation for the two inline commands. Jason's ruling
-// superseded it. The inline commands now run the SAME whole-block jump step
-// as the numbered and named keys, shouldJumpFromDefinitionToReference,
-// wired in at their own entry points.)
 
 /**
  * When the caret sits inside an untouched prefilled reference, that is a

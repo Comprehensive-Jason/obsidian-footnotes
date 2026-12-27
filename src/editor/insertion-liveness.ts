@@ -12,9 +12,6 @@ import { NoteReading } from "../parsing/note-reading";
 // the functions here work out that note (simulateChanges) and where each
 // change lands in it. The failure modes were found by the command-press
 // property suite (2026-08-12).
-//
-// Split out of the all-in-one commands file 2026-08-12: one subject, and
-// mutation-testable on its own.
 
 /**
  * The furthest right column, at or left of `ch`, where an insertion still

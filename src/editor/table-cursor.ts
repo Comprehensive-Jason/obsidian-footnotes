@@ -42,8 +42,6 @@ export interface TableCellEditor {
  * Editing the document while that is true races the little editor's
  * write-back into the note, which is the corruption family from issue #28.
  * Callers therefore wait, write somewhere else, or skip.
- *
- * One shared check; the same test used to be pasted in three places (E9).
  */
 export function nestedSubEditorOwnsFocus(editor: Editor): boolean {
     const cm = (editor as EditorWithCm).cm;
@@ -337,8 +335,7 @@ export function isTableDelimiterRow(lineText: string): boolean {
  * The caret a command should act on. When `cell` is set, that is the caret
  * inside the cell being edited, translated into a position in the note (the
  * main editor's own caret is stale then - see resolveTableCellCursor).
- * Otherwise it is simply the main editor's caret. One place spells that
- * fallback out; it used to be written inline at five call sites.
+ * Otherwise it is simply the main editor's caret.
  */
 export function resolvedCaret(doc: Editor, cell: TableCellEditor | null): EditorPosition {
     return (cell ? resolveTableCellCursor(doc) : null) ?? doc.getCursor();

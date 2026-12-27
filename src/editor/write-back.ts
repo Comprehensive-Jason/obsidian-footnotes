@@ -7,9 +7,8 @@ import { codeMirrorViewOf, viewEditor } from "./obsidian-internals";
 import type FootnotePlugin from "../main";
 
 // Writing a whole new text for the note back into the editor as the
-// smallest set of edits, keeping folds and the caret. Moved out of
-// linter.ts on 2026-09-16 so the footnote popup can write its definition
-// the same way.
+// smallest set of edits, keeping folds and the caret. The lint and the
+// footnote popup both write this way.
 
 /**
  * Rewrite only the lines that actually changed, as separate edits in one

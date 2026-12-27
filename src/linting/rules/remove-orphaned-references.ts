@@ -52,6 +52,18 @@ function definitionNamesFolded(lines: string[]): Set<string> {
 }
 
 /**
+ * The names of labels that a setext underline sits directly under: heading
+ * text to Obsidian, or plain text inside a longer paragraph, and one blank
+ * line (between the label and the underline) short of a definition. Like
+ * the lazy labels below, a reference pointing at one is not an orphan to
+ * delete: the user wrote the definition (Kimi hunt cycle 3, probed in
+ * Reading view 2026-09-16).
+ */
+export function underlinedDefinitionLabelNames(lines: string[]): string[] {
+    return labelNames(lines, true);
+}
+
+/**
  * The names on lines that look like labels but are NOT definitions. A
  * "[^x]:" line directly under a line of prose is more paragraph text to
  * Obsidian, as the note reading decides; it is one blank line short of
@@ -65,18 +77,6 @@ function definitionNamesFolded(lines: string[]): Set<string> {
  * delete. The fix is a blank line, and deleting the reference would throw
  * the user's work away (2026-09-09).
  */
-/**
- * The names of labels that a setext underline sits directly under: heading
- * text to Obsidian, or plain text inside a longer paragraph, and one blank
- * line (between the label and the underline) short of a definition. Like
- * the lazy labels above, a reference pointing at one is not an orphan to
- * delete: the user wrote the definition (Kimi hunt cycle 3, probed in
- * Reading view 2026-09-16).
- */
-export function underlinedDefinitionLabelNames(lines: string[]): string[] {
-    return labelNames(lines, true);
-}
-
 export function lazyDefinitionLabelNames(lines: string[]): string[] {
     return labelNames(lines, false);
 }
@@ -256,8 +256,8 @@ export function orphanedFootnoteReferenceNames(
 
 /**
  * `markdown` with every orphaned reference taken out of the text.
- * Definitions, protected text and the three exceptions listed at the top of
- * this file are left alone.
+ * Definitions, protected text and the exceptions listed at the top of this
+ * file are left alone.
  *
  * The spacing closes up neatly: "a [^1] b" becomes "a b", and a reference
  * that was the last thing on its line takes the space in front of it with

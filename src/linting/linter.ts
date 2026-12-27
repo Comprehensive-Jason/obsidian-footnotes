@@ -37,8 +37,8 @@ import { invalidPrefix, refusal, showNotice } from "../editor/notice";
 // The lint: the pass that cleans up footnotes across a whole note.
 //
 // The actual cleanups live one folder down, in src/linting/rules/. Each of
-// those is a pure function (text in, text out) and each gets its own
-// command, plus one "lint" command composing all three.
+// those is a pure function (text in, text out), and the one "lint" command
+// runs whichever of them the settings turn on.
 //
 // This file is the plumbing around them: talking to the editor, turning the
 // user's settings into the options the rules take, and running the lint

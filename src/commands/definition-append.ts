@@ -10,8 +10,7 @@ import { labelOutrunsLookahead } from "../parsing/definition-layout";
 
 // Where a new footnote definition goes. This module holds the
 // section-heading setting and the append edit, both of which every
-// creation press shares. Split out of the one big commands file on
-// 2026-08-11.
+// creation press shares.
 
 /**
  * Plain text as it goes onto a new definition's label line. Text there reads

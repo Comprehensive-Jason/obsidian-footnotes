@@ -35,7 +35,7 @@ import { Reason, refusal, showNotice } from "../editor/notice";
 //      or an empty "[^]")
 // The guards live in press-guards.ts, the creation steps in
 // create-footnote.ts, and the jump steps in navigation.ts. This file is only
-// the cascade WIRING plus the shared command preamble (2026-08-12 split).
+// the cascade WIRING plus the shared command preamble.
 // Table caveat (see table-cursor.ts): when the caret is in a table cell the
 // user is actively editing, reads use the position resolved from that cell's
 // own sub-editor, and reference writes are sent INTO that sub-editor.

@@ -109,8 +109,7 @@ export function ensureTextPropertyType(app: App, name: string): void {
  * described by its shape instead of typed as MarkdownView, which keeps
  * getMode honestly optional, so a bare test fake without it counts as
  * editable. It sits next to viewEditor because both answer "what is this
- * view really?" (moved out of doc-context for cleanliness, 2026-08-11
- * review). */
+ * view really?" */
 export function readingViewActive(mdView: {
     getMode?: MarkdownView["getMode"];
 }): boolean {

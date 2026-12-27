@@ -9,8 +9,8 @@ import { NoteReading, readNote, type ReferenceOccurrence } from "./note-reading"
 // around it.
 //
 // It imports nothing from the editor or the plugin, so the lint rules and
-// the command cascade can both import it without the circular imports the
-// old all-in-one file forced on them (split 2026-08-11).
+// the command cascade can both import it without importing each other in
+// a circle.
 
 /**
  * Whether the character at `index` is escaped by a backslash, meaning an
