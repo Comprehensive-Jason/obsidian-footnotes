@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { EditorPosition } from "obsidian";
 
 import { noticed, resetNotices } from "./helpers/notices";
@@ -51,27 +51,11 @@ function fakePlugin(
     doc: FakeEditor,
     overrides: Partial<FootnotePlugin["settings"]> = {},
 ): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
+    return sharedFakePlugin(overrides, doc);
 }
 
 beforeEach(() => {
     resetNotices();
-});
-afterEach(() => {
-    vi.unstubAllGlobals();
 });
 
 describe("a several-word selection inside ONE cell, in source mode", () => {
@@ -96,11 +80,6 @@ describe("a several-word selection inside ONE cell, in source mode", () => {
         // the definition's body at the bottom of the note
         expect(doc.lines[2]).toBe("| cell[^1] | click into the cell first |");
         expect(doc.lines.at(-1)).toBe("[^1]: word target");
-        // the row still has its four pipes, none of them escaped
-        expect((doc.lines[2].match(/\|/g) ?? []).length).toBe(
-            (row.match(/\|/g) ?? []).length,
-        );
-        expect(doc.lines[2]).not.toContain("\\|");
         // and the two rows above are untouched
         expect(doc.lines[0]).toBe(table[0]);
         expect(doc.lines[1]).toBe(table[1]);

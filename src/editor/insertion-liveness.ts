@@ -12,9 +12,6 @@ import { NoteReading } from "../parsing/note-reading";
 // the functions here work out that note (simulateChanges) and where each
 // change lands in it. The failure modes were found by the command-press
 // property suite (2026-08-12).
-//
-// Split out of the all-in-one commands file 2026-08-12: one subject, and
-// mutation-testable on its own.
 
 /**
  * The furthest right column, at or left of `ch`, where an insertion still
@@ -32,27 +29,14 @@ import { NoteReading } from "../parsing/note-reading";
  * until the insertion is safe.
  */
 export function safeInsertionCh(lineText: string, ch: number): number {
-    for (;;) {
-        if (escapedAt(lineText, ch)) {
-            ch--;
-            continue;
-        }
-        if (
-            ch > 0 &&
-            lineText[ch - 1] === "^" &&
-            !escapedAt(lineText, ch - 1)
-        ) {
-            ch--;
-            continue;
-        }
-        return ch;
-    }
+    while (escapedAt(lineText, ch) || (ch > 0 && lineText[ch - 1] === "^" && !escapedAt(lineText, ch - 1))) ch--;
+    return ch;
 }
 
 // Shared by simulateChanges and simulatedAnchor: how many characters into
 // `lines` a position sits, counting the lines as joined by a single "\n",
 // which is how CodeMirror counts them.
-function offsetIn(lines: string[], pos: EditorPosition): number {
+export function offsetIn(lines: string[], pos: EditorPosition): number {
     let offset = 0;
     for (let i = 0; i < pos.line && i < lines.length; i++) {
         offset += lines[i].length + 1;
@@ -166,20 +150,12 @@ export function simulatedAnchors(
         lines.join("\n"),
         resolveChanges(lines, changes),
     );
-    return anchorIndices.map((anchorIndex) => {
-        let offset = landing[anchorIndex];
-        let line = 0;
-        while (line < simulated.length && offset > simulated[line].length) {
-            offset -= simulated[line].length + 1;
-            line++;
-        }
-        return { line, ch: offset };
-    });
+    return anchorIndices.map((anchorIndex) => positionAt(simulated, landing[anchorIndex]));
 }
 
 // The line and column of character `offset` in `lines`, counting the lines
 // as joined by a single "\n". The reverse of offsetIn.
-function positionAt(lines: string[], offset: number): EditorPosition {
+export function positionAt(lines: string[], offset: number): EditorPosition {
     let line = 0;
     while (line < lines.length - 1 && offset > lines[line].length) {
         offset -= lines[line].length + 1;

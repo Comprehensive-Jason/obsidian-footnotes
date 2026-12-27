@@ -13,7 +13,7 @@ import { replaceMinimal } from "../editor/write-back";
 import { rewriteDocument } from "./rewrite-document";
 import { GatedLint, gatedLint, heldBackBy, HoldingRule } from "./rule-gate";
 import { definitionLabel, quotedReference } from "../parsing/footnote-grammar";
-import { footnotePrefix, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefix, footnotePrefixProblem, validPrefix } from "../parsing/footnote-prefix";
 import { FootnotePlacement } from "../parsing/landing";
 import { readNote } from "../parsing/note-reading";
 import { AppWithCommands, AppWithPlugins, readingViewActive, viewEditor, WindowWithVim } from "../editor/obsidian-internals";
@@ -37,14 +37,18 @@ import { invalidPrefix, refusal, showNotice } from "../editor/notice";
 // The lint: the pass that cleans up footnotes across a whole note.
 //
 // The actual cleanups live one folder down, in src/linting/rules/. Each of
-// those is a pure function (text in, text out) and each gets its own
-// command, plus one "lint" command composing all three.
+// those is a pure function (text in, text out), and the one "lint" command
+// runs whichever of them the settings turn on.
 //
 // This file is the plumbing around them: talking to the editor, turning the
 // user's settings into the options the rules take, and running the lint
 // automatically when a trigger fires (on save, and on footnote creation).
 
-/** The section heading setting as the lint takes it: trimmed, or "" while the setting is off. */
+/**
+ * The section heading setting, trimmed, or "" while the setting is off. The
+ * lint and the commands that add a first footnote both read it here: they
+ * have to agree on it, or each lint would add the heading again.
+ */
 export function configuredSectionHeading(plugin: FootnotePlugin): string {
     return plugin.settings.enableFootnoteSectionHeading
         ? trimmedSectionHeading(plugin.settings.footnoteSectionHeading)
@@ -61,7 +65,7 @@ export function configuredSectionHeading(plugin: FootnotePlugin): string {
  * pin bug-settings-section-heading-trailing-newline). A blank line at
  * either end says nothing: the plugin always puts one around the heading.
  */
-export function trimmedSectionHeading(heading: string): string {
+function trimmedSectionHeading(heading: string): string {
     return heading.replace(/^(?:[ \t]*\r?\n)+/, "").replace(/(?:\r?\n[ \t]*)+$/, "");
 }
 
@@ -351,12 +355,8 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
         // The note's own footnote-prefix, when the prefix behavior is on and
         // the prefix is valid. An invalid one changes nothing here, since
         // the lint guard cancels those runs before they get this far.
-        const notePrefix = options.applyNotePrefix ? footnotePrefix(result) : "";
-        const validPrefix =
-            notePrefix && footnotePrefixProblem(notePrefix) === null
-                ? notePrefix
-                : "";
-        if (options.applyNotePrefix && validPrefix) {
+        const notePrefix = options.applyNotePrefix ? validPrefix(footnotePrefix(result)) : "";
+        if (notePrefix) {
             // This runs BEFORE reindex on purpose. Footnotes that do not
             // carry the prefix yet adopt it here: a plain number is given
             // the next free slot past the current highest, and a named
@@ -364,30 +364,9 @@ function gatedLintFootnotes(markdown: string, options: LintOptions, checkedFirst
             // renumbers the whole namespace in reading order. Doing it this
             // way round means one lint settles the note; the other order
             // would need a second pass.
-            result = applyFootnotePrefixRule.apply(result, { prefix: validPrefix });
+            result = applyFootnotePrefixRule.apply(result, { prefix: notePrefix });
         }
-        if (options.reindex ?? true) {
-            result = reIndexFootnotesRule.apply(result, {
-                ...options.reindexOptions,
-                // A footnote that carries this note's prefix counts as a numbered
-                // footnote too: reindex renumbers "2-1", "2-2", "2-3" inside their
-                // own prefix namespace, the same way it renumbers plain "1", "2",
-                // "3". This is a quality-of-life choice. validPrefix is the empty
-                // string unless the apply-prefix rule is on, so one flag drives
-                // both prefix behaviours.
-                prefix: validPrefix,
-                // An orphan still here is one the orphan rule refused to
-                // cut, so reindex leaves it in its slot rather than moving
-                // it where the next lint would cut it (hunt 2026-10-05
-                // round 2, cluster L4).
-                leaveOrphansInPlace: options.removeOrphanedDefinitions ?? false,
-                // And a name still defined twice is one the merge refused
-                // to fold, so its copies stay in their slots too, where the
-                // merge's reason still holds (hunt 2026-10-06, cycle 5, pin
-                // bug-merge-refused-then-relocated).
-                leaveDuplicatesInPlace: options.mergeDuplicateDefinitions ?? false,
-            });
-        }
+        result = reindexed(result, options, notePrefix);
         // Last of all, once every rule has had its say about what stays:
         // a heading with nothing left under it goes, when asked
         if (options.removeEmptySectionHeading && options.sectionHeading) {
@@ -506,6 +485,36 @@ export function lastLintHeldBack(markdown: string): boolean {
 }
 
 /**
+ * `markdown` as the lint's reindex rule leaves it, when that rule is on.
+ * `notePrefix` is the note's prefix while the apply-prefix rule is on, or "".
+ * The lint and the alert about what it held back (heldByTheLint) both run
+ * the rule through here, so the alert never names what the lint did not do.
+ */
+function reindexed(markdown: string, options: LintOptions, notePrefix: string): string {
+    if (!(options.reindex ?? true)) return markdown;
+    return reIndexFootnotesRule.apply(markdown, {
+        ...options.reindexOptions,
+        // A footnote that carries this note's prefix counts as a numbered
+        // footnote too: reindex renumbers "2-1", "2-2", "2-3" inside their
+        // own prefix namespace, the same way it renumbers plain "1", "2",
+        // "3". This is a quality-of-life choice. notePrefix is the empty
+        // string unless the apply-prefix rule is on, so one flag drives
+        // both prefix behaviours.
+        prefix: notePrefix,
+        // An orphan still here is one the orphan rule refused to
+        // cut, so reindex leaves it in its slot rather than moving
+        // it where the next lint would cut it (hunt 2026-10-05
+        // round 2, cluster L4).
+        leaveOrphansInPlace: options.removeOrphanedDefinitions ?? false,
+        // And a name still defined twice is one the merge refused
+        // to fold, so its copies stay in their slots too, where the
+        // merge's reason still holds (hunt 2026-10-06, cycle 5, pin
+        // bug-merge-refused-then-relocated).
+        leaveDuplicatesInPlace: options.mergeDuplicateDefinitions ?? false,
+    });
+}
+
+/**
  * What the punctuation rule, apply prefix, and reindex hold back on
  * `markdown`, a note the lint has settled, by rule (heldBackBy in
  * rule-gate.ts): each rule is run the way the lint runs it with
@@ -516,17 +525,9 @@ export function lastLintHeldBack(markdown: string): boolean {
 export function heldByTheLint(markdown: string, options: LintOptions): Map<HoldingRule, string[]> {
     return heldBackBy(() => {
         if (options.fixPunctuation ?? true) footnoteAfterPunctuationRule.apply(markdown, { placement: options.placement });
-        const notePrefix = options.applyNotePrefix ? footnotePrefix(markdown) : "";
-        const validPrefix = notePrefix && footnotePrefixProblem(notePrefix) === null ? notePrefix : "";
-        if (options.applyNotePrefix && validPrefix) applyFootnotePrefixRule.apply(markdown, { prefix: validPrefix });
-        if (options.reindex ?? true) {
-            reIndexFootnotesRule.apply(markdown, {
-                ...options.reindexOptions,
-                prefix: validPrefix,
-                leaveOrphansInPlace: options.removeOrphanedDefinitions ?? false,
-                leaveDuplicatesInPlace: options.mergeDuplicateDefinitions ?? false,
-            });
-        }
+        const notePrefix = options.applyNotePrefix ? validPrefix(footnotePrefix(markdown)) : "";
+        if (notePrefix) applyFootnotePrefixRule.apply(markdown, { prefix: notePrefix });
+        reindexed(markdown, options, notePrefix);
     });
 }
 
@@ -675,23 +676,7 @@ function safeLintTarget(
 function lintActiveNoteIfSafe(plugin: FootnotePlugin) {
     const target = safeLintTarget(plugin);
     if (!target) return;
-    const doc = target.doc;
-    // Same message the Lint footnotes command shows. With every rule off
-    // the lint cannot change anything, and "No linting needed." would
-    // wrongly imply the note had been checked and found clean (E34).
-    if (lintRulesAllDisabled(plugin)) {
-        showNotice(
-            "All lint rules are turned off in the plugin settings, so there is nothing to lint.",
-        );
-        return;
-    }
-    const before = doc.getValue();
-    const blocked = lintBlockedByPrefix(before, plugin.settings.enableFootnotePrefix) ?? lintBlockedBySectionHeading(plugin);
-    if (blocked) {
-        showNotice(blocked, 8000);
-        return;
-    }
-    const after = lintNote(plugin, before, configuredSectionHeading(plugin));
+    if (everyRuleOff(plugin)) return;
     // A manual save (Ctrl+S, or vim's ":w") is something you asked for, so
     // it tells you the outcome either way, just like the Lint footnotes
     // command does. (Jason's call, 2026-08-08, reversing an earlier change
@@ -700,11 +685,38 @@ function lintActiveNoteIfSafe(plugin: FootnotePlugin) {
     // to do. A note with no footnotes in it at all stays quiet too, since
     // every save of every ordinary note would say so otherwise (Jason,
     // 2026-12-24).
-    if (after === before) {
-        if (before.includes("[^") || before.includes("^[")) showNotice("No linting needed.");
-    } else {
-        replaceMinimal(doc, before, after, target.mdView);
+    const text = target.doc.getValue();
+    lintAndSay(plugin, target.doc, target.mdView, text.includes("[^") || text.includes("^["));
+}
+
+/**
+ * True, with a notice, when every lint rule is off. The lint then does
+ * nothing at all, so this says that plainly: "No linting needed." would
+ * wrongly imply the note had been checked and found clean (E34).
+ */
+function everyRuleOff(plugin: FootnotePlugin): boolean {
+    if (!lintRulesAllDisabled(plugin)) return false;
+    showNotice("All lint rules are turned off in the plugin settings, so there is nothing to lint.");
+    return true;
+}
+
+/** Lints the note in `doc` and says how it went. `sayWhenClean` is whether to say so when there was nothing to change. */
+function lintAndSay(plugin: FootnotePlugin, doc: Editor, mdView: MarkdownView, sayWhenClean: boolean) {
+    const before = doc.getValue();
+    // An invalid footnote-prefix cancels the lint outright. Left to run,
+    // reindex would treat the prefixed references as plain numbers and
+    // renumber them.
+    const blocked = lintBlockedByPrefix(before, plugin.settings.enableFootnotePrefix) ?? lintBlockedBySectionHeading(plugin);
+    if (blocked) {
+        showNotice(blocked, 8000);
+        return;
+    }
+    const after = lintNote(plugin, before, configuredSectionHeading(plugin));
+    if (after !== before) {
+        replaceMinimal(doc, before, after, mdView);
         showNotice("Footnotes linted.");
+    } else if (sayWhenClean) {
+        showNotice("No linting needed.");
     }
     noticeLintAlerts(plugin, after);
 }
@@ -985,11 +997,9 @@ export function lintAfterFootnoteCreation(
 // (waiting for the popup to settle, the active view, the table-cell guard).
 // The unit tests cannot reach it; only the smoke tests can
 // (coverage-verified 2026-08-11).
-export async function runFootnoteTransformCommand(
-    plugin: FootnotePlugin,
-    transform: (markdown: string, sectionHeading: string) => string,
-    notices: { done: string; noop: string },
-) {
+/** The "Lint footnotes" command. */
+export async function runLintCommand(plugin: FootnotePlugin) {
+    if (everyRuleOff(plugin)) return;
     // An open popup, or one that has just closed and still has a save in
     // flight, would write over a whole-document edit. So: wait for any save
     // already running, close the popup, then wait for the save that closing
@@ -1011,22 +1021,6 @@ export async function runFootnoteTransformCommand(
     // back, it does so from the state it saw before the edit, which
     // overwrites its part of the note (issue #28 family).
     runOutsideTableCell(doc, () => {
-        const before = doc.getValue();
-        // An invalid footnote-prefix cancels the lint outright. Left to
-        // run, reindex would treat the prefixed references as plain
-        // numbers and renumber them.
-        const blocked = lintBlockedByPrefix(before, plugin.settings.enableFootnotePrefix) ?? lintBlockedBySectionHeading(plugin);
-        if (blocked) {
-            showNotice(blocked, 8000);
-            return;
-        }
-        const after = transform(before, configuredSectionHeading(plugin));
-        if (after === before) {
-            showNotice(notices.noop);
-        } else {
-            replaceMinimal(doc, before, after, mdView);
-            showNotice(notices.done);
-        }
-        noticeLintAlerts(plugin, after);
+        lintAndSay(plugin, doc, mdView, true);
     });
 }

@@ -102,13 +102,6 @@ const SHEET = LINES.join("\n");
 // duplicate definitions are off, the lazy fix and move-to-bottom are on,
 // and the popup is off
 const PRESS_SETTINGS = {
-    insertAtEndOfWord: false,
-    enablePopupEditor: false,
-    enableFootnotePrefix: false,
-    enableFootnoteSectionHeading: false,
-    footnoteSectionHeading: "",
-    enableRemoveBlankLastLines: false,
-    lintOnFootnoteCreation: false,
 };
 
 /** the line the note's last column-0 definition sits on, "[^c3]: after a closed fence" */
@@ -178,9 +171,7 @@ describe("a press on a prose fixture's own label line", () => {
     // footnote's reference in the text. See
     // test/hunt/spec-lazy-label-press-navigates.ts and
     // test/hunt/bug-cmd-lazy-label-caret.ts. The sheet's sentence is the
-    // one out of date, so the test below carries it.fails and the next
-    // test pins what the press really does.
-
+    // one out of date.
     it.each(LAZY)("[^%s]: jumps to the footnote's reference in the prose instead", async (name) => {
         const caret = labelCaret(name);
         const reference = referenceCaret(name);
@@ -408,11 +399,6 @@ describe("Lint footnotes with the fix toggle off", () => {
     it("raises ONE alert naming all seven labels in first-appearance order", () => {
         noticeLintAlerts(fakePlugin({ lintFixLazyDefinitions: false }), off());
         expect(messages()).toEqual([ALERT]);
-    });
-
-    it("keeps those seven out of the missing-definition alert", () => {
-        noticeLintAlerts(fakePlugin({ lintFixLazyDefinitions: false }), off());
-        expect(messages().some((text) => text.includes("with no definition"))).toBe(false);
     });
 
     it("with Delete orphaned references on, the seven references survive and the alert repeats", () => {

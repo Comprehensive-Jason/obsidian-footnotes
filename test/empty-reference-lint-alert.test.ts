@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
-import {
-    countEmptyFootnoteReferences,
-} from "../src/linting/lint-alerts";
-import { lintRulesAllDisabled } from "../src/linting/linter";
+import { countEmptyFootnoteReferences } from "../src/linting/lint-alerts";
 
 // QOL sweep (2026-08-07): the lint paths alert on abandoned empty "[^]"
 // references - every rule is blind to them (the reference regexes require a
 // name) and Obsidian won't render them, so without the alert they linger
-// in the note forever. Companion pin: the "Lint footnotes" command tells
-// the user when every rule is toggled off instead of implying the note
-// was checked and found clean.
+// in the note forever.
 
 describe("countEmptyFootnoteReferences", () => {
     it("counts every [^] occurrence, including several on one line", () => {
@@ -25,6 +19,8 @@ describe("countEmptyFootnoteReferences", () => {
     it("ignores [^] inside code fences and inline code (#41 semantics)", () => {
         const markdown = "```\n[^]\n```\nand `x [^] y` in code";
         expect(countEmptyFootnoteReferences(markdown)).toBe(0);
+        // a live one beside the fence still counts
+        expect(countEmptyFootnoteReferences("```\n[^]\n```\nlive [^] here")).toBe(1);
     });
 
     it("ignores [^] inside frontmatter", () => {
@@ -51,47 +47,5 @@ describe("countEmptyFootnoteReferences", () => {
 
     it("bare-prefix placeholders inside code don't count either", () => {
         expect(countEmptyFootnoteReferences("use `x [^3.] y` here", "3.")).toBe(0);
-    });
-});
-
-function pluginWithLintSettings(
-    overrides: Record<string, boolean>,
-): FootnotePlugin {
-    return {
-        settings: {
-            lintFixPunctuation: false,
-            lintFixLazyDefinitions: false,
-            lintMoveToBottom: false,
-            lintReindex: false,
-            lintApplyPrefix: false,
-            enableFootnotePrefix: false,
-            ...overrides,
-        },
-    } as unknown as FootnotePlugin;
-}
-
-describe("lintRulesAllDisabled", () => {
-    it("is true when every rule is off", () => {
-        expect(lintRulesAllDisabled(pluginWithLintSettings({}))).toBe(true);
-    });
-
-    it("is false when any rule is on", () => {
-        expect(
-            lintRulesAllDisabled(pluginWithLintSettings({ lintReindex: true })),
-        ).toBe(false);
-    });
-
-    it("apply-prefix only counts while the prefix feature is on", () => {
-        expect(
-            lintRulesAllDisabled(pluginWithLintSettings({ lintApplyPrefix: true })),
-        ).toBe(true);
-        expect(
-            lintRulesAllDisabled(
-                pluginWithLintSettings({
-                    lintApplyPrefix: true,
-                    enableFootnotePrefix: true,
-                }),
-            ),
-        ).toBe(false);
     });
 });

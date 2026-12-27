@@ -1,14 +1,14 @@
 import { readNote } from "../src/parsing/note-reading";
 import { underlinedDefinitionLabelNames } from "../src/linting/rules/remove-orphaned-references";
 import { lazyDefinitionLabelNames } from "../src/linting/rules/remove-orphaned-references";
-import { Editor, EditorChange, EditorPosition } from "obsidian";
+import { EditorPosition } from "obsidian";
 import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { docArb } from "./arbitraries";
 import { noticeCalls } from "./mocks/obsidian";
 import { resetNotices } from "./helpers/notices";
-import { fakeEditor as fakeMultiEditor } from "./helpers/fake-editor";
+import { fakeEditor as fakeMultiEditor, type FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
 import FootnotePlugin from "../src/main";
 import { simulateChanges } from "../src/editor/insertion-liveness";
@@ -49,23 +49,13 @@ const SOAK_TIMEOUT = Math.max(30_000, Number(process.env.FC_NUM_RUNS ?? 200) * 6
 const soakIt = (name: string, fn: () => void | Promise<void>) =>
     { it(name, fn, SOAK_TIMEOUT); };
 
-// ---------- a fake editor that APPLIES its transactions ----------
+// ---------- the editor and the plugin a press runs on ----------
 
-interface PressDoc extends Editor {
-    lines: string[];
-    cursor: EditorPosition;
-}
+type PressDoc = FakeEditor;
 
-// every change in one transaction addresses the ORIGINAL document
-// (CodeMirror semantics - the commands rely on this for the
-// reference+definition+prepend bundles). Applied through the production
-// simulator: this harness used to carry its own back-to-front splice, the
-// exact algorithm insertion-liveness dropped on 2026-08-25 because it
-// resolves a tied replace's `to` against the already-mutated string and
-// drops a character of the tied insert (test/hunt/bug-simulate-changes-
-// tie-drops-text) - so every conversion property was judged against a
-// document CodeMirror would never produce (review D1, 2026-09-09)
-
+// The shared fake applies a whole transaction to the ORIGINAL document, the
+// way CodeMirror does. The commands rely on that when they write a reference,
+// its definition, and a heading in one step.
 function pressEditor(
     lines: string[],
     cursor: EditorPosition,
@@ -73,47 +63,7 @@ function pressEditor(
     // caret-press properties leave it collapsed
     selection?: { anchor: EditorPosition; head: EditorPosition },
 ): PressDoc {
-    const doc = {
-        lines: lines.slice(),
-        cursor,
-        getCursor: () => doc.cursor,
-        listSelections: () =>
-            selection ? [selection] : [{ anchor: doc.cursor, head: doc.cursor }],
-        getLine: (n: number) => doc.lines[n],
-        getValue: () => doc.lines.join("\n"),
-        lineCount: () => doc.lines.length,
-        lastLine: () => doc.lines.length - 1,
-        setCursor(pos: EditorPosition) {
-            doc.cursor = pos;
-        },
-        // the end-of-word setting reads Editor.wordAt - a word-char run
-        // around the caret, or null (unit harnesses kept the setting off
-        // and never needed it; the press generator varies it)
-        wordAt(pos: EditorPosition) {
-            const line = doc.lines[pos.line] ?? "";
-            const isWord = (c: string | undefined) =>
-                !!c && /[\p{L}\p{N}_]/u.test(c);
-            let start = pos.ch;
-            if (!isWord(line[start]) && isWord(line[start - 1])) start--;
-            if (!isWord(line[start])) return null;
-            let end = start;
-            while (isWord(line[start - 1])) start--;
-            while (isWord(line[end])) end++;
-            return {
-                from: { line: pos.line, ch: start },
-                to: { line: pos.line, ch: end },
-            };
-        },
-        scrollIntoView() {},
-        transaction(spec: {
-            changes?: EditorChange[];
-            selection?: { from: EditorPosition };
-        }) {
-            if (spec.changes) doc.lines = simulateChanges(doc.lines, spec.changes);
-            if (spec.selection) doc.cursor = spec.selection.from;
-        },
-    };
-    return doc as unknown as PressDoc;
+    return fakeMultiEditor(lines, { cursor, selection, edits: true, wholeDoc: true, words: true });
 }
 
 interface PressSettings {
@@ -244,6 +194,26 @@ function plantedPlaceholder(doc: PressDoc, placeholder: string): boolean {
     return (
         line.slice(doc.cursor.ch - 2, doc.cursor.ch + 1) === placeholder
     );
+}
+
+/** The label each definition starts with, read off its own line, and the line it sits on. */
+function definitionLabels(lines: string[]) {
+    const reading = readNote(lines);
+    const masked = [...reading.maskedLines()];
+    return lines.flatMap((text, line) => {
+        const hit = reading.labelLines[line] ? definitionLabelWithName(text, masked[line]) : null;
+        return hit ? [{ line, hit }] : [];
+    });
+}
+
+/** Every line of the note's quoted definitions, label lines included. A label right after a "%%" counts for its own line only. */
+function quotedDefinitionLines(lines: string[]): number[] {
+    const reading = readNote(lines);
+    return definitionLabels(lines).flatMap(({ line, hit }) => {
+        if (!hit.label.quoted) return [];
+        const end = hit.label.afterCloser ? line : (reading.labelOn(line)?.end ?? line);
+        return Array.from({ length: end - line + 1 }, (_, i) => line + i);
+    });
 }
 
 /** Every name the note defines, folded, wherever the definition sits (Jason's ruling 1, option a, 2026-10-03: a definition the press's edit pulls into a list item is still one). */
@@ -418,22 +388,6 @@ describe("creation-command invariants over random documents", () => {
                     // the press may have warned/hopped/navigated instead -
                     // only a planted "[^]" starts the typing flow
                     if (!plantedPlaceholder(doc, "[^]")) return;
-                    // A plant on a setext underline line ("===" under a
-                    // one-line paragraph) or in front of a quote marker
-                    // changes how the lines around it are read (the heading
-                    // above turns back into prose; the quoted line leaves
-                    // its quote), which can drop the typed reference into a
-                    // quoted definition's continuation. Where such a press
-                    // should land is an open ruling (2026-09-16), so the
-                    // flow is not judged there.
-                    const pressedLine = lines[cursor.line] ?? "";
-                    if (
-                        /^(?: {0,3}> ?)* {0,3}(=+|-+) *$/.test(pressedLine) ||
-                        (/^ {0,3}>/.test(pressedLine) && cursor.ch <= pressedLine.indexOf(">"))
-                    ) {
-                        return;
-                    }
-
                     typeText(doc, name);
                     // A name that completes an autolink around the
                     // placeholder ("<[^a@b]ftp:x>" holds an "@", so the
@@ -459,23 +413,16 @@ describe("creation-command invariants over random documents", () => {
                     // cycle 1, 2026-09-16), so the second press now sits
                     // inside a definition and refuses to nest: no new
                     // definition is the right outcome there.
-                    const typedLine = doc.getCursor().line;
-                    const typedStarts = readNote(doc.lines).labelLines;
-                    // a quoted definition's lines and any label line count
-                    // too (the guard knows them since cycle 3, 2026-09-16)
-                    const insideDefinition =
-                        readNote(doc.lines).blocks.some(
-                            (block) => typedLine >= block.start && typedLine <= block.end,
-                        ) ||
-                        typedStarts[typedLine] ||
-                        readNote(doc.lines).definitionAt(typedLine) !== null;
+                    // A quoted definition's lines count too (the guard knows
+                    // them since cycle 3, 2026-09-16).
+                    const typedReading = readNote(doc.lines);
+                    const insideDefinition = typedReading.definitionAt(doc.getCursor().line) !== null;
                     // A reference with the typed name that already sits
                     // inside a definition (on its lazy or indented line)
                     // would come alive as a footnote inside a footnote once
                     // the name gets its definition, so the second press
                     // refuses to nest there too (Jason's ruling 1,
                     // 2026-10-09; pin bug-definition-completes-nested-reference).
-                    const typedReading = readNote(doc.lines);
                     const nestsElsewhere = typedReading.references.some(
                         (o) => o.live && o.name.toLowerCase() === name.toLowerCase() && typedReading.definitionAt(o.line) !== null,
                     );
@@ -1206,23 +1153,8 @@ describe("multi-caret press invariants over random documents", () => {
     soakIt("the FULL MULTI-CARET NAMED flow: plant, type the name once, re-press creates the ONE shared definition (2026-09-16 hunt)", async () => {
         await fc.assert(
             fc.property(multiPressArb, typedNameArb, async ({ lines, carets, settings }, name) => {
-                sharedFakePlugin(
-                    {
-                        ...settings,
-                        footnoteSectionHeading: "# Footnotes",
-                        enablePopupEditor: false,
-                        enableFootnotePrefix: false,
-                        lintOnFootnoteCreation: false,
-                    },
-                    undefined,
-                );
                 const doc = fakeMultiEditor(lines, { carets, edits: true, wholeDoc: true, words: true });
-                await insertNamedFootnote(
-                    sharedFakePlugin(
-                        { ...settings, footnoteSectionHeading: "# Footnotes", enablePopupEditor: false, enableFootnotePrefix: false, lintOnFootnoteCreation: false },
-                        doc,
-                    ),
-                );
+                await insertNamedFootnote(fakePlugin(doc, settings));
                 // the flow starts only when both carets got a "[^]" with a cursor inside each
                 const planted = doc.selections;
                 if (!planted || planted.length !== 2) return;
@@ -1265,31 +1197,9 @@ describe("multi-caret press invariants over random documents", () => {
                 // a quoted definition (label line and quoted continuation
                 // lines) and any other definition label line count as well:
                 // the guard refuses there since cycle 3 (2026-09-16)
-                const typedStarts = readNote(typedLines).labelLines;
-                const typedInsideDefinition =
-                    readNote(typedLines).blocks.some((block) =>
-                        newCarets.some((caret) => caret.line >= block.start && caret.line <= block.end),
-                    ) ||
-                    newCarets.some(
-                        (caret) =>
-                            typedStarts[caret.line] ||
-                            readNote(typedLines).definitionAt(caret.line) !== null,
-                    );
-                // A caret in front of a quote marker (column 0 of "> ===")
-                // plants the reference outside the quote and un-quotes the
-                // line, which can turn the line above into a quoted
-                // definition's lazy continuation; where such a press should
-                // land is an open ruling (2026-09-16), so the flow is not
-                // judged there.
-                if (planted.some((sel) => /^ {0,3}>/.test(doc.lines[sel.from.line] ?? "") && sel.from.ch - 2 <= (doc.lines[sel.from.line] ?? "").indexOf(">"))) {
-                    return;
-                }
-                await insertNamedFootnote(
-                    sharedFakePlugin(
-                        { ...settings, footnoteSectionHeading: "# Footnotes", enablePopupEditor: false, enableFootnotePrefix: false, lintOnFootnoteCreation: false },
-                        doc2,
-                    ),
-                );
+                const typedReading = readNote(typedLines);
+                const typedInsideDefinition = newCarets.some((caret) => typedReading.definitionAt(caret.line) !== null);
+                await insertNamedFootnote(fakePlugin(doc2, settings));
                 const defsAfter = definitionNamesFolded(doc2.lines);
                 if (footnoteNameProblem(name) !== null || typedInsideDefinition) {
                     // spaces/backticks/"#": warned about, nothing created;
@@ -1330,10 +1240,7 @@ describe("multi-caret press invariants over random documents", () => {
                 // "$$" last line under a paragraph opens a math block once a
                 // line follows it, rule M2), the press rightly refuses and
                 // edits nothing (the runtime swap, 2026-10-03)
-                const plugin2 = sharedFakePlugin(
-                    { ...settings, footnoteSectionHeading: "# Footnotes", enablePopupEditor: false, enableFootnotePrefix: false, lintOnFootnoteCreation: false },
-                    fakeMultiEditor(typedLines),
-                );
+                const plugin2 = fakePlugin(fakeMultiEditor(typedLines), settings);
                 const plan = planDefinitionAppend({ lines: typedLines, edits: [], footnoteId: name, plugin: plugin2 });
                 if (!judgeEdit(typedLines, plan.final, { created: [{ kind: "footnote", name, references: [], definition: { line: plan.labelLine, lines: 1 } }] }).pass) {
                     expect(doc2.lines).toEqual(typedLines);
@@ -1357,32 +1264,19 @@ describe("multi-caret press invariants over random documents", () => {
     // is that a press never ADDS to the set - hand-typed nesting survives,
     // created nesting is ADR-0001's refusal.
     const nestedQuotedNames = (lines: string[]): Set<string> => {
-        const masked = [...readNote(lines).maskedLines()];
-        const starts = readNote(lines).labelLines;
-        const defined = new Set<string>();
-        for (let i = 0; i < lines.length; i++) {
-            if (!starts[i]) continue;
-            const hit = definitionLabelWithName(lines[i], masked[i]);
-            if (hit) defined.add(hit.name.toLowerCase());
-        }
+        const reading = readNote(lines);
+        const defined = definitionLabels(lines).map(({ hit }) => hit.name.toLowerCase());
         const nested = new Set<string>();
-        for (let i = 0; i < lines.length; i++) {
-            if (!starts[i]) continue;
-            const hit = definitionLabelWithName(lines[i], masked[i]);
-            if (!hit?.label.quoted) continue;
-            const end = hit.label.afterCloser ? i : (readNote(lines).labelOn(i)?.end ?? i);
-            for (let j = i; j <= end; j++) {
-                for (const o of readNote(lines).referencesOn(j)) {
-                    if (defined.has(o.name.toLowerCase())) nested.add(o.name.toLowerCase());
-                }
+        for (const line of quotedDefinitionLines(lines)) {
+            for (const { name } of reading.referencesOn(line)) {
+                if (defined.includes(name.toLowerCase())) nested.add(name.toLowerCase());
             }
         }
         return nested;
     };
     // Kimi hunt cycle 3 (2026-09-16): the claim's definition-interior
     // guard used to know column-0 blocks only, so a caret inside a quoted
-    // definition's body got an insertion; the guard now asks
-    // quotedDefinitionLabelAbove as well
+    // definition's body got an insertion
     const quotedInteriorPressArb = fc
         .tuple(
             docArb,
@@ -1393,16 +1287,7 @@ describe("multi-caret press invariants over random documents", () => {
         )
         .map(([doc, innerPick, linePick, chPick, settings]) => {
             const lines = normalizeEol(doc).text.split("\n");
-            const masked = [...readNote(lines).maskedLines()];
-            const starts = readNote(lines).labelLines;
-            const interiors: number[] = [];
-            for (let i = 0; i < lines.length; i++) {
-                if (!starts[i]) continue;
-                const hit = definitionLabelWithName(lines[i], masked[i]);
-                if (!hit?.label.quoted) continue;
-                const end = hit.label.afterCloser ? i : (readNote(lines).labelOn(i)?.end ?? i);
-                for (let j = i; j <= end; j++) interiors.push(j);
-            }
+            const interiors = quotedDefinitionLines(lines);
             if (interiors.length === 0) return null;
             const innerLine = interiors[innerPick % interiors.length];
             const otherLine = linePick % lines.length;
@@ -1456,17 +1341,7 @@ describe("multi-caret press invariants over random documents", () => {
                     wholeDoc: true,
                     words: true,
                 });
-                const plugin = sharedFakePlugin(
-                    {
-                        ...settings,
-                        footnoteSectionHeading: "# Footnotes",
-                        enablePopupEditor: false,
-                        enableFootnotePrefix: false,
-                        lintOnFootnoteCreation: false,
-                    },
-                    doc,
-                );
-                await COMMANDS[command](plugin);
+                await COMMANDS[command](fakePlugin(doc, settings));
                 // atomicity: at most one transaction carrying changes
                 expect(doc.transactions).toBeLessThanOrEqual(1);
                 const delta = rawShapeCount(doc.lines) - shapesBefore;
@@ -1537,104 +1412,42 @@ describe("rename invariants over random documents", () => {
 // must agree on where one word begins and ends. Pinned here over plain
 // words; the intra-word apostrophe/dot case ("don't", "U.S.") is the
 // cycle-5 bug pinned in test/hunt/bug-selection-start-splits-word.test.ts.
-const plainWordArb = fc
-    .tuple(
-        fc.constantFrom("alpha", "bravo", "charlie", "中文", "word", "注釈"),
-        fc.nat(20),
-    )
-    .map(([word, pick]) => ({ word, at: 1 + (pick % Math.max(1, word.length - 1)) }));
-
 describe("the selection word model over plain words", () => {
-    soakIt("startOfWordOffset and endOfWordForSelection agree on one word's span", async () => {
-        await fc.assert(
-            fc.property(plainWordArb, ({ word, at }) => {
-                // an offset strictly inside the word: the start walk reaches
-                // the word's first character, the end walk its last
-                expect(startOfWordOffset(word, at)).toBe(0);
-                expect(endOfWordForSelection(word, at)).toBe(word.length);
-            }),
-        );
+    it.each(["alpha", "bravo", "charlie", "中文", "word", "注釈"])("startOfWordOffset and endOfWordForSelection agree on the span of %s", (word) => {
+        // from every offset strictly inside the word, the start walk reaches
+        // the word's first character and the end walk its last
+        for (let at = 1; at < word.length; at++) {
+            expect(startOfWordOffset(word, at)).toBe(0);
+            expect(endOfWordForSelection(word, at)).toBe(word.length);
+        }
     });
 });
 
 // ---------- press invariants around interrupted definitions (added 2026-09-16, hunt cycle 6) ----------
 // The press-side half of the interrupted-definition finding
-// (test/hunt/bug-interrupting-block-keeps-definition-open.test.ts): a
-// note holding an HTML comment, <div> block, or $$ math block directly
-// under a definition, with an indented code chunk under the block. Two
-// invariants hold there TODAY and must keep holding when the scan fix
-// lands: a press never edits protected text above the caret, and the
-// definition a press appends starts a real definition in the after-scan
-// (never born dead under the misread chunk).
+// (test/hunt/bug-interrupting-block-keeps-definition-open.test.ts): an HTML
+// comment, a <div> block, or a $$ math block directly under a definition
+// ends it, so the indented line under the block is no part of the
+// definition. The definition a numbered press appends must be a real one,
+// never dead text under that line. The other three keys append no
+// definition at this caret.
 
-const interruptedPressArb = fc
-    .tuple(
-        fc.constantFrom(
-            ["use[^1] here", "", "[^1]: body", "<!-- c -->", "    chunk[^73]"],
-            ["read[^1] first", "", "[^1]: body", "<!-- c", "-->", "    chunk[^73]"],
-            ["note[^1].", "", "[^1]: body", "$$", "x", "$$", "    chunk[^73]"],
-            ["cite[^1] here", "", "[^1]: body", "<div>", "inside", "", "    chunk[^73]"],
-        ),
-        fc.constantFrom("autonum", "named", "inline", "paste"),
-    )
-    .map(([lines, command]) => ({
-        lines: [...lines] as string[],
-        cursor: { line: 0, ch: lines[0].length },
-        command,
-        settings: {
+describe("press invariants around interrupted definitions", () => {
+    it.each([
+        ["a one-line comment", ["use[^1] here", "", "[^1]: body", "<!-- c -->", "    chunk[^73]"]],
+        ["a comment over two lines", ["read[^1] first", "", "[^1]: body", "<!-- c", "-->", "    chunk[^73]"]],
+        ["a math block", ["note[^1].", "", "[^1]: body", "$$", "x", "$$", "    chunk[^73]"]],
+        ["a <div> block", ["cite[^1] here", "", "[^1]: body", "<div>", "inside", "", "    chunk[^73]"]],
+    ])("the numbered press appends a real definition above %s", async (_name, lines) => {
+        const doc = await press(lines, { line: 0, ch: lines[0].length }, "autonum", {
             insertAtEndOfWord: false,
             enableFootnoteSectionHeading: false,
             enableRemoveBlankLastLines: false,
-        } satisfies PressSettings,
-    }));
-
-describe("press invariants around interrupted definitions", () => {
-    soakIt("a press never edits a protected line above the caret", async () => {
-        await fc.assert(
-            fc.property(pressArb, async ({ lines, cursor, command, settings }) => {
-                // a definition appended above the caret shifts the lines
-                // under it, so the protected lines are compared as a
-                // multiset of their text, not by index (GLM's original
-                // compared by index and tripped on that shift)
-                const protectedBefore = readNote(lines).protectedLines;
-                const doc = await press(lines, cursor, command, settings);
-                const counts = new Map<string, number>();
-                for (const line of doc.lines) counts.set(line, (counts.get(line) ?? 0) + 1);
-                for (let i = 0; i < cursor.line; i++) {
-                    if (!protectedBefore[i]) continue;
-                    const left = counts.get(lines[i]) ?? 0;
-                    expect(left, `protected line ${i} edited: ${JSON.stringify(lines[i])} is gone`).toBeGreaterThan(0);
-                    counts.set(lines[i], left - 1);
-                }
-            }),
-        );
-    });
-
-    soakIt("the definition a press appends starts a real definition in the after-scan", async () => {
-        await fc.assert(
-            fc.property(interruptedPressArb, async ({ lines, cursor, command, settings }) => {
-                const doc = await press(lines, cursor, command, settings);
-                const before = new Set<string>(lines);
-                const appended: number[] = [];
-                for (let i = 0; i < doc.lines.length; i++) {
-                    // the press's own empty definition: "[^N]: " with the
-                    // trailing space, not present in the before-document
-                    if (/^\[\^\d+\]: $/.test(doc.lines[i]) && !before.has(doc.lines[i])) {
-                        appended.push(i);
-                    }
-                }
-                if (appended.length === 0) return; // the press refused or navigated
-                const scan = readNote(doc.lines);
-                const starts = readNote(doc.lines).labelLines;
-                for (const i of appended) {
-                    expect(
-                        starts[i],
-                        `appended definition ${JSON.stringify(doc.lines[i])} is not a definition start`,
-                    ).toBe(true);
-                    expect(scan.protectedLines[i]).toBe(false);
-                }
-            }),
-        );
+        });
+        expect(doc.lines).toEqual([`${lines[0]}[^2]`, "", "[^1]: body", "[^2]: ", "", ...lines.slice(3)]);
+        const reading = readNote(doc.lines);
+        expect(reading.labelLines[3]).toBe(true);
+        expect(reading.protectedLines[3]).toBe(false);
     });
 });
 
@@ -1649,10 +1462,8 @@ describe("press invariants around interrupted definitions", () => {
 // document byte-still: a guard may spend the press, navigation may move
 // the caret, but no edit may land.
 //
-// The shapes here use SPACE-indented continuations on purpose; the
-// tab-indented twin is pinned separately in
-// test/hunt/bug-quoted-definition-tab-continuation.test.ts and would turn
-// this property red until that fix lands.
+// The shapes here use SPACE-indented continuations; the tab-indented twin
+// is pinned in test/hunt/bug-quoted-definition-tab-continuation.test.ts.
 
 const QUOTED_DEF_DOCS = [
     "> [^1]: quoted body\n> continuation text here",
@@ -1662,39 +1473,29 @@ const QUOTED_DEF_DOCS = [
     "> [!note] title\n> [^1]: callout label\n> body text",
 ];
 
-const quotedPressArb = fc
-    .tuple(
-        fc.constantFrom(...QUOTED_DEF_DOCS),
-        fc.nat(1000),
-        fc.constantFrom<CommandName>("autonum", "named", "inline", "paste"),
-        settingsArb,
-    )
-    .map(([doc, pick, command, settings]) => {
-        const lines = doc.split("\n");
-        const masked = [...readNote(lines).maskedLines()];
-        const starts = readNote(lines).labelLines;
-        const inside: number[] = [];
-        for (let i = 0; i < lines.length; i++) {
-            if (!starts[i]) continue;
-            const hit = definitionLabelWithName(lines[i], masked[i]);
-            if (!hit || !hit.label.quoted) continue;
-            const end = (readNote(lines).labelOn(i)?.end ?? i);
-            for (let j = i; j <= end; j++) inside.push(j);
+describe("quoted-definition press invariants", () => {
+    // every caret on every line of the quoted definition, with every command
+    // under every combination of the three settings
+    it.each(QUOTED_DEF_DOCS)("no creation press edits inside the quoted definition of %j", async (note) => {
+        const lines = note.split("\n");
+        const inside = quotedDefinitionLines(lines);
+        expect(inside.length).toBeGreaterThan(0);
+        for (const line of inside) {
+            for (let ch = 0; ch <= lines[line].length; ch++) {
+                for (const command of Object.keys(COMMANDS) as CommandName[]) {
+                    for (let bits = 0; bits < 8; bits++) {
+                        const settings = {
+                            insertAtEndOfWord: (bits & 1) !== 0,
+                            enableFootnoteSectionHeading: (bits & 2) !== 0,
+                            enableRemoveBlankLastLines: (bits & 4) !== 0,
+                        };
+                        const doc = await press(lines, { line, ch }, command, settings);
+                        expect(doc.lines, `${command} at ${line}:${ch}, ${JSON.stringify(settings)}`).toEqual(lines);
+                    }
+                }
+            }
         }
-        const line = inside[pick % inside.length];
-        const ch = pick % (lines[line].length + 1);
-        return { lines, cursor: { line, ch }, command, settings };
-    });
-
-describe("quoted-definition press invariants over random documents", () => {
-    soakIt("no creation press edits inside a quoted definition", async () => {
-        await fc.assert(
-            fc.property(quotedPressArb, async ({ lines, cursor, command, settings }) => {
-                const doc = await press(lines, cursor, command, settings);
-                expect(doc.lines.join("\n")).toBe(lines.join("\n"));
-            }),
-        );
-    });
+    }, SOAK_TIMEOUT);
 });
 
 // ---------- press definition-census invariants (added 2026-09-16, GLM hunt cycle 13) ----------

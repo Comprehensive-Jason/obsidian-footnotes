@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { lintFootnotes, lintRulesAllDisabled } from "../src/linting/linter";
+import { lintFootnotes } from "../src/linting/linter";
 import { noticeLintAlerts } from "../src/linting/lint-alerts";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
@@ -124,6 +124,9 @@ describe("section A: every rule on, the defaults", () => {
 describe("section B: punctuation only", () => {
     const options = { moveDefinitionsToBottom: false, reindex: false };
 
+    // The reference crosses a closing mark as well as the punctuation, so it
+    // ends up outside the quote, outside the "**", and after the link's own
+    // full stop (the 2026-09-09 rule).
     it("only the references hop: numbers, order, and position are untouched", () => {
         expect(lintFootnotes(FIXTURE, options)).toBe(
             [
@@ -143,15 +146,6 @@ describe("section B: punctuation only", () => {
         );
     });
 
-    it("closing marks hop too: a quote, a bold pair, and a link's tail", () => {
-        // the 2026-09-09 rule: the reference crosses the closing mark as
-        // well as the punctuation, so it ends up outside the quote, outside
-        // the "**", and after the link's own full stop
-        const text = lintFootnotes(FIXTURE, options).split("\n")[0];
-        expect(text).toContain('"quoted".[^q]');
-        expect(text).toContain("**bold**[^b]");
-        expect(text).toContain("[linked](https://theindex.moe).[^k]");
-    });
 });
 
 describe("section C: move to bottom only", () => {
@@ -307,30 +301,10 @@ describe("section G: every rule on, plus the section heading", () => {
 
     it("a second lint adds no second heading (the 2026-07-17 bug)", () => {
         expect(twice).toBe(once);
-        expect(twice.split("\n").filter((line) => line === "# Footnotes")).toHaveLength(1);
     });
 });
 
 describe("section H: every rule turned off", () => {
-    // the sheet's box also asks about the toast, which is raised from the
-    // command in main.ts and from the save trigger; neither is reachable
-    // from here, so the toast half stays a hand-check on sheet 12
-    const ALL_OFF = {
-        lintFixPunctuation: false,
-        lintFixLazyDefinitions: false,
-        lintMoveToBottom: false,
-        lintReindex: false,
-        lintApplyPrefix: false,
-        enableFootnotePrefix: false,
-        lintDeleteOrphanedReferences: false,
-        lintDeleteOrphanedDefinitions: false,
-        lintMergeDuplicateDefinitions: false,
-    };
-
-    it("the plugin knows every rule is off", () => {
-        expect(lintRulesAllDisabled(fakePlugin(ALL_OFF))).toBe(true);
-    });
-
     it("the note comes back untouched, character for character", () => {
         expect(
             lintFootnotes(FIXTURE, {

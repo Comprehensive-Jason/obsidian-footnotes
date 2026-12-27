@@ -35,7 +35,7 @@ import { Reason, refusal, showNotice } from "../editor/notice";
 //      or an empty "[^]")
 // The guards live in press-guards.ts, the creation steps in
 // create-footnote.ts, and the jump steps in navigation.ts. This file is only
-// the cascade WIRING plus the shared command preamble (2026-08-12 split).
+// the cascade WIRING plus the shared command preamble.
 // Table caveat (see table-cursor.ts): when the caret is in a table cell the
 // user is actively editing, reads use the position resolved from that cell's
 // own sub-editor, and reference writes are sent INTO that sub-editor.
@@ -111,6 +111,16 @@ export async function withEditableEditor(
 
 /** The numbered command ("Numbered footnote (insert / navigate)"). It runs the decision cascade, and when there is nothing to navigate to it creates "[^N]" plus its definition. */
 export async function insertAutonumFootnote(plugin: FootnotePlugin) {
+    await insertOrNavigate(plugin, "autonum");
+}
+
+/** The named command ("Named footnote (insert / navigate)"). Same cascade, but creation takes two steps: the first press inserts "[^]" so you can type a name, and the next press, with the caret on that named reference, creates its definition. */
+export async function insertNamedFootnote(plugin: FootnotePlugin) {
+    await insertOrNavigate(plugin, "named");
+}
+
+/** The cascade both commands run, its steps in an order that matters. */
+async function insertOrNavigate(plugin: FootnotePlugin, command: "autonum" | "named") {
     await withEditableEditor(plugin, (doc) => {
         // a table cell the user is actively editing owns the real caret.
         // getCursor() is stale there, and editing the row through the main
@@ -120,12 +130,16 @@ export async function insertAutonumFootnote(plugin: FootnotePlugin) {
         const run = (cursorPosition: EditorPosition) => {
             // a live selection claims the press before any caret guard runs:
             // when text is selected, converting it is what the press MEANS
-            // (issue #35)
-            if (selectionPressHandled(plugin, doc, cell, "autonum", cursorPosition))
+            // (issue #35). The named key opens the name modal and converts
+            // under the name you type, because its usual second press cannot
+            // carry the selected body along without storing state (2026-08-13)
+            if (selectionPressHandled(plugin, doc, cell, command, cursorPosition))
                 return;
             // several Alt-clicked carets: the same "[^N]" lands at every one,
-            // sharing a single definition (2026-08-22)
-            if (multiCaretPressHandled(plugin, doc, cell !== null, "autonum"))
+            // sharing a single definition (2026-08-22), or an empty "[^]" with
+            // a cursor inside every bracket pair, so typing names them all at
+            // once
+            if (multiCaretPressHandled(plugin, doc, cell !== null, command))
                 return;
             // the guards run INSIDE run() so that the sub-editor fallback has
             // resolved the real caret before they judge it (2026-08-11 review
@@ -150,48 +164,8 @@ export async function insertAutonumFootnote(plugin: FootnotePlugin) {
             if (createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, ctx))
                 return;
 
-            createAutonumFootnote(lineText, cursorPosition, plugin, doc, cell, ctx);
-        };
-        if (cell) run(resolvedCaret(doc, cell));
-        else runOutsideTableCell(doc, run);
-    });
-}
-
-/** The named command ("Named footnote (insert / navigate)"). Same cascade, but creation takes two steps: the first press inserts "[^]" so you can type a name, and the next press, with the caret on that named reference, creates its definition. */
-export async function insertNamedFootnote(plugin: FootnotePlugin) {
-    await withEditableEditor(plugin, (doc) => {
-        // a table cell the user is actively editing owns the real caret.
-        // getCursor() is stale there, and editing the row through the main
-        // editor corrupts the table, so reads use the resolved position and
-        // writes go through the cell.
-        const cell = activeTableCellEditor(doc);
-        const run = (cursorPosition: EditorPosition) => {
-            // a selection opens the name modal and converts under the name you
-            // type. The usual second press cannot carry the selected body
-            // along without storing state (issue #35; the named flavor was
-            // added 2026-08-13)
-            if (selectionPressHandled(plugin, doc, cell, "named", cursorPosition))
-                return;
-            // several carets: an empty "[^]" at each one, with a cursor inside
-            // every bracket pair, so typing names them all at once
-            if (multiCaretPressHandled(plugin, doc, cell !== null, "named"))
-                return;
-            // the guards run INSIDE run(), for the same reason as in the
-            // autonum command
-            if (caretGuardsHandled(plugin, doc, cell, cursorPosition)) return;
-            const lineText = doc.getLine(cursorPosition.line);
-            // ONE shared reading of the document for the whole cascade, rather
-            // than one per step (perf F1)
-            const ctx = docContext(doc);
-
-            if (shouldJumpFromDefinitionToReference(lineText, cursorPosition, plugin, doc, ctx))
-                return;
-            if (shouldJumpFromReferenceToDefinition(lineText, cursorPosition, plugin, doc, ctx))
-                return;
-
-            if (createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, ctx))
-                return;
-            createFootnoteReference(lineText, cursorPosition, plugin, doc, cell, ctx);
+            const create = command === "autonum" ? createAutonumFootnote : createFootnoteReference;
+            create(lineText, cursorPosition, plugin, doc, cell, ctx);
         };
         if (cell) run(resolvedCaret(doc, cell));
         else runOutsideTableCell(doc, run);
@@ -227,10 +201,8 @@ export function navigateReferenceIfInside(
     const hit = referenceOccurrenceAtCursor(lineText, cursorPosition, doc, ctx);
     if (hit === null) return false;
 
-    if (shouldJumpFromReferenceToDefinition(lineText, cursorPosition, plugin, doc, hit.ctx))
-        return true;
-    if (createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, hit.ctx))
-        return true;
+    if (!shouldJumpFromReferenceToDefinition(lineText, cursorPosition, plugin, doc, hit.ctx))
+        createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, hit.ctx);
     // however the cascade settled it, even if all it did was warn about an
     // invalid name, the press counts as handled: "^[…]" must never land
     // inside the reference
@@ -242,13 +214,12 @@ export function navigateReferenceIfInside(
 // leave the caret `caretOffsetInText` characters into what was inserted.
 function insertInlineText(
     plugin: FootnotePlugin,
+    doc: Editor,
     text: string,
     caretOffsetInText: number,
 ) {
-    const mdView = plugin.app.workspace.getActiveViewOfType(MarkdownView);
-    const doc = mdView && viewEditor(mdView);
-    if (!doc) return;
-
+    // asked for here and not handed in: the focused cell can change while
+    // the paste key waits for the clipboard
     const cell = activeTableCellEditor(doc);
     if (cell) {
         insertInTableCell(cell, plugin, text, caretOffsetInText, docContext(doc).reading().linkLabels);
@@ -260,7 +231,7 @@ function insertInlineText(
         // dashes under the header, would break the table (the same guard
         // the numbered and named keys run)
         const ctx = docContext(doc);
-        if (lineText.includes("|") && warnTableEdgeCaretIfOutside(null, cursorPosition, ctx)) return;
+        if (warnTableEdgeCaretIfOutside(null, cursorPosition, ctx)) return;
         const at = adjustFootnotePosition(cursorPosition, ctx.reading(), lineText, plugin, ctx.lines);
         // The result gate judges the note as the insertion leaves it. The
         // "^[…]" must read as one whole inline footnote, because text it
@@ -295,8 +266,8 @@ export async function insertInlineFootnote(plugin: FootnotePlugin) {
         // several carets: "^[]" at each one, with a cursor inside every pair,
         // so typing writes the same body into all of them (2026-08-22)
         if (multiCaretPressHandled(plugin, doc, cell !== null, "inline")) return;
-        if (caretGuardsHandled(plugin, doc, cell)) return;
         const cursorPosition = resolvedCaret(doc, cell);
+        if (caretGuardsHandled(plugin, doc, cell, cursorPosition)) return;
         const ctx = docContext(doc);
         // anywhere inside a definition (the label, its body, a continuation
         // line), jump back to the reference EXACTLY like the numbered and
@@ -327,7 +298,7 @@ export async function insertInlineFootnote(plugin: FootnotePlugin) {
         // frontmatter) is blocked outright
         if (warnProtectedCaretIfInside(doc, cell, cursorPosition, ctx)) return;
 
-        insertInlineText(plugin, "^[]", 2);
+        insertInlineText(plugin, doc, "^[]", 2);
     });
 }
 
@@ -345,9 +316,9 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
             return;
         // the same guards every other insert command runs. They were missing
         // here until the 2026-08-07 QOL sweep; pinned by
-        // test/paste-inline-in-inline.test.ts
-        if (caretGuardsHandled(plugin, doc, pasteCell)) return;
+        // test/paste-inline-footnote.test.ts
         const pastePosition = resolvedCaret(doc, pasteCell);
+        if (caretGuardsHandled(plugin, doc, pasteCell, pastePosition)) return;
         const pasteCtx = docContext(doc);
         // inside a definition, jump back like every other footnote key. This
         // runs before the clipboard await, so a press that is handled here
@@ -369,7 +340,7 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
         // text, the press is refused here rather than by the result gate, so
         // that a refused press never reads the clipboard (GLM sweep
         // 2026-09-13)
-        if (warnDefinitionCaretIfInside(doc, pasteCell, pastePosition, pasteCtx)) return;
+        if (warnDefinitionCaretIfInside(pasteCell, pastePosition, pasteCtx)) return;
         if (navigateReferenceIfInside(plugin, doc, pasteCell, pasteCtx)) return;
         // creating a footnote inside protected text (code, math, comments,
         // frontmatter) is blocked outright. Before the clipboard await, so a
@@ -383,6 +354,6 @@ export async function pasteInlineFootnote(plugin: FootnotePlugin) {
         // Reading view once the await returns)
         const text = await readInlineFootnoteFromClipboard(plugin, doc, "footnote");
         if (text === null) return;
-        insertInlineText(plugin, text, text.length);
+        insertInlineText(plugin, doc, text, text.length);
     });
 }

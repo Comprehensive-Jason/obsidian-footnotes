@@ -39,18 +39,7 @@ function fakeEditor(
 }
 
 function fakePlugin(doc: FakeEditor): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-        },
-        doc,
-    );
+    return sharedFakePlugin({}, doc);
 }
 
 beforeEach(() => {

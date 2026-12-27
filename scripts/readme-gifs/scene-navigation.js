@@ -19,16 +19,10 @@
         const refCh = body.split("\n")[2].indexOf("[^1]") + 2;
         await G.setNote(body, { line: 2, ch: refCh });
         await G.sleep(600);
-        G.startRecording("navigation", 8, "editor", 480);
+        G.startRecording("navigation", 480);
         await G.sleep(1200);
         await G.press(S.NUM, ["Alt", "0"], "On a reference: open its definition here");
-        if (!(await G.waitFor(G.popupOpen))) throw new Error("popup did not open");
-        await G.sleep(700);
-        await G.typePopup(" Recount pending.", S.P);
-        await G.sleep(900);
-        await G.press(S.NUM, ["Alt", "0"], "Same hotkey: back to the text");
-        if (!(await G.waitFor(G.popupGone))) throw new Error("popup did not close");
-        await G.diskQuiet(1200);
+        await S.popupRoundTrip(S.NUM, ["Alt", "0"], " Recount pending.", { before: 700 });
         await G.sleep(900);
         // now from the definition line
         const v = G.view();

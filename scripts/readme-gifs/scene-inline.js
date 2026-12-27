@@ -7,7 +7,7 @@
         await G.setNote("# Field notes\n\n" + line, { line: 2, ch: line.indexOf(" showed") });
         G.setClipboard("buoy log, station 4, 09:40");
         await G.sleep(600);
-        G.startRecording("inline", 8, "editor", 380);
+        G.startRecording("inline", 380);
         await G.sleep(900);
         await G.press(S.INLINE, ["Alt", "="], "Inline footnote");
         if (!(await G.waitFor(() => G.caretLine().includes("^[]")))) throw new Error("inline skeleton did not appear");

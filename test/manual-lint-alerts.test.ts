@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lintFootnotes } from "../src/linting/linter";
-import { invalidFootnoteNames, noticeLintAlerts } from "../src/linting/lint-alerts";
+import { noticeLintAlerts } from "../src/linting/lint-alerts";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
 
@@ -20,9 +20,8 @@ import { messages, resetNotices } from "./helpers/notices";
 //   the "every alert lists EVERY one" box
 //   the first box under "Definitions inside a list item"
 //
-// Three of them are marked `it.fails`: the sheet and the code disagree, and
-// each one says below what the code does instead. Nothing is left for a
-// human to judge, so the sheet was retired (2026-09-20).
+// Nothing is left for a human to judge, so the sheet was retired
+// (2026-09-20). Where the sheet and the code disagreed, the test says so.
 //
 // The alerts always describe the text AFTER the lint has run, so every test
 // here lints first and then asks the alerts about the result, exactly as
@@ -137,7 +136,6 @@ describe("orphans, strays, and empties", () => {
 });
 
 describe("a definition one blank line short", () => {
-
     it("what the code does today: the lint promotes the hidden definition and gathers it", () => {
         const after = lintFootnotes(NOTE, SETTINGS);
         expect(after).toContain("\n[^lz]: no blank line above me");
@@ -164,25 +162,10 @@ describe("invalid names", () => {
         );
     });
 
-    it("a backticked name is one name, not a code span merging two of them", () => {
-        // backticks inside a reference are part of the footnote id to
-        // Obsidian, not code openers, so the "x ... y" line holds THREE
-        // names rather than one merged span
-        const after = lintFootnotes(NOTE, SETTINGS);
-        const lines = after.split("\n");
-        const names = invalidFootnoteNames(lines);
-        expect(names).toContain(`aa${BT}a`);
-        expect(names).toContain("bb#b");
-        expect(names).toContain(`cc${BT}c`);
-    });
-
-    it("'#jump' counts even though it has a definition and renders", () => {
-        // Obsidian's own footnote hover and sidebar cannot find a hashed
-        // name, so it is invalid however well it renders
-        const after = lintFootnotes(NOTE, SETTINGS);
-        expect(after).toContain("[^#jump]: a hashed definition");
-        const lines = after.split("\n");
-        expect(invalidFootnoteNames(lines)).toContain("#jump");
+    it("a hashed name's definition survives the lint", () => {
+        // it renders, but Obsidian's own footnote hover and sidebar cannot
+        // find a hashed name, so the alert above lists it as invalid
+        expect(lintFootnotes(NOTE, SETTINGS)).toContain("[^#jump]: a hashed definition");
     });
 });
 

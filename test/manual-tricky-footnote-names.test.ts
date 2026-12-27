@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import FootnotePlugin from "../src/main";
-import { convertSelectionToNamed } from "../src/commands/selection-footnote";
 import {
     insertAutonumFootnote,
     insertNamedFootnote,
 } from "../src/commands/insert-or-navigate-footnotes";
-import { planFootnoteRename } from "../src/commands/rename-footnote";
 import { PopupWaitingNotice } from "../src/commands/popup-retry";
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
@@ -59,12 +57,7 @@ function pluginFor(doc: FakeEditor): FootnotePlugin {
     return sharedFakePlugin(
         {
             insertAtEndOfWord: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );
@@ -82,11 +75,7 @@ function popupPluginFor(doc: FakeEditor): FootnotePlugin {
         settings: {
             insertAtEndOfWord: true,
             enablePopupEditor: true,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         app: {
             workspace: { getActiveViewOfType: () => ({ editor: doc }) },
@@ -95,21 +84,6 @@ function popupPluginFor(doc: FakeEditor): FootnotePlugin {
         },
     } as unknown as FootnotePlugin;
 }
-
-describe("a backticked name", () => {
-    beforeEach(resetNotices);
-
-    it("a press inside it warns and creates nothing", async () => {
-        const doc = noteEditor(insideReference("ba`ck"));
-        await insertNamedFootnote(pluginFor(doc));
-        expect(doc.lines).toEqual(NOTE);
-        expect(
-            noticed(
-                '"[^ba`ck]" won\'t work as a footnote. Footnote names can\'t contain spaces, backticks, brackets, or "#".',
-            ),
-        ).toBe(true);
-    });
-});
 
 describe("dollar names", () => {
     beforeEach(resetNotices);
@@ -147,41 +121,8 @@ describe("a case pair", () => {
     });
 });
 
-describe('names holding "#" are refused everywhere', () => {
+describe('a defined name holding "#"', () => {
     beforeEach(resetNotices);
-
-    it("a named press inside [^#y] warns and creates nothing", async () => {
-        const doc = noteEditor(insideReference("#y"));
-        await insertNamedFootnote(pluginFor(doc));
-        expect(doc.lines).toEqual(NOTE);
-        expect(
-            noticed(
-                '"[^#y]" won\'t work as a footnote. Footnote names can\'t contain spaces, backticks, brackets, or "#".',
-            ),
-        ).toBe(true);
-    });
-
-    it("the Rename modal refuses a#b with the reason", () => {
-        const doc = sharedFakeEditor(["a[^x]", "", "[^x]: d"], { wholeDoc: true });
-        expect(planFootnoteRename(doc, "x", "a#b")).toMatchObject({
-            kind: "invalid",
-            reason: 'Footnote names can\'t contain spaces, backticks, brackets, or "#".',
-        });
-    });
-
-    it("the name-the-selection modal refuses a#b with the reason", () => {
-        const doc = sharedFakeEditor(["alpha bravo"], { wholeDoc: true, edits: true });
-        const selection = {
-            from: { line: 0, ch: 0 },
-            to: { line: 0, ch: 5 },
-            lead: "",
-            text: "alpha",
-        };
-        expect(
-            convertSelectionToNamed(pluginFor(doc), doc, selection, "a#b"),
-        ).toBe('Footnote names can\'t contain spaces, backticks, brackets, or "#".');
-        expect(doc.lines).toEqual(["alpha bravo"]);
-    });
 
     it("a press inside [^#x] jumps at once, with no popup and no waiting notice", async () => {
         // the popup builds its embed link out of a "#[^id]" subpath, so an

@@ -6,7 +6,7 @@
         const line = "The second transect ran along the reef crest, where the counts were highest";
         await G.setNote("# Chapter 2\n\n" + line, { line: 2, ch: line.length });
         await G.sleep(600);
-        G.startRecording("prefix", 8, "editor", 520);
+        G.startRecording("prefix", 520);
         await G.sleep(1000);
         await G.press(S.PREFIX, ["Ctrl", "P"], "Set footnote prefix (command palette)");
         if (!(await G.waitFor(G.modalOpen))) throw new Error("prefix dialog did not open");

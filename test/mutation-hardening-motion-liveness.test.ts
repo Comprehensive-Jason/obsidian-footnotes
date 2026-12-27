@@ -14,15 +14,10 @@ import {
 } from "../src/editor/insertion-liveness";
 import { readNote } from "../src/parsing/note-reading";
 
-// Kills Stryker survivors from the 2026-08-12 re-baseline on the two editor
-// leaves the architecture refactor left thinly covered: cursor-motion.ts
-// (60%) and insertion-liveness.ts (69%). The caret-placement primitive was
-// only ever exercised THROUGH the commands, so its transaction/scroll/vim
-// contracts had no direct assertions at all; the liveness kit's boundary
-// arithmetic had the same gap. Each test below is built to diverge between
-// the original code and specific listed mutations; grouped by function,
-// then by source line. See the trailing comment block for the mutants
-// judged equivalent (not targeted).
+// The caret and insertion helpers, tested directly: which calls a jump
+// makes, where a word ends, and which columns are safe to write at. Written
+// from mutation testing (2026-08-12), which changes the source on purpose
+// and lists each change that no test noticed.
 
 // ---------- moveCursorAndSetJumpPoint harness ----------
 
@@ -148,17 +143,13 @@ function installVimAdapter(withAdapter = true): void {
 }
 
 describe("moveCursorAndSetJumpPoint: sub-editor focus handoff", () => {
-    // line 31 BlockStatement -> {} and ConditionalExpression -> false: both
-    // skip the handoff, leaving keystrokes going to the abandoned cell
-    // editor after the jump.
+    // Without it, typing after the jump would still go to the table cell.
     it("hands focus back to the main editor when a cell sub-editor owns it", () => {
         const { doc, record } = motionEditor("cell-owns-focus");
         moveCursorAndSetJumpPoint(doc, OLD_POS, NEW_POS, motionPlugin());
         expect(record.focusCalls).toBe(1);
     });
 
-    // line 31 LogicalOperator "&&" -> "||": the mere PRESENCE of a cm would
-    // then re-focus the main editor on every ordinary press.
     it("does not re-focus when the main editor already owns focus", () => {
         const { doc, record } = motionEditor("main-owns-focus");
         moveCursorAndSetJumpPoint(doc, OLD_POS, NEW_POS, motionPlugin());
@@ -179,9 +170,7 @@ describe("moveCursorAndSetJumpPoint: one transaction, never two dispatches", () 
         expect(record.setCursorCalls).toEqual([]);
     });
 
-    // line 35 ConditionalExpression "changes.length > 0" -> true and
-    // EqualityOperator ">" -> ">=": an EMPTY change list would dispatch an
-    // empty transaction instead of a plain cursor move.
+    // An empty list must not send an empty transaction.
     it("moves with setCursor when the change list is empty", () => {
         const { doc, record } = motionEditor();
         moveCursorAndSetJumpPoint(doc, OLD_POS, NEW_POS, motionPlugin(), []);
@@ -198,10 +187,7 @@ describe("moveCursorAndSetJumpPoint: one transaction, never two dispatches", () 
 });
 
 describe("moveCursorAndSetJumpPoint: centering", () => {
-    // line 49 (BlockStatement -> {} / ConditionalExpression -> false) plus
-    // line 50's ObjectLiteral -> {} and BooleanLiteral true -> false: the
-    // jump must scroll the TARGET into view, CENTERED (an edge-parked
-    // cursor is nearly off screen on mobile).
+    // A cursor left at the edge of the view is nearly off screen on a phone.
     it("center=true scrolls the target range into view, centered", () => {
         const { doc, record } = motionEditor();
         moveCursorAndSetJumpPoint(
@@ -225,9 +211,7 @@ describe("moveCursorAndSetJumpPoint: centering", () => {
 });
 
 describe("moveCursorAndSetJumpPoint: vim jump list", () => {
-    // line 55 StringLiteral "vimMode" -> "", BlockStatement -> {} and
-    // ConditionalExpression -> false: all three drop the jump-list entry,
-    // so vim's "''" / Ctrl-o would forget where the jump came from.
+    // Vim's '' and Ctrl-o need the entry to go back to where the jump began.
     it("records the jump with the CM5 editor and both positions while vim mode is on", () => {
         installVimAdapter();
         const { doc } = motionEditor();
@@ -244,9 +228,7 @@ describe("moveCursorAndSetJumpPoint: vim jump list", () => {
         expect(vimJumps).toEqual([]);
     });
 
-    // line 56 OptionalChaining "CodeMirrorAdapter?." -> "CodeMirrorAdapter.":
-    // vim mode on with no CM5 adapter (a future Obsidian dropping it) must
-    // degrade to a no-op, not a TypeError that kills the whole press.
+    // A future Obsidian may drop the adapter; the press must still work.
     it("survives vim mode without a CodeMirrorAdapter", () => {
         installVimAdapter(false);
         const { doc } = motionEditor();
@@ -256,9 +238,6 @@ describe("moveCursorAndSetJumpPoint: vim jump list", () => {
         expect(vimJumps).toEqual([]);
     });
 
-    // line 57 OptionalChaining "cm?.cm" -> "cm.cm": an editor with no `cm`
-    // (every unit/table-less harness, and Obsidian's own non-CM editors)
-    // must still reach the jumplist with an undefined editor handle.
     it("passes an undefined CM5 editor rather than throwing when the editor has no cm", () => {
         installVimAdapter();
         const { doc } = motionEditor("no-cm");
@@ -279,61 +258,36 @@ describe("endOfWordOffset: the code point touching the offset from the left", ()
     const LINEAR_B = String.fromCodePoint(0x10000); // "𐀀"
     const MATH_NINE = String.fromCodePoint(0x1d7ff); // "𝟿"
 
-    // line 90: "prev >= 0xd800" -> "prev > 0xd800" - an offset sitting
-    // mid-pair of a word whose high surrogate is exactly 0xd800 would stop
-    // recognizing itself as inside a word at all, returning the raw offset
-    // instead of walking to the word's end.
+    // The offset sits between the two halves of the letter.
     it("treats an offset mid-pair of a 0xd800-leading astral letter as inside the word", () => {
         expect(endOfWordOffset(LINEAR_B, 1)).toBe(2);
     });
 
-    // line 90: dropping "prev <= 0xdbff" (-> true), forcing the whole
-    // condition true, or ORing the two halves all make a LOW surrogate take
-    // the high-surrogate branch, which reads the lone low half instead of
-    // the pair's own code point.
-    // line 93 (same input): "prev >= 0xdc00" -> "<" / ">", "prev <= 0xdfff"
-    // -> ">", "i >= 2" -> ">" / "<", the emptied block, "-> false", and
-    // line 94's "i - 2" -> "i + 2" - every one of them loses the astral
-    // word sitting just left of the offset, so the trailing "." is never
-    // consumed.
+    // The letter left of the offset is two code units long and must be read whole.
     it("sees the astral word left of the offset and hops its trailing punctuation", () => {
         expect(endOfWordOffset(LINEAR_B + ".", 2)).toBe(3);
     });
 
-    // line 93: "prev <= 0xdfff" -> "prev < 0xdfff" - the top of the low
-    // surrogate range, reached only by a code point whose low half is
-    // exactly 0xdfff.
     it("recognizes a word whose low surrogate is exactly 0xdfff", () => {
         expect(endOfWordOffset(MATH_NINE + ".", 2)).toBe(3);
     });
 
-    // line 93: dropping "prev <= 0xdfff" (-> true) sends any BMP character
-    // at or above 0xdc00 down the low-surrogate branch, which reads the
-    // character TWO back (a space) instead of the letter itself. U+F900 (a
-    // CJK compatibility ideograph, category Lo) is written as a CODE POINT,
-    // not a literal: as a literal it is prone to NFC-normalizing to the
-    // unified ideograph U+8C48, which sits below the range and would
-    // quietly stop testing anything.
+    // U+F900 is a Chinese character stored in one unit, above the surrogate
+    // range. It is built from its number, because typed as a character it can
+    // be normalized to U+8C48, which is below the range and tests nothing.
     it("does not mistake a high BMP letter for a low surrogate", () => {
         expect(
             endOfWordOffset(" " + String.fromCodePoint(0xf900) + ".", 2),
         ).toBe(3);
     });
 
-    // line 93: forcing the guard true (whole condition, "true && i >= 2",
-    // or "true && prev <= 0xdfff && i >= 2"), and either LogicalOperator
-    // "||" rewrite, all make an ORDINARY ascii character read the character
-    // two back instead of itself.
     it("reads the ordinary character directly left of the offset, not the one before it", () => {
         expect(endOfWordOffset(" a.", 2)).toBe(3);
     });
 });
 
 describe("endOfWordOffset: offsets no word touches", () => {
-    // line 98 BlockStatement -> {} and ConditionalExpression -> false: with
-    // the early return gone, an offset sitting on trailing punctuation with
-    // no word anywhere near it would still hop that punctuation - inserting
-    // a reference on the far side of a stray period.
+    // Hopping it would put the reference on the far side of a stray period.
     it("leaves an offset on lone punctuation exactly where it is", () => {
         expect(endOfWordOffset(" . ", 1)).toBe(1);
     });
@@ -342,18 +296,12 @@ describe("endOfWordOffset: offsets no word touches", () => {
 describe("endOfWordOffset: mid-pair snapping before the walk", () => {
     const MATH_NINE = String.fromCodePoint(0x1d7ff); // low half 0xdfff
 
-    // line 106: "unitAtEnd <= 0xdfff" -> "< 0xdfff" - an offset landing
-    // mid-pair of a 0xdfff-tailed code point would fail to snap back, so
-    // the walk starts on a lone surrogate, breaks immediately, and returns
-    // a caret INSIDE the pair.
+    // Otherwise the caret would end up inside the character.
     it("snaps back from mid-pair when the pair's low half is exactly 0xdfff", () => {
         expect(endOfWordOffset(MATH_NINE, 1)).toBe(2);
     });
 
-    // line 106 UpdateOperator "end--" -> "end++": snapping must go LEFT to
-    // the code point boundary. A stray lone low surrogate between two words
-    // exposes the direction - stepping right would walk into and consume
-    // the NEXT word ("b"), which the caret was never touching.
+    // Going right would walk into "b", a word the caret never touched.
     it("snaps left, not right, at a lone low surrogate between two words", () => {
         expect(endOfWordOffset("a\udfffb", 1)).toBe(1);
     });
@@ -377,10 +325,6 @@ describe("adjustFootnotePosition", () => {
             ["", "", "", lineText],
         );
 
-    // line 123 BlockStatement -> {} / -> false, and line 125's pair (the
-    // word is always found here, so an emptied inner block or a false
-    // guard also leaves the caret unmoved). line 128 ConditionalExpression
-    // -> true would instead swallow the SPACE after the word.
     it("moves a mid-word caret to the word's end while the setting is on", () => {
         expect(adjust("word here", 1, true)).toEqual({ line: 3, ch: 4 });
     });
@@ -389,15 +333,8 @@ describe("adjustFootnotePosition", () => {
         expect(adjust("word here", 1, false)).toEqual({ line: 3, ch: 1 });
     });
 
-    // line 127 MethodExpression "lineText.charAt(ch)" -> "lineText": the
-    // whole line is never a single punctuation mark, so the hop would never
-    // happen. line 128 "-> false" drops it too, and "ch++" -> "ch--" hops
-    // BACKWARD into the word. The second "." also pins that exactly ONE
-    // mark is consumed, not the run.
-    // the landing convention (2026-09-09): the whole run of punctuation and
-    // closing marks after the word is consumed, so a "ch++" -> "ch--"
-    // mutant still hops backward into the word, and a dropped walk leaves
-    // the caret at the word's end
+    // The whole run of punctuation and closing marks after the word is passed
+    // (the landing convention, 2026-09-09).
     it("hops the whole run of trailing punctuation past the word's end", () => {
         expect(adjust("word.. rest", 1, true)).toEqual({ line: 3, ch: 6 });
     });
@@ -414,9 +351,7 @@ describe("adjustFootnotePosition", () => {
         expect(adjust("  ", 1, true)).toEqual({ line: 3, ch: 1 });
     });
 
-    // the safeInsertionCh handoff (line 132): a caret directly after an
-    // escaping backslash, or after an unescaped "^", must step left or the
-    // inserted reference is born dead.
+    // A reference written right after a backslash or an open "^" would be dead text.
     it("nudges left off an escaped insertion point", () => {
         expect(adjust("ab\\", 3, false)).toEqual({ line: 3, ch: 2 });
     });
@@ -425,10 +360,7 @@ describe("adjustFootnotePosition", () => {
         expect(adjust("a^", 2, false)).toEqual({ line: 3, ch: 1 });
     });
 
-    // line 133 ConditionalExpression -> true: when nothing needs adjusting
-    // the caret object is returned AS IS. The end-of-word branch hands back
-    // wordAt's own `to` object (which it mutates in place), so needless
-    // reallocation here would quietly change what callers share.
+    // Callers share this object, so a needless copy would change what they see.
     it("returns the very caret object it was given when no adjustment applies", () => {
         const cursor = { line: 3, ch: 1 };
         expect(
@@ -475,26 +407,16 @@ describe("safeInsertionCh", () => {
     });
 });
 
-// simulatedContext, the note an insertion would leave as a context, went
-// with the press checks that read it in stage 3 of the result gate design
-// (2026-10-08); the gate reads that note itself (test/result-gate.test.ts
-// and test/result-gate-created.test.ts hold an insertion masked at birth).
-
 describe("simulateChanges", () => {
-    // line 78: "i < lines.length" -> "i <= lines.length" and dropping the
-    // bound entirely (-> true) both read lines[lines.length].length on a
-    // change addressed past the last line, which throws instead of
-    // clamping to the document's end.
     it("does not walk off the end for a change addressed past the last line", () => {
         expect(
             simulateChanges(["a"], [{ from: { line: 5, ch: 0 }, text: "X" }]),
         ).toEqual(["aX"]);
     });
 
-    // the documented CodeMirror tie-break: same-offset insertions
-    // concatenate in CHANGE order, which is how a reference and its
-    // EOF-appended definition share one offset when the caret sits at line
-    // end. Reversing the tie would emit them backwards.
+    // CodeMirror applies edits at one spot in the order they are listed. A
+    // reference and its definition share a spot when the caret is at the end
+    // of the note.
     it("concatenates same-offset insertions in change order", () => {
         expect(
             simulateChanges(
@@ -524,11 +446,6 @@ describe("caretInsideMaskedSpan", () => {
     //          0123456
     const SPAN = "ab\0\0cd";
 
-    // line 108 BlockStatement -> {} (returns undefined) and line 111
-    // "return false"; plus, on this input, every mutant that swaps a
-    // ternary's branches or blanks a comparison: ch 3 has NULs on both
-    // sides while BOTH off-line stand-ins are false, so anything that
-    // consults them instead reports the opposite answer.
     it("returns true (not undefined) strictly inside a masked span", () => {
         expect(caretInsideMaskedSpan(SPAN, 3, false, false)).toBe(true);
     });
@@ -541,61 +458,20 @@ describe("caretInsideMaskedSpan", () => {
         expect(caretInsideMaskedSpan(SPAN, 4, false, false)).toBe(false);
     });
 
-    // line 109: "ch > 0" -> true / ">= 0" - at column 0 there is no
-    // character to the left, so the off-line neighbor stands in for it.
+    // There is no character to the left, so the line above answers for it.
     it("column 0 consults openAtStart for the left side", () => {
         expect(caretInsideMaskedSpan("\0\0cd", 0, true, false)).toBe(true);
         expect(caretInsideMaskedSpan("\0\0cd", 0, false, false)).toBe(false);
     });
 
-    // line 110: "ch < masked.length" -> true / ">=" / "<=" - at end of
-    // line the right-hand neighbor is off-line too.
+    // There is no character to the right, so the line below answers for it.
     it("end of line consults openAtEnd for the right side", () => {
         expect(caretInsideMaskedSpan("ab\0\0", 4, false, true)).toBe(true);
         expect(caretInsideMaskedSpan("ab\0\0", 4, false, false)).toBe(false);
     });
 });
 
-// Equivalent mutants (not targeted above), with the reason each cannot be
-// distinguished by any input:
-//
-// cursor-motion.ts
-//
-// - line 90 EqualityOperator "prev <= 0xdbff" -> "prev < 0xdbff": the only
-//   value that separates them is a high surrogate of exactly 0xdbff, whose
-//   pairs are the code points U+10FC00–U+10FFFF - all of plane 16 is
-//   Private Use (category Co), so neither the pair's code point nor the
-//   lone surrogate the mutant returns instead is a word character.
-//   cpBefore's result is consumed ONLY through isWordCp, so the two answers
-//   are indistinguishable.
-//
-// - line 90 ConditionalExpression "true && prev <= 0xdbff": for prev below
-//   0xd800 the mutant takes the high-surrogate branch and returns
-//   text.codePointAt(i - 1), which for a non-surrogate unit is exactly the
-//   `prev` the original returns; for prev in the low-surrogate range or
-//   above 0xdfff the added clause is false and the branch is skipped, as in
-//   the original. No input separates them.
-//
-// - line 93 ConditionalExpression "prev >= 0xdc00 && prev <= 0xdfff &&
-//   true" (dropping "i >= 2"): reaching this branch with i < 2 means i is
-//   exactly 1 (i <= 0 returned earlier), and text.codePointAt(-1) is always
-//   undefined - non-word, exactly like the lone low surrogate the original
-//   returns instead. Again only word-ness is observable.
-//
-// - line 110 EqualityOperator "(cp as number) > 0xffff" -> ">= 0xffff":
-//   only cp === 0xffff separates them, and U+FFFF is a permanent
-//   noncharacter (category Cn), so the loop always breaks on isWordCp
-//   before line 110 ever sees it.
-//
-// insertion-liveness.ts
-//
-// - line 36 EqualityOperator "ch > 0" -> "ch >= 0" and ConditionalExpression
-//   -> "true": both only matter when ch <= 0, and the very next clause
-//   reads lineText[ch - 1], which is `undefined` for any such ch and never
-//   equals "^". The guard is a defensive short-circuit with no reachable
-//   effect on the result.
-//
-// No mutant in either file was judged unit-unreachable: the vim/CodeMirror
-// tail (lines 55-57) is reachable by installing a fake `activeWindow`
-// global, as the vim describe above does, so no Stryker-disable region is
-// warranted.
+// Three boundaries have no test, because no text can show them. A first half
+// of exactly 0xdbff belongs only to private-use characters, U+FFFF is never a
+// character, and at column 0 there is nothing to the left to read: none of
+// them is ever part of a word, whichever way the check goes.

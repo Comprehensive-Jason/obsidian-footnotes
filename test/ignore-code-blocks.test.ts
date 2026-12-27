@@ -5,8 +5,8 @@ import { shouldJumpFromDefinitionToReference, shouldJumpFromReferenceToDefinitio
 import { computeNextFootnoteNumber } from "../src/parsing/footnote-grammar";
 
 import { fakeEditor } from "./helpers/fake-editor";
+import { referenceLocations } from "./helpers/reference-locations";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
-import { readNote } from "../src/parsing/note-reading";
 
 // Issue #41: [^x]-shaped text inside code - fenced blocks, inline code, or
 // frontmatter - must be invisible to every scan the insert/navigate
@@ -44,22 +44,6 @@ describe("listExistingFootnoteDefinitions ignores code", () => {
         expect(listExistingFootnoteDefinitions(doc)).toEqual(["2"]);
     });
 });
-
-// reference listing composed from the primitives the cascade uses (the old
-// dedicated lister died production-dead - 2026-08-11 review cleanliness)
-function referenceLocations(lines: string[]) {
-    const references: { footnote: string; lineNum: number; startIndex: number }[] = [];
-    for (let i = 0; i < lines.length; i++) {
-        for (const occurrence of readNote(lines).referencesOn(i)) {
-            references.push({
-                footnote: lines[i].slice(occurrence.start, occurrence.end),
-                lineNum: i,
-                startIndex: occurrence.start,
-            });
-        }
-    }
-    return references;
-}
 
 describe("reference occurrences ignore code", () => {
     it("skips references inside inline code but keeps real ones placed after", () => {
@@ -153,8 +137,8 @@ describe("shouldJumpFromDefinitionToReference ignores code", () => {
 // A fence lives in the CONTAINER that opened it (fixed 2026-08-10): a
 // blockquoted delimiter is content to a document-level fence, a blockquoted
 // fence dies when its quote ends, and a bare delimiter after that opens a
-// NEW fence. List-item fences ("- ```") are still a known gap, deferred to
-// the container-model spec decision (test/hunt/bug-list-item-fence).
+// NEW fence. A fence in a list item ("- ```") counts too
+// (test/hunt/bug-list-item-fence).
 describe("fence delimiters respect their container", () => {
     it("a blockquoted delimiter is content to a document-level fence", () => {
         expect(computeNextFootnoteNumber("```\ncode\n> ```\nstill code[^9]")).toBe(1);

@@ -1,5 +1,5 @@
 // The shared fake-editor family for unit tests. Every spec used to
-// hand-roll its own `fakeEditor` (39 copies at the 2026-08-25 count),
+// hand-roll its own `fakeEditor` (39 copies on 2026-08-25),
 // each with its own `as unknown as Editor` cast; this module owns that
 // cast in ONE place and keeps the fakes honest by funneling every edit
 // through `simulateChanges` - the exact CodeMirror change-application

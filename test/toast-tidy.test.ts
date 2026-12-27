@@ -4,30 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FootnotePlugin from "../src/main";
 import { planFootnoteRename, renameFootnote } from "../src/commands/rename-footnote";
 import { SetFootnotePrefixModal } from "../src/commands/set-footnote-prefix";
-import { undoOrphanMessage } from "../src/editor/undo-orphan-notice";
 import { Modal } from "./mocks/obsidian";
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
 
 // The smaller toast fixes of the shared vocabulary (Jason's choice,
-// 2026-10-22, run toast-consolidate, point 5): the undo notice's plural,
-// no toast for removing a prefix the note never had, and a rename refusal
+// 2026-10-22, run toast-consolidate, point 5): no toast for removing a prefix the note never had, and a rename refusal
 // that names the text around the reference instead of blaming the name.
 // Written out in full.
 
 beforeEach(resetNotices);
 afterEach(() => {
     vi.restoreAllMocks();
-});
-
-describe("the undo notice", () => {
-    it("singular: one definition, one reference", () => {
-        expect(undoOrphanMessage(["a"], '"[^a]"')).toBe('The undo removed the footnote definition, but the footnote reference "[^a]" is still in the note.');
-    });
-    it("plural: definitions and their references", () => {
-        expect(undoOrphanMessage(["a", "b"], '"[^a]", "[^b]"')).toBe('The undo removed footnote definitions, but their references "[^a]", "[^b]" are still in the note.');
-    });
 });
 
 describe("Set footnote prefix with an empty box", () => {

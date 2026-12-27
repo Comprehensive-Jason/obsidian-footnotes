@@ -19,11 +19,6 @@ function fakeEditor(lines: string[], cursor: EditorPosition): FakeEditor {
 
 function fakePlugin(): FootnotePlugin {
     return sharedFakePlugin({
-        insertAtEndOfWord: false,
-        enablePopupEditor: false,
-        enableFootnotePrefix: false,
-        enableFootnoteSectionHeading: false,
-        footnoteSectionHeading: "",
         enableRemoveBlankLastLines: true,
     });
 }

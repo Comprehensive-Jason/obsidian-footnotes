@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
+import { pluginWithSavedData } from "./helpers/saved-plugin";
 
 // The v2 settings migration (2026-08-10): the two orphan settings became
 // symmetric delete toggles in the Rules section. keepOrphanedDefinitions
-// (shipped in the 0.2.0 betas) carries over with its polarity flipped;
-// the short-lived lintOrphanedMarkers dropdown maps alert→off, delete→on.
-
-function pluginWithSavedData(data: Record<string, unknown>): FootnotePlugin {
-    const plugin = new (FootnotePlugin as unknown as new () => FootnotePlugin)();
-    plugin.loadData = () => Promise.resolve(data);
-    plugin.saveData = () => Promise.resolve();
-    return plugin;
-}
+// (shipped in the 0.2.0 betas) carries over with its polarity flipped.
 
 describe("settings migration to v2 (symmetric orphan toggles)", () => {
     it("keepOrphanedDefinitions: true becomes delete-off", async () => {
@@ -32,23 +24,6 @@ describe("settings migration to v2 (symmetric orphan toggles)", () => {
         });
         await plugin.loadSettings();
         expect(plugin.settings.lintDeleteOrphanedDefinitions).toBe(true);
-    });
-
-    it("the lintOrphanedMarkers dropdown maps to the toggle", async () => {
-        const alert = pluginWithSavedData({
-            settingsVersion: 1,
-            lintOrphanedMarkers: "alert",
-        });
-        await alert.loadSettings();
-        expect(alert.settings.lintDeleteOrphanedReferences).toBe(false);
-        expect("lintOrphanedMarkers" in alert.settings).toBe(false);
-
-        const del = pluginWithSavedData({
-            settingsVersion: 1,
-            lintOrphanedMarkers: "delete",
-        });
-        await del.loadSettings();
-        expect(del.settings.lintDeleteOrphanedReferences).toBe(true);
     });
 
     it("pre-versioned (0.1.x) data runs both migration stages", async () => {

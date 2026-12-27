@@ -5,7 +5,8 @@ import { footnoteAfterPunctuation } from "../src/linting/rules/footnote-after-pu
 // Linter's "footnote after punctuation": a reference sitting BEFORE
 // punctuation swaps to sit after it ("word[^1]." → "word.[^1]"). Policy
 // pinned here:
-//   - the punctuation set is . , ; : ! ?
+//   - the punctuation set is . , ; : ! ? and the CJK marks (Jason,
+//     2026-08-10)
 //   - a run of consecutive references moves as one unit across a run of
 //     punctuation, in a single application (idempotent)
 //   - definition prefixes ("[^x]:" at line start) are never touched, but
@@ -64,7 +65,7 @@ describe("footnoteAfterPunctuation", () => {
     // bracket belongs to it. Swapping either turns text the user typed on
     // purpose into a live reference (which orphan-deletion then eats) or
     // guts the inline footnote. The swap must see references through
-    // referenceOccurrences, the one home of those exclusions.
+    // the note reading, the one home of those exclusions.
     it("never moves an escaped literal reference (grammar exclusions)", () => {
         const text = "prose \\[^1]. tail";
         expect(footnoteAfterPunctuation(text)).toBe(text);
@@ -86,7 +87,7 @@ describe("footnoteAfterPunctuation", () => {
 
     it("an escaped caret before the bracket is a real reference and still moves", () => {
         // "\^" is a literal caret, so the "[^x]" after it is NOT inline-
-        // footnote content - same branch as footnoteReferenceMatches
+        // footnote content
         expect(footnoteAfterPunctuation("odd \\^[^x]. end")).toBe(
             "odd \\^.[^x] end",
         );
@@ -142,11 +143,10 @@ describe("footnoteAfterPunctuation and single-line HTML comments", () => {
     });
 });
 
-// CJK punctuation joins the shared class (Jason, 2026-08-10)
 // Inline footnotes move as units (N1 of the 2026-09 feature round; Jason,
 // 2026-09-19: "I did not intend for our punctuation rule to deliberately
 // exclude inline footnotes"). The whole "^[...]" span crosses the
-// punctuation after it, body untouched; referenceOccurrences still never
+// punctuation after it, body untouched; the note reading still never
 // reports the footnote's own brackets (the 2026-08-11 bug #1 stays fixed).
 describe("inline footnotes move as units (N1)", () => {
     it("moves an inline footnote past a period", () => {

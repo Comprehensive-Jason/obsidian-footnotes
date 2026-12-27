@@ -7,7 +7,6 @@ import {
     insertNamedFootnote,
     pasteInlineFootnote,
 } from "../src/commands/insert-or-navigate-footnotes";
-import { convertSelectionToNamed } from "../src/commands/selection-footnote";
 import {
     fakeEditor as sharedFakeEditor,
     FakeEditor,
@@ -25,18 +24,10 @@ import { messages, resetNotices } from "./helpers/notices";
 //   - "Type a name, then press the NUMBERED hotkey by accident: it creates
 //     the definition exactly like the named key; nothing is nested into
 //     the brackets"
-//   - "In the modal, type a[b, then a b, then a backtick b, then a#b: each
-//     shows the invalid-character message inline"
-//   - "Type 1 (already a footnote): '[^1]' is already used by another
-//     footnote."
 //   - "The NAMED hotkey toasts 'This footnote reference is empty. Type a
 //     name between the brackets.' and the caret stays put"
 //   - "The NUMBERED, INLINE, and PASTE hotkeys show the same toast,
 //     nothing nests"
-//
-// The name modal itself is thin wiring over convertSelectionToNamed: the
-// modal shows whatever string that function hands back and stays open
-// while it is not null, so driving the function is driving the modal.
 
 function plugin(doc: FakeEditor): FootnotePlugin {
     return sharedFakePlugin(
@@ -44,14 +35,8 @@ function plugin(doc: FakeEditor): FootnotePlugin {
             // sheet 01 runs on defaults with the popup off; the end-of-word
             // hop is irrelevant to every check here and left off so the
             // fixtures read exactly as written
-            insertAtEndOfWord: false,
             expandSelectionToWholeWords: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "# Footnotes",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );
@@ -124,48 +109,4 @@ describe("sheet 01: every command inside an empty '[^]' reference", () => {
             expect(doc.cursor).toEqual(between);
         });
     }
-});
-
-describe("sheet 01: the name modal's refusals", () => {
-    // the sheet's fixture: a line to name a footnote out of, and a [^1]
-    // the "already used" check collides with
-    const note = () => [
-        "A sentence you can name me from, twice over.",
-        "",
-        "[^1]: the fixture definition the modal collides with",
-    ];
-    // "name me" inside that first line
-    const selection = () => ({
-        from: { line: 0, ch: 24 },
-        to: { line: 0, ch: 31 },
-        text: "name me",
-        lead: "",
-    });
-
-    const invalidNames = ["a[b", "a b", "a`b", "a#b"];
-
-    for (const name of invalidNames) {
-        it(`refuses "${name}" with the one invalid-character message, note untouched`, () => {
-            const before = note();
-            const doc = noteWithCaret(before.slice(), 0, 24);
-            const problem = convertSelectionToNamed(
-                plugin(doc),
-                doc,
-                selection(),
-                name,
-            );
-            expect(problem).toBe(
-                'Footnote names can\'t contain spaces, backticks, brackets, or "#".',
-            );
-            expect(doc.lines).toEqual(before);
-        });
-    }
-
-    it('refuses the name "1", which the fixture footnote already uses', () => {
-        const before = note();
-        const doc = noteWithCaret(before.slice(), 0, 24);
-        const problem = convertSelectionToNamed(plugin(doc), doc, selection(), "1");
-        expect(problem).toBe('"[^1]" is already used by another footnote.');
-        expect(doc.lines).toEqual(before);
-    });
 });

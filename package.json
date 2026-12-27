@@ -1,7 +1,6 @@
 {
   "name": "obsidian-footnotes",
   "version": "0.3.0-beta.12",
-  "description": "",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
@@ -19,8 +18,6 @@
     "oracle": "node scripts/oracle/run-oracle.mjs",
     "version": "node scripts/version-bump.mjs && git add manifest.json manifest-beta.json versions.json"
   },
-  "keywords": [],
-  "author": "",
   "license": "MIT",
   "dependencies": {
     "@quartz-community/remark-obsidian": "2.3.0"
@@ -67,7 +64,6 @@
       "scripts/oracle/generate.d.mts"
     ],
     "ignoreBinaries": [
-      "Obsidian.com",
       "ffmpeg"
     ],
     "ignoreDependencies": [

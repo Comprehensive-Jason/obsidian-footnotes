@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { EditorPosition } from "obsidian";
 
 import { noticed, resetNotices } from "./helpers/notices";
@@ -56,27 +56,11 @@ function fakePlugin(
     doc: FakeEditor,
     overrides: Partial<FootnotePlugin["settings"]> = {},
 ): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
+    return sharedFakePlugin(overrides, doc);
 }
 
 beforeEach(() => {
     resetNotices();
-});
-afterEach(() => {
-    vi.unstubAllGlobals();
 });
 
 describe("a table that has moved into a footnote survives the lint", () => {
@@ -116,22 +100,6 @@ describe("a table that has moved into a footnote survives the lint", () => {
         // and now the lint, with every rule on, changes nothing at all
         const converted = doc.lines.join("\n");
         expect(lintFootnotes(converted)).toBe(converted);
-    });
-
-    it("a second lint run changes nothing either (the lint is settled)", () => {
-        const converted = [
-            "[^1]",
-            "tail stays",
-            "",
-            "[^1]: above prose",
-            "    ",
-            "    | a | b |",
-            "    | --- | --- |",
-            "    | 1 | 2 |",
-            "    ",
-            "    below prose",
-        ].join("\n");
-        expect(lintFootnotes(lintFootnotes(converted))).toBe(converted);
     });
 });
 

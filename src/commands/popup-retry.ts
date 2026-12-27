@@ -64,7 +64,6 @@ export interface PopupRetryHooks {
  */
 export async function retryUntilShown(
     hooks: PopupRetryHooks,
-    timing: typeof PopupRetryTiming = PopupRetryTiming,
 ): Promise<boolean> {
     // a holder object rather than plain variables: the listener flips
     // `changed` and wakes the sleeping loop from inside a closure, and
@@ -84,7 +83,7 @@ export async function retryUntilShown(
     try {
         if (await hooks.tryShow()) return true;
         const start = hooks.now();
-        let nextIdleRetry = start + timing.idleRetryMs;
+        let nextIdleRetry = start + PopupRetryTiming.idleRetryMs;
         while (!hooks.closed()) {
             if (pending.changed) {
                 pending.changed = false;
@@ -93,12 +92,12 @@ export async function retryUntilShown(
                 continue;
             }
             const now = hooks.now();
-            if (now >= start + timing.capMs) return false;
-            if (hideNotice === null && now >= start + timing.noticeAfterMs) {
+            if (now >= start + PopupRetryTiming.capMs) return false;
+            if (hideNotice === null && now >= start + PopupRetryTiming.noticeAfterMs) {
                 hideNotice = hooks.showWaitingNotice();
             }
             if (now >= nextIdleRetry) {
-                nextIdleRetry = now + timing.idleRetryMs;
+                nextIdleRetry = now + PopupRetryTiming.idleRetryMs;
                 hooks.rebuild();
                 if (await hooks.tryShow()) return true;
                 continue;
@@ -107,8 +106,8 @@ export async function retryUntilShown(
             // notice, or the cap. A cache event can wake the loop sooner.
             const until = Math.min(
                 nextIdleRetry,
-                start + timing.capMs,
-                hideNotice === null ? start + timing.noticeAfterMs : Infinity,
+                start + PopupRetryTiming.capMs,
+                hideNotice === null ? start + PopupRetryTiming.noticeAfterMs : Infinity,
             );
             await new Promise<void>((resolve) => {
                 pending.wake = resolve;

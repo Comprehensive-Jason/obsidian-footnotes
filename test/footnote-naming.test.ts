@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
+import { pluginWithSavedData } from "./helpers/saved-plugin";
 import { reindexFootnotes } from "../src/linting/rules/re-index-footnotes";
 import { nameForBody } from "../src/parsing/footnote-grammar";
 
@@ -60,13 +60,6 @@ describe("reindex under Named: numbered footnotes take names from their definiti
     });
 });
 
-function pluginWithSavedData(data: Record<string, unknown>): FootnotePlugin {
-    const plugin = new (FootnotePlugin as unknown as new () => FootnotePlugin)();
-    plugin.loadData = () => Promise.resolve(data);
-    plugin.saveData = () => Promise.resolve();
-    return plugin;
-}
-
 describe("the Preferred footnote naming style setting", () => {
     it("defaults to keeping names as written", async () => {
         const plugin = pluginWithSavedData({ settingsVersion: 3 });
@@ -74,15 +67,11 @@ describe("the Preferred footnote naming style setting", () => {
         expect(plugin.settings.footnoteNaming).toBe("keep");
     });
 
-    it("migrates the old Renumber named footnotes toggle and the old converter dropdown, and drops their keys", async () => {
+    it("migrates the old Renumber named footnotes toggle, and drops its key", async () => {
         const renumbering = pluginWithSavedData({ settingsVersion: 2, renumberNamedFootnotes: true });
         await renumbering.loadSettings();
         expect(renumbering.settings.footnoteNaming).toBe("numbered");
         expect("renumberNamedFootnotes" in renumbering.settings).toBe(false);
-        const naming = pluginWithSavedData({ settingsVersion: 2, renumberNamedFootnotes: false, convertedFootnoteNames: "named" });
-        await naming.loadSettings();
-        expect(naming.settings.footnoteNaming).toBe("named");
-        expect("convertedFootnoteNames" in naming.settings).toBe(false);
         const neither = pluginWithSavedData({ settingsVersion: 2, renumberNamedFootnotes: false });
         await neither.loadSettings();
         expect(neither.settings.footnoteNaming).toBe("keep");

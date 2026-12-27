@@ -11,6 +11,7 @@ import { readCell } from "./cell-reading";
 import { finalDotOwner, LineFootnotes, lineFootnotes, NoFootnotes } from "./final-dot";
 import { escapedAt } from "./footnote-grammar";
 import { NoteReading, readNote } from "./note-reading";
+import { balancedBracketEnd } from "./obsidian-markdown";
 
 /**
  * The trailing punctuation an insert hops over on its way to the end of a
@@ -56,8 +57,7 @@ const NoImages: ReadonlySet<number> = new Set();
  * exclamation mark and bracketed text, so in "Wow![x] more" a reference
  * still lands after the "!" (hunt 2026-10-06, cycle 4, cluster P1, pin
  * bug-bang-before-undefined-brackets: every "!" right in front of a "["
- * was taken for an image's). Every caller in the plugin hands its images
- * in, the lint's punctuation rule included; left out, no "!" opens an
+ * was taken for an image's). Left out, no "!" opens an
  * image (the guess from the text alone, every "!" in front of a "[" that
  * does not start "[^", went once the lint asked the reading too).
  */
@@ -370,23 +370,6 @@ function markRunEnd(text: string, at: number, formattingEnds: readonly number[] 
 function isWordCharAt(text: string, i: number): boolean {
     const cp = text.codePointAt(i);
     return cp !== undefined && /[\p{L}\p{N}\p{M}]/u.test(String.fromCodePoint(cp));
-}
-
-/** The index of the "]" that closes the "[" at `open`, counting nested square brackets and skipping escaped ones, or -1. */
-function balancedBracketEnd(text: string, open: number): number {
-    let depth = 0;
-    for (let i = open; i < text.length; i++) {
-        if (text[i] === "\\") {
-            i++;
-            continue;
-        }
-        if (text[i] === "[") depth++;
-        else if (text[i] === "]") {
-            depth--;
-            if (depth === 0) return i;
-        }
-    }
-    return -1;
 }
 
 /**

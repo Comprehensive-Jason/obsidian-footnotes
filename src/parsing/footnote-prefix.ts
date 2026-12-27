@@ -1,17 +1,12 @@
 import { Editor } from "obsidian";
 
-import type FootnotePlugin from "../main";
-import { isValidFootnoteName } from "./footnote-grammar";
+import { footnoteNameProblem } from "./footnote-grammar";
 
-import { invalidPrefix, Opener, refusal, showNotice } from "../editor/notice";
 // Everything about the note's `footnote-prefix` frontmatter property: how
-// it is read, what counts as valid, and the settings-aware resolver the
-// insert commands share. The reading is a small hand-written parser that
-// covers only the slice of YAML Obsidian itself shows as a property.
-//
-// It imports only footnote-grammar (plus the FootnotePlugin type, which
-// disappears when the code is compiled, so it costs nothing at runtime).
-// Split out of the all-in-one commands file 2026-08-11.
+// it is read and what counts as valid (activeFootnotePrefix in
+// press-guards.ts adds the settings and the refusal). The reading is a small
+// hand-written parser that covers only the slice of YAML Obsidian itself
+// shows as a property.
 
 // Drop a trailing "\r" from a line. Notes saved on Windows end every line
 // with "\r\n", and the leftover "\r" would stop a line from matching either
@@ -109,7 +104,8 @@ export function footnotePrefix(markdownText: string): string {
             // YAML wants a space after the colon. Written without one,
             // "footnote-prefix:2." is just a line of text to YAML, not a
             // property, and Obsidian does not show it as one, so the
-            // pattern insists on the space (bug-prefix-yaml-comment).
+            // pattern insists on the space
+            // (test/prefix-frontmatter-reader.test.ts).
             // Spaces or tabs between the key and the colon are fine to
             // YAML, and Obsidian shows such a property (Kimi sweep
             // 2026-09-13), so they are fine here.
@@ -161,15 +157,12 @@ export function footnotePrefixFromEditor(doc: Editor): string {
  */
 export function footnotePrefixProblem(prefix: string): string | null {
     if (!prefix) return null;
-    // "#" is refused on top of the ordinary name rules, for two reasons.
-    // A "#" at the start is a YAML comment to Obsidian, so the property
-    // shows as empty and the prefix would come from a value the user can't
-    // see. And a "#" ANYWHERE in a name is one the popup can never bind to,
-    // because the link it builds uses "#" as its own delimiter. (Jason's
-    // report, 2026-09-05: a "#chapter-" prefix minted the name
-    // "[^#chapter-1]", the popup never came up, and the waiting notice sat
-    // there until it hit the cap.)
-    if (!isValidFootnoteName(prefix) || /[[\]#]/.test(prefix)) {
+    // A prefix is the front of a name, so what no new name may hold, no
+    // prefix may either. A "#" has a second reason here: at the start it is
+    // a YAML comment to Obsidian, so the property shows as empty and the
+    // prefix would come from a value the user can't see (Jason's report of
+    // a "#chapter-" prefix, 2026-09-05).
+    if (footnoteNameProblem(prefix) !== null) {
         return `The footnote prefix can't contain spaces, backticks, brackets, or "#".`;
     }
     if (/\d$/.test(prefix)) {
@@ -178,33 +171,7 @@ export function footnotePrefixProblem(prefix: string): string | null {
     return null;
 }
 
-// The prefix an insert should actually use. It is "" when the feature is
-// switched off in settings or the note has no prefix, the prefix itself
-// when the prefix works, and null when it can't. Null BLOCKS the insert and
-// shows an explanation; falling back to an unprefixed footnote was worse,
-// because it just left the user something to delete (reported 2026-08-07).
-//
-// The prefix arrives already extracted, so each caller can pick the cheaper
-// way to read it: footnotePrefixFromEditor on a press, footnotePrefix when
-// the full note text is already in hand (review item F1 - never build a
-// string of the whole document on a keypress).
-//
-// `opener` is how the refusal starts: "footnotes" for a press with several
-// cursors, "convert" for a conversion.
-export function activeFootnotePrefix(
-    plugin: FootnotePlugin,
-    prefix: string,
-    opener: Opener = "footnote",
-): string | null {
-    if (!plugin.settings.enableFootnotePrefix) return "";
-    if (!prefix) return "";
-    const problem = footnotePrefixProblem(prefix);
-    if (problem) {
-        showNotice(
-            refusal(opener, invalidPrefix(prefix, problem)),
-            8000,
-        );
-        return null;
-    }
-    return prefix;
+/** `prefix` when it can be used, and "" when it can't or there is none, for the places that say nothing about a bad one. */
+export function validPrefix(prefix: string): string {
+    return footnotePrefixProblem(prefix) === null ? prefix : "";
 }

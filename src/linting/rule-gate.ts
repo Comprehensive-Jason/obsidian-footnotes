@@ -66,7 +66,7 @@ export interface GatedLint {
  * refused a change, so a note that stops holding anything back goes back
  * to the one gathered run on its next lint.
  */
-export function gatedLint(text: string, lint: () => string, checkedFirst = false): GatedLint {
+export function gatedLint(text: string, lint: () => string, checkedFirst: boolean): GatedLint {
     if (checkedFirst) {
         const before = refusals;
         const result = lint();

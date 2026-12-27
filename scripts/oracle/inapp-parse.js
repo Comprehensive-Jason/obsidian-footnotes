@@ -19,7 +19,7 @@
 // liveness of the undefined names is reported as unknown rather than guessed.
 (async (id) => {
     const dir = ".footnote-oracle";
-    const out = { id, isMobile: app.isMobile };
+    const out = { id };
     try {
         const job = JSON.parse(await app.vault.adapter.read(`${dir}/job-${id}.json`));
         const parse = async (text) => {
@@ -57,7 +57,7 @@
                 const baseLines = base.split("\n").length - 1;
                 const appendix = names.map((n) => `[^${n}]: oracle appendix\n\n`).join("");
                 // the appended definitions sit on lines baseLines + 1, + 3, ...
-                entry.appendix = { names, firstLine: baseLines + 1, step: 2 };
+                entry.appendix = { names, firstLine: baseLines + 1 };
                 entry.second = await parse(`${base}\n${appendix}`);
                 // An unclosed fence, "$$", "%%", or HTML block at the end of
                 // the note swallows the appendix. For that case the same

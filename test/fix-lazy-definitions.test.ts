@@ -9,7 +9,7 @@ import { messages, resetNotices } from "./helpers/notices";
 
 import { noticeLintAlerts } from "../src/linting/lint-alerts";
 import { DEFAULT_SETTINGS } from "../src/settings";
-import { lintFootnotes, lintOptionsFromSettings, lintRulesAllDisabled } from "../src/linting/linter";
+import { lintFootnotes, lintOptionsFromSettings } from "../src/linting/linter";
 import { fixLazyDefinitions, fixLazyDefinitionsRule } from "../src/linting/rules/fix-lazy-definitions";
 import { lazyDefinitionLabelNames } from "../src/linting/rules/remove-orphaned-references";
 import { footnoteRules } from "../src/linting/rules";
@@ -198,22 +198,10 @@ describe("the lint pipeline with the toggle", () => {
         }
     });
 
-    it("maps from the setting and counts toward 'all rules off'", () => {
+    it("maps from the setting", () => {
         expect(lintOptionsFromSettings(fakePlugin({ lintFixLazyDefinitions: false }), "", "").fixLazyDefinitions).toBe(false);
         expect(lintOptionsFromSettings(fakePlugin({ ...DEFAULT_SETTINGS }), "", "").fixLazyDefinitions).toBe(true);
         expect(DEFAULT_SETTINGS.lintFixLazyDefinitions).toBe(true);
-        const allOff = {
-            lintFixPunctuation: false,
-            lintMoveToBottom: false,
-            lintReindex: false,
-            lintApplyPrefix: false,
-            lintDeleteOrphanedReferences: false,
-            lintDeleteOrphanedDefinitions: false,
-            lintMergeDuplicateDefinitions: false,
-            lintFixLazyDefinitions: false,
-        };
-        expect(lintRulesAllDisabled(fakePlugin(allOff))).toBe(true);
-        expect(lintRulesAllDisabled(fakePlugin({ ...allOff, lintFixLazyDefinitions: true }))).toBe(false);
     });
 });
 

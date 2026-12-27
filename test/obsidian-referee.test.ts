@@ -20,8 +20,8 @@ import { readerFacts } from "../scripts/oracle/reader-facts";
 // not be asked about. The notes are:
 // - fuzz-20261003: the 3000 container-heavy notes of the oracle's fuzz with
 //   seed 20261003 (scripts/oracle/generate.mjs);
-// - reproducers: the 966 shrunk notes on which the plugin's scanner and
-//   Obsidian disagreed in that fuzz;
+// - reproducers: the shrunk notes on which the plugin's old scanner and
+//   Obsidian disagreed in that fuzz, each kept once;
 // - recorded-facts and pins: the facts recorded in commit messages and the
 //   premises of the bug pins in test/hunt/, as notes;
 // - probes: the families written to pin down each rule in

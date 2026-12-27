@@ -5,7 +5,7 @@ import {
     insertAutonumFootnote,
     insertNamedFootnote,
 } from "../src/commands/insert-or-navigate-footnotes";
-import { lintBlockedByPrefix, lintFootnotes } from "../src/linting/linter";
+import { lintBlockedByPrefix } from "../src/linting/linter";
 import { fakeEditor as sharedFakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
 import { messages, noticed, resetNotices } from "./helpers/notices";
@@ -27,8 +27,8 @@ import { messages, noticed, resetNotices } from "./helpers/notices";
 // Check 4 (the Set footnote prefix modal opening prefilled, and Escape
 // leaving the property alone) stays on the sheet: it needs a human looking
 // at a real modal. Its refusal half is already pinned by
-// test/set-footnote-prefix.test.ts, "refuses an invalid prefix inline
-// without writing".
+// test/set-footnote-prefix.test.ts, "refuses ... on the modal's own
+// line".
 
 // the sheet's note, with its prose trimmed to one fixture sentence
 const NOTE = [
@@ -59,20 +59,16 @@ function pluginFor(doc: FakeEditor, enableFootnotePrefix: boolean): FootnotePlug
     return sharedFakePlugin(
         {
             insertAtEndOfWord: true,
-            enablePopupEditor: false,
             enableFootnotePrefix,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );
 }
 
 // the two id-minting insert commands, named the way the sheet names their
-// hotkeys. The inline hotkey is the sheet's third; it gets its own test
-// below, because it does not in fact refuse.
+// hotkeys. The inline hotkey is the sheet's third; it does not in fact
+// refuse, since an inline footnote has no name.
 const INSERTS: [string, (plugin: FootnotePlugin) => Promise<void>][] = [
     ["numbered", insertAutonumFootnote],
     ["named", insertNamedFootnote],
@@ -125,13 +121,6 @@ describe("sheet 10: with `Per-note footnote prefix` turned off", () => {
         await insertNamedFootnote(pluginFor(doc, false));
         expect(doc.lines[3]).toContain("[^]");
         expect(messages()).toEqual([]);
-    });
-
-    it("the lint itself ignores the property and cleans the note", () => {
-        // the pure lint never reads the prefix while applyNotePrefix is
-        // off, so the fixture footnote is simply reindexed and gathered
-        const before = NOTE.join("\n");
-        expect(lintFootnotes(before, { applyNotePrefix: false })).toBe(before);
     });
 
     it("the Lint footnotes command is not blocked while the feature is off", () => {

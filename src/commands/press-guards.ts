@@ -2,7 +2,7 @@ import { Editor, EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../main";
 import { emptyReferenceStart, referenceText } from "../parsing/footnote-grammar";
-import { footnotePrefixFromEditor, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor, footnotePrefixProblem, validPrefix } from "../parsing/footnote-prefix";
 import {
     exitInlineFootnoteIfInside,
     warnEmptyInlineFootnoteIfInside,
@@ -22,13 +22,11 @@ import {
     tableRowCellSpans,
 } from "../editor/table-cursor";
 
-import { Advice, cursorAdvice, Opener, Reason, refusal, showNotice } from "../editor/notice";
+import { Advice, cursorAdvice, invalidPrefix, Opener, Reason, refusal, showNotice } from "../editor/notice";
 // The press guards. A footnote key has been pressed: does anything OTHER
 // than creation own this press? An empty placeholder gets a warning, a
 // filled inline footnote hops the caret out of itself, and protected text,
 // which includes the inside of a definition, refuses the press outright.
-// Split out of the all-in-one commands file 2026-08-12: one subject, sitting
-// one step lower down than the command cascade that calls it.
 
 /**
  * The caret guards that every footnote command runs before it acts. THE
@@ -60,7 +58,7 @@ export function caretGuardsHandled(
     plugin: FootnotePlugin,
     doc: Editor,
     cell: TableCellEditor | null,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     if (warnEmptyInlineFootnoteIfInside(doc, cell, cursorPosition)) return true;
     if (exitInlineFootnoteIfInside(doc, cell, cursorPosition)) return true;
@@ -205,7 +203,6 @@ export const PrefixOnlyNotice =
  * `opener` works as for warnProtectedCaretIfInside.
  */
 export function warnDefinitionCaretIfInside(
-    doc: Editor,
     cell: TableCellEditor | null,
     cursorPosition: EditorPosition,
     ctx: DocContext,
@@ -263,12 +260,6 @@ export function warnTableEdgeCaretIfOutside(
     return true;
 }
 
-// (navigateDefinitionLabelIfInside used to live here, 2026-08-12/13: the
-// label-only navigation for the two inline commands. Jason's ruling
-// superseded it. The inline commands now run the SAME whole-block jump step
-// as the numbered and named keys, shouldJumpFromDefinitionToReference,
-// wired in at their own entry points.)
-
 /**
  * When the caret sits inside an untouched prefilled reference, that is a
  * "[^7-]" holding exactly the note's footnote prefix with no name typed
@@ -285,7 +276,7 @@ export function warnPrefilledReferenceIfInside(
     plugin: FootnotePlugin,
     doc: Editor,
     cell: TableCellEditor | null,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     if (!plugin.settings.enableFootnotePrefix) return false;
     // a cheap check before doing any real work on the document: no "[^" on
@@ -293,13 +284,13 @@ export function warnPrefilledReferenceIfInside(
     // runs on EVERY command press
     const rawText = cell
         ? cell.state.doc.toString()
-        : doc.getLine((cursorPosition ?? doc.getCursor()).line);
+        : doc.getLine(cursorPosition.line);
     if (!rawText.includes("[^")) return false;
-    const prefix = footnotePrefixFromEditor(doc);
     // check the prefix is valid, but say nothing about it here. Complaining
     // about an invalid prefix is the insert path's job, not something every
     // caret guard should do.
-    if (!prefix || footnotePrefixProblem(prefix) !== null) return false;
+    const prefix = validPrefix(footnotePrefixFromEditor(doc));
+    if (!prefix) return false;
     const placeholder = referenceText(prefix);
     if (!caretInsidePlaceholder(doc, cell, placeholder, cursorPosition)) {
         return false;
@@ -329,7 +320,7 @@ function caretInsidePlaceholder(
     doc: Editor,
     cell: TableCellEditor | null,
     placeholder: string,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     const inside = (text: string, ch: number) => emptyReferenceStart(lowerCased(text), ch, lowerCased(placeholder)) !== null;
     if (cell) {
@@ -339,9 +330,9 @@ function caretInsidePlaceholder(
         // a cell's text is a single line, so masking that one line is enough
         return inside(maskInlineRegions(cellText), head);
     }
-    const pos = cursorPosition ?? doc.getCursor();
-    if (!inside(doc.getLine(pos.line), pos.ch)) return false;
-    return inside(readNote(docLines(doc)).maskedLine(pos.line), pos.ch);
+    const { line, ch } = cursorPosition;
+    if (!inside(doc.getLine(line), ch)) return false;
+    return inside(readNote(docLines(doc)).maskedLine(line), ch);
 }
 
 /**
@@ -368,7 +359,7 @@ function lowerCased(text: string): string {
 function warnEmptyReferenceIfInside(
     doc: Editor,
     cell: TableCellEditor | null,
-    cursorPosition?: EditorPosition,
+    cursorPosition: EditorPosition,
 ): boolean {
     if (!caretInsidePlaceholder(doc, cell, "[^]", cursorPosition)) return false;
     showNotice(
@@ -376,4 +367,35 @@ function warnEmptyReferenceIfInside(
         8000,
     );
     return true;
+}
+
+// The prefix an insert should actually use. It is "" when the feature is
+// switched off in settings or the note has no prefix, the prefix itself
+// when the prefix works, and null when it can't. Null BLOCKS the insert and
+// shows an explanation; falling back to an unprefixed footnote was worse,
+// because it just left the user something to delete (reported 2026-08-07).
+//
+// The prefix arrives already extracted, so each caller can pick the cheaper
+// way to read it: footnotePrefixFromEditor on a press, footnotePrefix when
+// the full note text is already in hand (review item F1 - never build a
+// string of the whole document on a keypress).
+//
+// `opener` is how the refusal starts: "footnotes" for a press with several
+// cursors, "convert" for a conversion.
+export function activeFootnotePrefix(
+    plugin: FootnotePlugin,
+    prefix: string,
+    opener: Opener = "footnote",
+): string | null {
+    if (!plugin.settings.enableFootnotePrefix) return "";
+    if (!prefix) return "";
+    const problem = footnotePrefixProblem(prefix);
+    if (problem) {
+        showNotice(
+            refusal(opener, invalidPrefix(prefix, problem)),
+            8000,
+        );
+        return null;
+    }
+    return prefix;
 }

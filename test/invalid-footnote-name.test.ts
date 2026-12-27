@@ -1,13 +1,10 @@
-import { Editor } from "obsidian";
 import { describe, expect, it } from "vitest";
 
-import { createMatchingFootnoteDefinition } from "../src/commands/create-footnote";
 import {
     footnoteNameProblem,
     InvalidNameCharacters,
     isValidFootnoteName,
 } from "../src/parsing/footnote-grammar";
-import type FootnotePlugin from "../src/main";
 
 // Regression (reported 2026-07-14): footnote names containing spaces are a
 // common authoring mistake that Obsidian won't render. Instead of silently
@@ -65,42 +62,6 @@ describe("footnoteNameProblem (the creation and rename rule, 2026-09-05)", () =>
         expect(footnoteNameProblem("note")).toBeNull();
         expect(footnoteNameProblem("arXiv:1234.5678")).toBeNull();
         expect(footnoteNameProblem("2.7")).toBeNull();
-    });
-});
-
-describe("createMatchingFootnoteDefinition with an invalid name", () => {
-    it("warns and stops instead of creating a definition", () => {
-        const line = "alpha[^my note] bravo";
-        const doc = {
-            getLine: () => line,
-            lineCount: () => 1,
-        } as unknown as Editor;
-
-        // returning true consumes the hotkey press; the fake editor has no
-        // transaction method, so reaching the creation path would throw
-        const handled = createMatchingFootnoteDefinition(
-            line,
-            { line: 0, ch: 7 }, // cursor inside [^my note]
-            {} as unknown as FootnotePlugin,
-            doc,
-        );
-        expect(handled).toBe(true);
-    });
-
-    it("warns and stops on a backticked name too", () => {
-        const line = "alpha[^`c`] bravo";
-        const doc = {
-            getLine: () => line,
-            lineCount: () => 1,
-        } as unknown as Editor;
-
-        const handled = createMatchingFootnoteDefinition(
-            line,
-            { line: 0, ch: 8 }, // cursor inside [^`c`]
-            {} as unknown as FootnotePlugin,
-            doc,
-        );
-        expect(handled).toBe(true);
     });
 });
 

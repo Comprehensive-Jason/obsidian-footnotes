@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { clipboardEvent } from "./helpers/clipboard-event";
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { resetNotices } from "./helpers/notices";
@@ -20,26 +21,6 @@ import { splitCarriedText, withCarriedText } from "../src/commands/carry-footnot
 
 type Pos = { line: number; ch: number };
 
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clip(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (t: string) => (t === "text/plain" ? text : ""),
-            setData: (t: string, v: string) => {
-                event.written[t] = v;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-
 function ed(lines: string[], from: Pos, to: Pos = from) {
     return fakeEditor([...lines], { wholeDoc: true, edits: true, cursor: from, selection: { anchor: from, head: to } });
 }
@@ -49,7 +30,7 @@ const settings = { carryFootnotesOnCopy: true };
 function threeRoutes(source: string[], from: Pos, to: Pos, dest: string[], at: Pos) {
     resetCarryRegister();
     const src = ed(source, from, to);
-    const ev = clip();
+    const ev = clipboardEvent();
     handleCopy(fakePlugin(settings, src), ev as never);
     // the editor's own copy, when the plugin leaves it: the selected text
     const selected = [source[from.line].slice(from.ch), ...source.slice(from.line + 1, to.line + 1)];
@@ -57,10 +38,10 @@ function threeRoutes(source: string[], from: Pos, to: Pos, dest: string[], at: P
     else selected[0] = source[from.line].slice(from.ch, to.ch);
     const text = ev.written["text/plain"] ?? selected.join("\n");
     const d1 = ed(dest, at);
-    handlePaste(fakePlugin(settings, d1), clip(text) as never, d1);
+    handlePaste(fakePlugin(settings, d1), clipboardEvent(text) as never, d1);
     resetCarryRegister();
     const d2 = ed(dest, at);
-    handlePaste(fakePlugin(settings, d2), clip(text) as never, d2);
+    handlePaste(fakePlugin(settings, d2), clipboardEvent(text) as never, d2);
     const d3 = ed(dest, at);
     const off = d3.posToOffset(at);
     carriedInputHandler(fakePlugin(settings, d3), () => d3)({} as never, off, off, text);

@@ -27,8 +27,8 @@ import { readNote } from "../src/parsing/note-reading";
  * Why it is worth pinning. CodeQL's js/bad-tag-filter rule reads the
  * scanner's "-->" check as a defect and wants "--!>" accepted too (alert
  * #11, dismissed as "won't fix" on 2026-10-02). Accepting it would make the
- * plugin treat a line as live that Obsidian renders as hidden, across the
- * ten "-->" sites in markdown-scan.ts. If one of these tests fails because
+ * plugin treat a line as live that Obsidian renders as hidden, wherever
+ * the parser looks for a "-->". If one of these tests fails because
  * someone followed that advice, the test is right and the change is wrong.
  */
 describe("a comment is not closed by a bang closer (characterization)", () => {
@@ -38,22 +38,20 @@ describe("a comment is not closed by a bang closer (characterization)", () => {
 
     it("closes the comment on a plain closer, leaving the next line live", () => {
         const lines = ["<!-- hidden -->", "[^1]: a definition"];
-        const scan = readNote(lines);
         const reading = readNote(lines);
         expect(lines.map((_, i) => reading.regionOpenAt(i))).toEqual([false, false]);
-        expect(scan.protectedLines).toEqual([true, false]);
+        expect(reading.protectedLines).toEqual([true, false]);
         // The definition is readable, so the plugin can act on it.
-        expect(readNote(lines).maskedLine(1)).toBe("[^1]: a definition");
+        expect(reading.maskedLine(1)).toBe("[^1]: a definition");
     });
 
     it("leaves the comment open on a bang closer, so the next line is dead", () => {
         const lines = ["<!-- hidden --!>", "[^1]: a definition"];
-        const scan = readNote(lines);
         const reading = readNote(lines);
         expect(lines.map((_, i) => reading.regionOpenAt(i))).toEqual([false, true]);
-        expect(scan.protectedLines).toEqual([true, true]);
+        expect(reading.protectedLines).toEqual([true, true]);
         // Obsidian hides this line, so the plugin must not see a definition.
-        expect(readNote(lines).maskedLine(1)).toBe(dead(lines[1]));
+        expect(reading.maskedLine(1)).toBe(dead(lines[1]));
     });
 
     it("treats a bang closer the same as no closer at all", () => {
@@ -61,10 +59,10 @@ describe("a comment is not closed by a bang closer (characterization)", () => {
         const none = ["<!-- hidden", "MARK [^1]"];
         const withBang = readNote(bang);
         const withNone = readNote(none);
-        expect([readNote(bang).regionOpenAt(1)]).toEqual([readNote(none).regionOpenAt(1)]);
+        expect(withBang.regionOpenAt(1)).toBe(withNone.regionOpenAt(1));
         expect(withBang.protectedLines).toEqual(withNone.protectedLines);
-        expect(readNote(bang).maskedLine(1)).toBe(readNote(none).maskedLine(1));
+        expect(withBang.maskedLine(1)).toBe(withNone.maskedLine(1));
         // Both swallow the reference on the second line.
-        expect(readNote(bang).maskedLine(1)).toBe(dead("MARK [^1]"));
+        expect(withBang.maskedLine(1)).toBe(dead("MARK [^1]"));
     });
 });

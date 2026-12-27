@@ -4,8 +4,7 @@ import { NoteReading, readNote, ReferenceOccurrence } from "../parsing/note-read
 import { footnoteNameProblem, referenceShapes } from "../parsing/footnote-grammar";
 
 // One press's shared, read-only view of the document. It depends on nothing
-// but the parsing modules and Obsidian's own types. Split out of the
-// all-in-one commands file 2026-08-11.
+// but the parsing modules and Obsidian's own types.
 
 // Everything in it comes from the note reading, which reads the note the
 // way Obsidian does: a "[^x]" inside a code sample is plain text rather than
@@ -20,14 +19,27 @@ export function docLines(doc: Editor): string[] {
     return lines;
 }
 
+/** The text between `from` and `to`, lines joined with "\n". This is a stand-in for the editor's own getRange that also works against the fake editor the tests use. */
+export function rangeText(
+    lines: readonly string[],
+    from: EditorPosition,
+    to: EditorPosition,
+): string {
+    if (from.line === to.line) {
+        return (lines[from.line] ?? "").slice(from.ch, to.ch);
+    }
+    const parts = [(lines[from.line] ?? "").slice(from.ch)];
+    for (let i = from.line + 1; i < to.line; i++) parts.push(lines[i] ?? "");
+    parts.push((lines[to.line] ?? "").slice(0, to.ch));
+    return parts.join("\n");
+}
+
 /**
  * One press's shared, read-only view of the document (performance item F1).
  *
- * Each step of the cascade used to rebuild the list of lines and re-walk
- * the protection scan for itself, which came to 3 to 5 passes over the whole
- * document per press. Now every step accepts an optional DocContext,
- * falling back to a fresh one so direct callers and unit tests are
- * unaffected, and the command entry points build exactly ONE per press.
+ * The command entry points build exactly ONE per press and hand it to every
+ * step of the cascade, so a press reads the document once instead of once
+ * per step.
  *
  * Everything in it comes from the note reading (note-reading.ts), which
  * parses each distinct text once and remembers it. Masking is lazy: a
@@ -102,8 +114,7 @@ export function insideDefinition(ctx: DocContext, line: number): boolean {
 
 /**
  * The shared "is the caret on a reference?" lookup. Cascade steps 2 and 3
- * and the inline commands all begin with it; there were three
- * byte-identical copies of it before 2026-08-25.
+ * and the inline commands all begin with it.
  *
  * The note reading says which references are live and where (the runtime
  * swap, step 3, 2026-10-03): a "[^x]" inside code, inside an inline

@@ -53,20 +53,7 @@ function fakePlugin(
     doc: FakeEditor,
     overrides: Partial<FootnotePlugin["settings"]> = {},
 ): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            expandSelectionToWholeWords: false,
-            ...overrides,
-        },
-        doc,
-    );
+    return sharedFakePlugin(overrides, doc);
 }
 
 beforeEach(resetNotices);

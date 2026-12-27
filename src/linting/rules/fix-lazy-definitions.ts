@@ -1,5 +1,5 @@
 import { rulePasses } from "../rule-gate";
-import { lazyDefinitionLabelLines } from "../../parsing/label-shapes";
+import { blankLineAbove, lazyDefinitionLabelLines } from "../../parsing/label-shapes";
 import { readNote } from "../../parsing/note-reading";
 import { rewriteDocument } from "../rewrite-document";
 import { FootnoteRule } from "../rule";
@@ -45,12 +45,6 @@ import { FootnoteRule } from "../rule";
 // the label's own paragraph may become the definition's text, or
 // definitions and tables of their own: that is what the user meant.
 
-// The blockquote markers in front of a label line. Inside a quote, a line
-// holding nothing but those same ">" markers is what counts as a blank
-// line, so the inserted line copies them (checked against the real app,
-// ground truth 2026-09-09).
-const QuoteMarkers = /^ {0,3}((?:>[ \t]?)*)/;
-
 /**
  * `markdown` with one blank line inserted above each hidden definition, or a
  * bare quote line where the definition is inside a quote. A note that has no
@@ -93,8 +87,7 @@ function fixLazyDefinitionsOnce(markdown: string): string {
         for (let guard = lazy.length * 2; guard > 0; guard--) {
             const at = lazy.find((line) => !skipped.has(line));
             if (at === undefined) break;
-            const markers = (QuoteMarkers.exec(lines[at])?.[1] ?? "").trimEnd();
-            const trial = [...lines.slice(0, at), markers, ...lines.slice(at)];
+            const trial = [...lines.slice(0, at), blankLineAbove(lines[at]), ...lines.slice(at)];
             // A blank line goes in only when it makes the label a definition
             // in Obsidian's reading. One that does not, because the line
             // above opens something the blank line would close differently

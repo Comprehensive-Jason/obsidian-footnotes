@@ -1,17 +1,17 @@
 import { EditorChange, EditorPosition } from "obsidian";
 
 import type FootnotePlugin from "../main";
+import { endOf } from "../editor/cursor-motion";
 import { contextOfLines, DocContext, definitionNames } from "../editor/doc-context";
 import { composeChanges, mapPosition, simulateChanges, simulatedAnchors } from "../editor/insertion-liveness";
 import { definitionLabel } from "../parsing/footnote-grammar";
-import { trimmedSectionHeading } from "../linting/linter";
+import { configuredSectionHeading } from "../linting/linter";
 import { findSectionHeadingEnd } from "../linting/section-heading";
 import { labelOutrunsLookahead } from "../parsing/definition-layout";
 
 // Where a new footnote definition goes. This module holds the
 // section-heading setting and the append edit, both of which every
-// creation press shares. Split out of the one big commands file on
-// 2026-08-11.
+// creation press shares.
 
 /**
  * Plain text as it goes onto a new definition's label line. Text there reads
@@ -31,41 +31,6 @@ export function plainOnLabelLine(text: string): string {
 interface TextRange {
     from: EditorPosition;
     to: EditorPosition;
-}
-
-/**
- * The section heading a first footnote goes under: the setting's text when
- * the setting is on, without the blank lines at its start and end, the way
- * the lint reads it (trimmedSectionHeading); "" when the setting is off.
- * The setting is a text box that takes several lines, so a line break after
- * "# Footnotes" is one Enter away. Read as typed, it put an extra blank line
- * under a new heading, and a "# Footnotes" already ending the note was not
- * found, so a second one was added (found while fixing, 2026-10-06, pin
- * bug-settings-section-heading-trailing-newline).
- */
-function sectionHeading(plugin: FootnotePlugin): string {
-    return plugin.settings.enableFootnoteSectionHeading ? trimmedSectionHeading(plugin.settings.footnoteSectionHeading) : "";
-}
-
-function addFootnoteSectionHeader(plugin: FootnotePlugin): string {
-    //If the "Enable Footnote Section Heading" setting is on, return the
-    //"Footnote Section Heading" setting's text. Otherwise return "".
-
-    // A heading whose text has been cleared out counts as no heading at
-    // all. Lint already reads "" that way, and without this check the
-    // "\n\n" prefix plus an empty heading would leave stray blank lines
-    // sitting above the first footnote.
-    const heading = sectionHeading(plugin);
-    if (heading) {
-        // The setting holds real markdown; older plain-text values are
-        // converted when the plugin loads. A blank line always goes
-        // between the heading and whatever is above it. That is the
-        // markdown convention for blocks (requested 2026-07-20), and it
-        // also stops a heading that begins with a divider from turning the
-        // line above it into a setext heading.
-        return `\n\n${heading}`;
-    }
-    return "";
 }
 
 // Works out the edit that adds a "[^name]: " label to the note's
@@ -155,7 +120,7 @@ export function buildDefinitionAppend(
     // put the definition under it, rather than adding a second heading at
     // the end of the note. The setting can hold markdown spanning several
     // lines, so what is matched is a run of lines, not one line.
-    const heading = sectionHeading(plugin);
+    const heading = configuredSectionHeading(plugin);
     if (heading) {
         // findSectionHeadingEnd is the single piece of code that finds the
         // heading, shared with the move-to-bottom rule. They have to agree
@@ -224,19 +189,20 @@ export function buildDefinitionAppend(
     let text = `\n[^${footnoteId}]: `;
     let written: TextRange | undefined;
     if (isFirstFootnote) {
-        let heading = addFootnoteSectionHeader(plugin);
-        // The heading already brings a blank line of its own above it. If
-        // the line we are inserting after is itself blank, which happens
-        // when trimming is off and the note ends empty, that blank line is
-        // already there, so drop the heading's one.
-        if (heading && lines[fromLine].trim() === "") {
-            heading = heading.slice(1);
-        }
-        text = heading + "\n" + text;
+        text = "\n" + text;
         if (heading) {
+            // A blank line always goes between the heading and whatever is
+            // above it. That is the markdown convention for blocks (requested
+            // 2026-07-20), and it also stops a heading that begins with a
+            // divider from turning the line above it into a setext heading.
+            // If the line we are inserting after is itself blank, which
+            // happens when trimming is off and the note ends empty, that
+            // blank line is already there.
+            const breaks = lines[fromLine].trim() === "" ? "\n" : "\n\n";
+            text = breaks + heading + text;
             // the heading's own lines, under the line breaks in front of it
-            const headingLines = sectionHeading(plugin).split("\n");
-            const start = fromLine + heading.length - sectionHeading(plugin).length;
+            const headingLines = heading.split("\n");
+            const start = fromLine + breaks.length;
             written = {
                 from: { line: start, ch: 0 },
                 to: { line: start + headingLines.length - 1, ch: headingLines[headingLines.length - 1].length },
@@ -269,65 +235,6 @@ export function buildDefinitionAppend(
     if (openFrom !== -1 && needsSeparator(fromLine)) text += "\n";
 
     return { change: { from, to, text }, cursor, ...(written ? { heading: written } : {}) };
-}
-
-/**
- * Takes buildDefinitionAppend's edit and fills `body` in after the label,
- * because a conversion (issue #35) creates its definition already holding
- * the selected text.
- *
- * The label is the LAST label-shaped string in the edit's text, since an
- * optional section heading above it could contain one too. The caret,
- * which arrives sitting at the end of the label, slides along to the end
- * of the body, and stops before any blank line added after it.
- *
- * When the body spans several lines, which happens when a selection
- * spanning lines is converted (2026-08-19) and which already carries its
- * continuation indent, the caret lands at the end of the body's LAST line.
- *
- * `labelLineOffset` is which line of the edit's text the label is on. It
- * is worked out here, BEFORE the body is filled in. Once the body is
- * spliced in, a label-shaped string inside the body, say "`[^1]: x`"
- * written in a code span, would be the last one and would point the caller
- * at a continuation line instead (review A4; Jason confirmed it live on
- * 2026-09-08, where the conversion was wrongly refused as protected text).
- */
-function seedDefinitionBody(
-    definition: {
-        change: EditorChange;
-        cursor: EditorPosition;
-        heading?: TextRange;
-    },
-    footnoteId: string,
-    body: string,
-): {
-    change: EditorChange;
-    cursor: EditorPosition;
-    heading?: TextRange;
-    labelLineOffset: number;
-} {
-    const label = `${definitionLabel(footnoteId)} `;
-    const text = definition.change.text;
-    const at = text.lastIndexOf(label) + label.length;
-    const bodyLines = body.split("\n");
-    return {
-        ...definition,
-        labelLineOffset: text.slice(0, at).split("\n").length - 1,
-        change: {
-            ...definition.change,
-            text: text.slice(0, at) + body + text.slice(at),
-        },
-        cursor:
-            bodyLines.length === 1
-                ? {
-                      line: definition.cursor.line,
-                      ch: definition.cursor.ch + body.length,
-                  }
-                : {
-                      line: definition.cursor.line + bodyLines.length - 1,
-                      ch: bodyLines[bodyLines.length - 1].length,
-                  },
-    };
 }
 
 /** What planDefinitionAppend works out. Every position is a position in `final`. */
@@ -407,16 +314,19 @@ export function planDefinitionAppend(opts: {
     const middle = simulateChanges(opts.lines, opts.edits);
     const editStarts = simulatedAnchors(opts.lines, opts.edits, opts.edits.map((_, i) => i), middle);
     const ctx = contextOfLines(middle);
+    const empty = buildDefinitionAppend(ctx, opts.footnoteId, definitionNames(ctx).length === 0, opts.plugin, opts.whole);
+    // The body goes at the end of the label's line, which holds nothing
+    // after the label, and the other definitions go right under it. The
+    // line is the one the empty definition's caret is on, never one found by
+    // looking for the label: a body can hold "[^1]: x" in a code span, and
+    // the search found that instead (review A4, 2026-09-08, pin
+    // bug-seeded-body-contains-own-label).
     const body = opts.body ?? "";
-    const bodyExtraLines = body.split("\n").length - 1;
-    const seeded = seedDefinitionBody(
-        buildDefinitionAppend(ctx, opts.footnoteId, definitionNames(ctx).length === 0, opts.plugin, opts.whole),
-        opts.footnoteId,
-        body,
-    );
-    const text = seeded.change.text.split("\n");
-    text.splice(seeded.labelLineOffset + bodyExtraLines + 1, 0, ...(opts.moreDefinitionLines ?? []));
-    const change = { ...seeded.change, text: text.join("\n") };
+    const labelLine = empty.cursor.line;
+    const text = empty.change.text.split("\n");
+    const at = labelLine - empty.change.from.line;
+    text.splice(at, 1, text[at] + body, ...(opts.moreDefinitionLines ?? []));
+    const change = { ...empty.change, text: text.join("\n") };
     const append = [change];
     const final = simulateChanges(middle, append);
     // An edit's text starts after anything the append inserts right where
@@ -424,11 +334,7 @@ export function planDefinitionAppend(opts: {
     // it ends (the definition, written straight after a reference that
     // ends the note).
     const edits = editStarts.map((start, i) => {
-        const editLines = opts.edits[i].text.split("\n");
-        const end =
-            editLines.length === 1
-                ? { line: start.line, ch: start.ch + editLines[0].length }
-                : { line: start.line + editLines.length - 1, ch: editLines[editLines.length - 1].length };
+        const end = endOf(start, opts.edits[i].text);
         return {
             start: mapPosition(middle, append, start, 1, final),
             end: mapPosition(middle, append, end, -1, final),
@@ -438,8 +344,8 @@ export function planDefinitionAppend(opts: {
         changes: composeChanges(opts.lines, opts.edits, append),
         final,
         edits,
-        labelLine: seeded.cursor.line - bodyExtraLines,
-        cursor: seeded.cursor,
-        heading: seeded.heading ? [seeded.heading] : [],
+        labelLine,
+        cursor: endOf(empty.cursor, body),
+        heading: empty.heading ? [empty.heading] : [],
     };
 }

@@ -65,8 +65,7 @@ export function stillOrphanedNames(text: string, names: string[]): string[] {
 
 /**
  * Every definition name and every live reference name in `lines`, from
- * the one note reading. The two functions above used to mask the document
- * separately (review B4, 2026-09-09).
+ * the one note reading.
  *
  * Definition names come back as a map from the lowercased name to the
  * casing actually typed, and when a name is defined more than once the LAST
@@ -127,7 +126,7 @@ export function undoOrphanMessage(orphaned: string[], refs: string, textAfterUnd
     // behind rather than leaving it to the quoted name (Jason, 2026-09-11)
     // the plural can name references of several footnotes, so it speaks
     // of definitions and their references (Jason, 2026-10-22)
-    if (!one) return `The undo removed footnote definitions, but their references ${refs} are still in the note.${promise}`;
+    if (!one) return `The undo removed footnote definitions, but their references ${refs} are still in the note.`;
     return `The undo removed the footnote definition, but the footnote reference ${refs} is still in the note.${promise}`;
 }
 

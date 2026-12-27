@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { listExistingFootnoteDefinitions } from "../src/editor/doc-context";
 import { shouldJumpFromDefinitionToReference, shouldJumpFromReferenceToDefinition } from "../src/commands/navigation";
-import { removeOrphanedFootnoteReferences } from "../src/linting/rules/remove-orphaned-references";
 
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
@@ -64,8 +63,20 @@ describe("definitions inside blockquotes/callouts (C22)", () => {
         expect(doc.moves).toEqual([]);
     });
 
-    it("references whose only definition is blockquoted are not orphans", () => {
-        const doc = "> quoted[^1]\n>\n> [^1]: def\n\nplain[^1] too";
-        expect(removeOrphanedFootnoteReferences(doc)).toBe(doc);
+    it("caret on a column-0 definition whose only twin is a blockquoted duplicate label: should report, not jump", () => {
+        // No references anywhere; two definitions of "1", one blockquoted.
+        // Mirrors the pinned lone-callout case ("reports instead of jumping
+        // to itself") - a definition label is not a reference.
+        const lines = ["[^1]: first", "> [^1]: second"];
+        const doc = fakeEditor(lines, { wholeDoc: true });
+        shouldJumpFromDefinitionToReference(lines[0], { line: 0, ch: 2 }, fakePlugin, doc);
+        expect(doc.moves).toEqual([]);
+    });
+
+    it("control: column-0 duplicates correctly report (labels excluded at column 0)", () => {
+        const lines = ["[^1]: first", "[^1]: second"];
+        const doc = fakeEditor(lines, { wholeDoc: true });
+        shouldJumpFromDefinitionToReference(lines[0], { line: 0, ch: 2 }, fakePlugin, doc);
+        expect(doc.moves).toEqual([]);
     });
 });

@@ -17,7 +17,7 @@ import {
 } from "../parsing/footnote-grammar";
 import { openFootnotePopup, popupEditingAvailable } from "./footnote-popup";
 import { jumpToFootnoteDefinition } from "./navigation";
-import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor } from "../parsing/footnote-prefix";
 import { adjustFootnotePosition, cellInFrontOfPunctuationBehindCaret, cellInFrontOfTakenPunctuation, endOfWordOffset, moveCursorAndSetJumpPoint } from "../editor/cursor-motion";
 import { cellFootnotes, cellImageStarts, cellLinkLikeEndAt } from "../parsing/landing";
 import { planDefinitionAppend } from "./definition-append";
@@ -31,7 +31,7 @@ import {
 import { safeInsertionCh, simulateChanges } from "../editor/insertion-liveness";
 import { lintAfterFootnoteCreation } from "../linting/linter";
 import { maskInlineRegions, readCell } from "../parsing/cell-reading";
-import { warnTableEdgeCaretIfOutside, warnProtectedCaretIfInside } from "./press-guards";
+import { activeFootnotePrefix, warnTableEdgeCaretIfOutside, warnProtectedCaretIfInside } from "./press-guards";
 import { cellCaret, TableCellEditor } from "../editor/table-cursor";
 
 import { cursorAdvice, Opener, Reason, refusal, showNotice } from "../editor/notice";
@@ -65,7 +65,7 @@ export function refusedCreation(verdict: GateVerdict, notices: Partial<Record<Ga
 //
 // Apart from the wiring in main.ts, this module is the only place that
 // imports the linter, because creation is where the lint-on-creation
-// trigger fires. Split out of the one big commands file on 2026-08-12.
+// trigger fires.
 
 // Inserts `text` at the caret of a table cell you are actively editing.
 // It goes through the cell's own editor, so the table widget takes care of
@@ -233,8 +233,8 @@ export function referenceOrdinalAtCursor(
     doc: Editor,
     footnoteId: string,
     cursor: EditorPosition,
-    ctx: DocContext = docContext(doc),
 ): number {
+    const ctx = docContext(doc);
     const wanted = footnoteId.toLowerCase();
     let ordinal = 0;
     for (let line = 0; line <= cursor.line && line < ctx.lines.length; line++) {
@@ -260,8 +260,8 @@ export function positionAfterReference(
     doc: Editor,
     footnoteId: string,
     ordinal: number,
-    ctx: DocContext = docContext(doc),
 ): EditorPosition | null {
+    const ctx = docContext(doc);
     const wanted = footnoteId.toLowerCase();
     let seen = 0;
     for (let line = 0; line < ctx.lines.length; line++) {
@@ -518,10 +518,7 @@ export function createAutonumFootnote(
     // per-note namespace, so chapters merged into one document do not
     // collide. This reads the editor's own document, not the view's copy
     // of it, because that copy lags an edit by a tick and cannot be
-    // trusted here. The prefix is read from the frontmatter alone: joining
-    // ctx.lines built the whole document on every creation press just to
-    // read its first few lines (a performance item from the 2026-08-11
-    // review).
+    // trusted here.
     //
     // An invalid prefix stops the insertion here and now, and the notice
     // has already explained why. Nothing unprefixed is created as a
@@ -537,11 +534,8 @@ export function createAutonumFootnote(
         // reference is in the cell, refusing its definition would leave the
         // reference with none.
         if (refusedCreation(definitionAppendVerdict(plugin, doc, footnoteId, 1))) return true;
-        // The reference is written through the cell's own editor, never
-        // the main editor, because a main-editor write races the cell's
-        // write-back and corrupts the table. The definition is appended
-        // outside the table, so writing that through the main editor is
-        // safe. If the gate refuses the cell insertion, no orphaned
+        // The reference goes through the cell's own editor
+        // (dispatchCellEditIfLive says why). If the gate refuses the cell insertion, no orphaned
         // definition may be left behind.
         if (
             !insertInTableCell(cell, plugin, footnoteReference, footnoteReference.length, ctx.reading().linkLabels)
@@ -625,13 +619,6 @@ export function createMatchingFootnoteDefinition(
     doc: Editor,
     ctx?: DocContext,
 ): boolean {
-    // Create the matching definition for a footnote reference.
-
-    // The three questions, in order:
-    //   is the caret inside a footnote reference on this line?
-    //   does that reference already have a definition?
-    //   if not, create one and put the caret in it.
-    //
     // The shared lookup checks the raw line first and only then the masked
     // twin: cheap test first (performance item F1), then the masked
     // re-check that issue #41 needs, then the name re-sliced from the raw
@@ -719,9 +706,6 @@ export function createFootnoteReference(
     //stops a reference being CREATED, showing a message and leaving
     //nothing to clean up (reported 2026-08-07), but it must never stop
     //plain caret navigation.
-    // footnotePrefixFromEditor stops reading at the closing frontmatter
-    // fence. The old doc.getValue() built the whole document on every
-    // press (the half of performance item F1 this path had missed).
     const resolvePrefix = () =>
         plugin.settings.enableFootnotePrefix
             ? activeFootnotePrefix(plugin, footnotePrefixFromEditor(doc))
@@ -750,9 +734,7 @@ export function createFootnoteReference(
         }
         const prefix = resolvePrefix();
         if (prefix === null) return true;
-        // Written through the cell's own editor, never the main editor,
-        // because a main-editor write races the cell's write-back and
-        // corrupts the table. The caret lands inside the brackets and
+        // The caret lands inside the brackets and
         // focus stays in the cell, ready for you to type the name.
         insertInTableCell(cell, plugin, referenceText(prefix), 2 + prefix.length, ctx.reading().linkLabels);
         return true;

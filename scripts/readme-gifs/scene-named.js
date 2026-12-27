@@ -6,7 +6,7 @@
         const line = "Smith disputes the counting method, but the trend holds across all three seasons.";
         await G.setNote("# Field notes\n\n" + line, { line: 2, ch: line.indexOf("method") + 3 });
         await G.sleep(600);
-        G.startRecording("named", 8, "editor", 400);
+        G.startRecording("named", 400);
         await G.sleep(900);
         await G.press(S.NAMED, ["Alt", "-"], "Named footnote (insert / navigate)");
         if (!(await G.waitFor(() => G.caretLine().includes("[^]")))) throw new Error("named skeleton did not appear");

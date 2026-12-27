@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clipboardEvent } from "./helpers/clipboard-event";
 import { fakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
@@ -15,26 +16,6 @@ import { carriedInputHandler, handleCut, handlePaste, resetCarryRegister, wrapCl
 // at the end of the restored text. It compares texts, so it works the same
 // for the paste event, the phone's Paste command, and the phone keyboard's
 // clipboard history.
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 type Pos = { line: number; ch: number };
 

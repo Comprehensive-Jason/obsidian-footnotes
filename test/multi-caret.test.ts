@@ -38,19 +38,7 @@ function fakeEditor(lines: string[], carets: EditorPosition[]): FakeEditor {
 type Settings = Partial<FootnotePlugin["settings"]>;
 
 function fakePlugin(doc: FakeEditor, settings: Settings = {}): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...settings,
-        },
-        doc,
-    );
+    return sharedFakePlugin(settings, doc);
 }
 
 beforeEach(() => {

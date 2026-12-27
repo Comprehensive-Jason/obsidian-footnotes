@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { clipboardEvent } from "./helpers/clipboard-event";
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
@@ -23,36 +24,12 @@ const headings = [["# Footnotes"], ["%% footnotes %%"], ["## `Notes`"]];
 
 function settings(heading: string) {
     return {
-        insertAtEndOfWord: false,
-        enablePopupEditor: false,
-        enableFootnotePrefix: false,
         enableFootnoteSectionHeading: true,
         footnoteSectionHeading: heading,
         enableRemoveBlankLastLines: true,
-        lintOnFootnoteCreation: false,
         carryFootnotesOnCopy: true,
         removeEmptySectionHeading: true,
     };
-}
-
-/** A clipboard event holding `text`, recording what a cut writes into it. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
 }
 
 function editor(lines: string[], from: { line: number; ch: number }, to = from) {

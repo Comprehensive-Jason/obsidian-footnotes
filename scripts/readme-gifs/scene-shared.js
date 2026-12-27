@@ -54,12 +54,12 @@
         }
     };
 
-    /** Open the popup for a footnote created or visited by `id`, type into it, close it with the same key. */
-    S.popupRoundTrip = async (id, keys, text) => {
+    /** Open the popup for a footnote created or visited by `id`, type into it, close it with the same key. `before` and `after` are the pauses around the typing, in ms. */
+    S.popupRoundTrip = async (id, keys, text, { before = 500, after = 900 } = {}) => {
         if (!(await G.waitFor(G.popupOpen))) throw new Error("popup did not open");
-        await G.sleep(500);
+        await G.sleep(before);
         if (text) await G.typePopup(text, S.P);
-        await G.sleep(900);
+        await G.sleep(after);
         await G.press(id, keys, "Same hotkey: back to the text");
         if (!(await G.waitFor(G.popupGone))) throw new Error("popup did not close");
         // the next edit waits for the popup's saves to land (see G.diskQuiet)

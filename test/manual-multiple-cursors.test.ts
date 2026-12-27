@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { EditorPosition } from "obsidian";
 
 import { noticed, resetNotices } from "./helpers/notices";
@@ -47,27 +47,11 @@ function fakePlugin(
     doc: FakeEditor,
     overrides: Partial<FootnotePlugin["settings"]> = {},
 ): FootnotePlugin {
-    return sharedFakePlugin(
-        {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
-            ...overrides,
-        },
-        doc,
-    );
+    return sharedFakePlugin(overrides, doc);
 }
 
 beforeEach(() => {
     resetNotices();
-});
-afterEach(() => {
-    vi.unstubAllGlobals();
 });
 
 describe("the creation lint after a multi-caret numbered press", () => {
@@ -110,17 +94,6 @@ describe("the creation lint after a multi-caret numbered press", () => {
         // definition, ready for typing
         expect(doc.cursor).toEqual({ line: 3, ch: "[^1]: ".length });
     });
-
-    // The sheet's parenthetical says the numbering comes out the other way
-    // round: "the fixture's [^5] becomes [^1], the new references [^2]".
-    // That is not what happens with the sheet's own fixture, because
-    // reindex numbers footnotes by where their FIRST reference appears and
-    // the sheet puts its [^5] on a line BELOW the caret line. So the new
-    // references are first and take number 1. (The wording would be right
-    // if the [^5] sat on the caret line, ahead of the carets, which is the
-    // shape test/multi-caret.test.ts uses.) Left red on purpose for Jason
-    // to rule on: either the sheet's sentence is reworded, or the fixture
-    // moves its [^5] above the carets.
 
     it("full parity with a single-caret press: same landing, same step count", async () => {
         const many = caretEditor(lines, carets);

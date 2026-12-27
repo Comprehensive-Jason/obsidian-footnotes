@@ -17,13 +17,13 @@ import { fakeEditor } from "./helpers/fake-editor";
 
 describe("footnotePrefixFromEditor", () => {
     const cases: string[][] = [
-        [["---", "footnote-prefix: 2.", "---", "body"], []],
-        [["---", 'footnote-prefix: "5."', "---", "body"], []],
-        [["---", "title: x", "...", "body"], []],
-        [["no frontmatter", "footnote-prefix: 9."], []],
-        [["---", "unclosed frontmatter", "footnote-prefix: 3."], []],
-        [["---\r", "footnote-prefix: 4.\r", "---\r", "crlf body"], []],
-    ].map(([lines]) => lines);
+        ["---", "footnote-prefix: 2.", "---", "body"],
+        ["---", 'footnote-prefix: "5."', "---", "body"],
+        ["---", "title: x", "...", "body"],
+        ["no frontmatter", "footnote-prefix: 9."],
+        ["---", "unclosed frontmatter", "footnote-prefix: 3."],
+        ["---\r", "footnote-prefix: 4.\r", "---\r", "crlf body"],
+    ];
 
     it("matches footnotePrefix on every note shape", () => {
         for (const lines of cases) {

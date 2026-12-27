@@ -75,13 +75,20 @@ function modalWith(options: {
 describe("SetFootnotePrefixModal.submit", () => {
     beforeEach(resetNotices);
 
-    it("refuses an invalid prefix inline without writing", async () => {
+    const Characters = 'The footnote prefix can\'t contain spaces, backticks, brackets, or "#".';
+    it.each([
+        ["a b", Characters],
+        ["a[b", Characters],
+        ["a#b", Characters],
+        ["10", "The footnote prefix can't end in a number. Its footnotes would be indistinguishable from plain numbered ones."],
+    ])("refuses %j on the modal's own line, writes nothing, and stays open", async (value, problem) => {
         const { modal, problems, frontmatters } = modalWith({});
-        modal.value = "a b";
+        modal.value = value;
         await modal.submit();
-        expect(problems).toHaveLength(1);
-        expect(problems[0]).toContain("can't contain");
+        expect(problems).toEqual([problem]);
+        expect(modal.close).not.toHaveBeenCalled();
         expect(frontmatters).toEqual([]);
+        expect(messages()).toEqual([]);
     });
 
     it("writes a valid prefix, closes, and confirms", async () => {

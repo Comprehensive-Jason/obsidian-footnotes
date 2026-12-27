@@ -42,18 +42,16 @@ export interface TableCellEditor {
  * Editing the document while that is true races the little editor's
  * write-back into the note, which is the corruption family from issue #28.
  * Callers therefore wait, write somewhere else, or skip.
- *
- * One shared check; the same test used to be pasted in three places (E9).
  */
 export function nestedSubEditorOwnsFocus(editor: Editor): boolean {
+    return focusedInside(editor) !== null;
+}
+
+/** The element inside the main editor that has the focus, or null when the main editor itself, or something outside it, has it. */
+function focusedInside(editor: Editor): Element | null {
     const cm = (editor as EditorWithCm).cm;
     const active = cm?.contentDOM.ownerDocument.activeElement;
-    return !!(
-        cm &&
-        active &&
-        active !== cm.contentDOM &&
-        cm.contentDOM.contains(active)
-    );
+    return cm && active && active !== cm.contentDOM && cm.contentDOM.contains(active) ? active : null;
 }
 
 /**
@@ -162,11 +160,8 @@ export function cellSelection(cell: TableCellEditor): { from: number; to: number
 export function activeTableCellEditor(editor: Editor): TableCellEditor | null {
     const cm = (editor as EditorWithCm).cm;
     if (!cm) return null;
-    const active = cm.contentDOM.ownerDocument.activeElement;
-    if (!active || active === cm.contentDOM || !cm.contentDOM.contains(active)) {
-        return null;
-    }
-    if (!active.closest("td, th")) return null;
+    const active = focusedInside(editor);
+    if (!active?.closest("td, th")) return null;
     const EditorViewClass = cm.constructor as unknown as {
         findFromDOM?: (el: HTMLElement) => TableCellEditor | null;
     };
@@ -219,11 +214,8 @@ export function resolveTableCellCursor(editor: Editor): EditorPosition | null {
     if (!cm || !cm.posAtDOM) return null;
 
     // this only matters while an editor nested inside the main one has focus
-    const doc = cm.contentDOM.ownerDocument;
-    const active = doc.activeElement;
-    if (!active || active === cm.contentDOM || !cm.contentDOM.contains(active)) {
-        return null;
-    }
+    const active = focusedInside(editor);
+    if (!active) return null;
 
     const td = active.closest("td, th");
     const table = active.closest("table");
@@ -337,8 +329,7 @@ export function isTableDelimiterRow(lineText: string): boolean {
  * The caret a command should act on. When `cell` is set, that is the caret
  * inside the cell being edited, translated into a position in the note (the
  * main editor's own caret is stale then - see resolveTableCellCursor).
- * Otherwise it is simply the main editor's caret. One place spells that
- * fallback out; it used to be written inline at five call sites.
+ * Otherwise it is simply the main editor's caret.
  */
 export function resolvedCaret(doc: Editor, cell: TableCellEditor | null): EditorPosition {
     return (cell ? resolveTableCellCursor(doc) : null) ?? doc.getCursor();

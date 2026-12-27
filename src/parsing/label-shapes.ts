@@ -31,11 +31,11 @@ const DefinitionStart = /^ {0,3}\[\^([^[\]\s]+)\]:/;
 // and then its delimiter lines carry these markers too.
 //
 // Each ">" marker owns one optional space after it, and the NEXT marker may
-// sit up to 3 further spaces in. That is the same walk blockquoteDepth
-// does. The old pattern, /^(?: {0,3}>)+ ?/, did not eat the space that
-// belongs to each marker, so a perfectly legal ">    > [^1]: x" (the gap of
-// 4 being the marker's own space plus 3 of indent) lost its second marker,
-// and the label behind it went invisible (2026-08-11 review, bug #5).
+// sit up to 3 further spaces in. The old pattern, /^(?: {0,3}>)+ ?/, did
+// not eat the space that belongs to each marker, so a perfectly legal
+// ">    > [^1]: x" (the gap of 4 being the marker's own space plus 3 of
+// indent) lost its second marker, and the label behind it went invisible
+// (2026-08-11 review, bug #5).
 export const BlockquotePrefix = /^(?: {0,3}> ?)+/;
 
 /**
@@ -97,10 +97,6 @@ export interface DefinitionLabel {
  *
  * The label's positions work on either twin, because masking never changes
  * a line's length. Null when the masked line carries no label.
- *
- * (rename-footnote keeps a variant of its own that checks the raw line
- * first: it needs the RAW label's positions before the masked twin exists,
- * and only then confirms against the twin that the label is live.)
  */
 export function definitionLabelWithName(line: string, masked: string) {
     const label = definitionLabelIn(masked);
@@ -174,7 +170,7 @@ export function definitionLabelWithName(line: string, masked: string) {
  * already has it: the result gate asks about a few lines of a long note
  * (result-gate.ts).
  */
-export function labelShapedLines(lines: string[], range?: { from: number; to: number }, reading: NoteReading = readNote(lines)): { line: number; name: string; underlined: boolean }[] {
+export function labelShapedLines(lines: readonly string[], range?: { from: number; to: number }, reading: NoteReading = readNote(lines)): { line: number; name: string; underlined: boolean }[] {
     const found: { line: number; name: string; owner: Definition | null }[] = [];
     const first = Math.max(0, range?.from ?? 0);
     const last = Math.min(lines.length, range?.to ?? lines.length);
@@ -237,11 +233,10 @@ export function labelShapedLines(lines: string[], range?: { from: number; to: nu
 function besideWithBlankAbove(lines: readonly string[], reading: NoteReading, labels: readonly { line: number; owner: Definition | null }[]): Set<number> {
     const beside = new Set<number>();
     if (labels.length === 0) return beside;
-    const blankFor = (i: number) => (QuoteMarkers.exec(lines[i])?.[1] ?? "").trimEnd();
     const shared: string[] = [];
     let next = 0;
     for (const label of labels) {
-        shared.push(...lines.slice(next, label.line), blankFor(label.line));
+        shared.push(...lines.slice(next, label.line), blankLineAbove(lines[label.line]));
         next = label.line;
     }
     shared.push(...lines.slice(next));
@@ -253,7 +248,7 @@ function besideWithBlankAbove(lines: readonly string[], reading: NoteReading, la
         const blocksAbove = (reading.lineBlocks[label.line - 1] ?? "").replace(/\^/g, "");
         const made = blocksAbove === (sharedReading.lineBlocks[at - 2] ?? "").replace(/\^/g, "") && /^(?:(?:footnoteDefinition|blockquote) )*paragraph$/.test(blocksAbove)
             ? sharedReading.labelOn(at)
-            : readNote([...lines.slice(0, label.line), blankFor(label.line), ...lines.slice(label.line)]).labelOn(label.line + 1);
+            : readNote([...lines.slice(0, label.line), blankLineAbove(lines[label.line]), ...lines.slice(label.line)]).labelOn(label.line + 1);
         if (made !== null && label.owner !== null && made.container.footnotes <= label.owner.container.footnotes) beside.add(label.line);
     });
     return beside;
@@ -313,8 +308,7 @@ function underlinedAt(reading: NoteReading, lines: readonly string[], i: number)
  * line in a quote, as fix-lazy writes it).
  */
 function headingWithBlankAbove(lines: readonly string[], i: number): boolean {
-    const markers = (QuoteMarkers.exec(lines[i])?.[1] ?? "").trimEnd();
-    const trial = readNote([...lines.slice(0, i), markers, ...lines.slice(i)]);
+    const trial = readNote([...lines.slice(0, i), blankLineAbove(lines[i]), ...lines.slice(i)]);
     // in the trial the label is on line i + 1 and the line under it on i + 2
     const own = ownBlock(trial.lineBlocks[i + 1]);
     return !trial.labelLines[i + 1] && /^\^heading\d$/.test(own) && ownBlock(trial.lineBlocks[i + 2]) === own.slice(1);
@@ -358,12 +352,15 @@ export function underlinedLazyLabelNames(lines: string[]): string[] {
 const UnderlineShaped = /^[\s>]*(?:=+|-+)\s*$/;
 
 /**
- * The blockquote markers in front of a label line. Inside a quote, a line
- * holding nothing but those same ">" markers is what counts as a blank
- * line, so the trial's blank line copies them, as fix-lazy's does
- * (src/linting/rules/fix-lazy-definitions.ts).
+ * The blank line that goes in above `line`. Inside a quote, a line holding
+ * nothing but the same ">" markers is what counts as a blank line, so it
+ * copies them (checked against the real app, ground truth 2026-09-09).
+ * fix-lazy writes this line (src/linting/rules/fix-lazy-definitions.ts), and
+ * the trials here read the note with it, so both must be the same.
  */
-const QuoteMarkers = /^ {0,3}((?:>[ \t]?)*)/;
+export function blankLineAbove(line: string): string {
+    return (/^ {0,3}((?:>[ \t]?)*)/.exec(line)?.[1] ?? "").trimEnd();
+}
 
 /**
  * The containers in one line's entry of lineBlocks, outermost first,
@@ -387,7 +384,7 @@ function ownBlock(blocks: string | undefined): string {
  * underline under it is not here (underlinedDefinitionLabelLines).
  * `range` and `reading` as for labelShapedLines.
  */
-export function lazyDefinitionLabelLines(lines: string[], range?: { from: number; to: number }, reading?: NoteReading): number[] {
+export function lazyDefinitionLabelLines(lines: readonly string[], range?: { from: number; to: number }, reading?: NoteReading): number[] {
     return labelShapedLines(lines, range, reading)
         .filter((label) => !label.underlined)
         .map((label) => label.line);

@@ -4,7 +4,7 @@
 // client drives both. Keys and clicks sent this way are the trusted kind, the
 // same as a person's, unlike events a script makes up inside the page.
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One connection to one page (a window, a popped-out window, a web view). */
 export class Page {

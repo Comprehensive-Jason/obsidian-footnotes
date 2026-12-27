@@ -8,7 +8,7 @@
 // repeated and a disagreement reproduced.
 
 /** A small fast seeded random source (mulberry32); returns floats in [0, 1). */
-function rng(seed) {
+export function rng(seed) {
     let a = seed >>> 0;
     return () => {
         a = (a + 0x6d2b79f5) >>> 0;

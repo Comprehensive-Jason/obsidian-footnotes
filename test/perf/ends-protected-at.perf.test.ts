@@ -9,8 +9,7 @@ import { docContext } from "../../src/editor/doc-context";
 // Timing pin for review B2 (2026-09-09): the definition append's walk up
 // from EOF, when the note ends inside an unclosed fence, comment, or math
 // block, used to re-slice and re-scan the prefix once per line - quadratic
-// on a long note with the opener near the top. scanDocument now records
-// endsProtectedAt during its one walk. Under test/perf/ (excluded from the
+// on a long note with the opener near the top. Under test/perf/ (excluded from the
 // Stryker dry run, whose instrumented code is several times slower); the
 // equivalence proof against the old prefix probe lives in
 // test/hunt/spec-ends-protected-at.

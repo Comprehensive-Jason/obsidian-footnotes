@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { evalRead, obsidian, VAULT_NAME } from "../obsidian-cli.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // this folder lives at <repo>/scripts/readme-gifs, and the repo is the
@@ -29,18 +30,9 @@ const out = resolve(opt("--out", join(REPO, "README", `${scene}.gif`)));
 const width = Number(opt("--width", "800"));
 const fps = Number(opt("--fps", "10"));
 
-// every CLI call names the vault: the CLI otherwise follows whichever vault
-// window is focused, and a run with the personal vault in front would
-// create the scratch note THERE (it did once, 2026-09-08 - an 11-byte
-// placeholder, removed)
-const VAULT_NAME = "Obsidian-Plugin-Sandbox";
-const ob = (...a) => execFileSync("Obsidian.com", [`vault=${VAULT_NAME}`, ...a], { encoding: "utf8" }).trim();
+const ob = (...a) => obsidian(a);
 const evalIn = (code) => ob("eval", `code=${code}`);
-const readJson = (code) => {
-    const o = evalIn(`JSON.stringify(${code})`);
-    const m = o.match(/^=>\s?([\s\S]*)$/);
-    return JSON.parse(m ? m[1] : o);
-};
+const readJson = (code) => JSON.parse(evalRead(`JSON.stringify(${code})`));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const vaultName = readJson("app.vault.getName()");
@@ -124,7 +116,7 @@ if (state.still) {
 }
 console.log(`captured ${state.count} frames, region ${JSON.stringify(state.rect)}`);
 
-// 3. frames out of the vault, into the scratchpad
+// 3. frames out of the vault, into .frames beside this script
 const src = join(VAULT, state.dir);
 const work = join(here, ".frames", scene);
 rmSync(work, { recursive: true, force: true });

@@ -38,12 +38,7 @@ import { InsideLinkNotice, MultiCaretLinkNotice, MultiCaretProtectedNotice, Prot
 
 const Settings: Partial<FootnotePlugin["settings"]> = {
     insertAtEndOfWord: true,
-    enablePopupEditor: false,
-    enableFootnotePrefix: false,
-    enableFootnoteSectionHeading: false,
-    footnoteSectionHeading: "",
     enableRemoveBlankLastLines: true,
-    lintOnFootnoteCreation: false,
 };
 
 type Press = (plugin: FootnotePlugin) => Promise<void>;
@@ -65,9 +60,6 @@ async function pressAtCarets(press: Press, lines: string[], chs: number[]) {
 beforeEach(() => {
     resetNotices();
 });
-
-// Each note, with the caret's column inside the bracketed word.
-const Shapes = [{ shape: "a shortcut reference link [text]", lines: ["see [text] now", "", "[text]: http://u"], ch: 6 }];
 
 describe("a press on the last word of a bare [sic] lands inside the brackets", () => {
     const lines = ["see [sic] now"];
@@ -96,7 +88,9 @@ describe("a press on the last word of a bare [sic] lands inside the brackets", (
     });
 });
 
-describe.each(Shapes)("a press on the last word of $shape", ({ lines, ch }) => {
+describe("a press on the last word of a shortcut reference link [text]", () => {
+    const lines = ["see [text] now", "", "[text]: http://u"];
+    const ch = 6; // inside the bracketed word
     it("the numbered key refuses with the link notice", async () => {
         const doc = await pressOnce(insertAutonumFootnote, lines, ch);
         expect(doc.lines).toEqual(lines);

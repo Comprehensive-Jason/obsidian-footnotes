@@ -25,7 +25,7 @@
 
         await G.setNote(body, { line: 2, ch: 0 });
         await G.sleep(600);
-        G.startRecording("multicursor", 8, "editor", 480);
+        G.startRecording("multicursor", 480);
         await G.sleep(400);
 
         // 1. numbered: one [^1] at every caret, one definition

@@ -1,5 +1,5 @@
 import { holdBack, rulePasses } from "../rule-gate";
-import { footnotePrefixProblem } from "../../parsing/footnote-prefix";
+import { validPrefix } from "../../parsing/footnote-prefix";
 import { computeNextFootnoteNumber } from "../../parsing/footnote-grammar";
 
 import { rewriteDocument } from "../rewrite-document";
@@ -41,7 +41,7 @@ import { FootnoteRule } from "../rule";
  * such a run before it reaches this point.
  */
 export function applyFootnotePrefix(markdown: string, prefix: string): string {
-    if (!prefix || footnotePrefixProblem(prefix) !== null) return markdown;
+    if (!validPrefix(prefix)) return markdown;
     const prefixFolded = prefix.toLowerCase();
 
     // The note reading says which references are live and where, read with

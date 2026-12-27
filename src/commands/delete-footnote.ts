@@ -13,9 +13,8 @@ import { runOutsideTableCell } from "../editor/table-cursor";
 import { replaceMinimal } from "../editor/write-back";
 import { noticeLintAlerts } from "../linting/lint-alerts";
 import { withEmptySectionHeadingRemoved } from "../linting/linter";
-import { footnoteMenuSection } from "./footnote-menu-section";
 import { withEditableEditor } from "./insert-or-navigate-footnotes";
-import { renameTargetAtCursor, renameTargetInSelection } from "./rename-footnote";
+import { addFootnoteMenuItem, pointedFootnote } from "./rename-footnote";
 
 // Deleting a footnote everywhere (T4 of the 2026-09 feature round; Jason's
 // rulings 2026-09-19 to 2026-09-21).
@@ -249,16 +248,7 @@ export async function deleteFootnote(plugin: FootnotePlugin) {
         plugin,
         (doc) => {
             runOutsideTableCell(doc, (cursorPosition) => {
-                const selection = doc.listSelections()[0];
-                const collapsed =
-                    selection.anchor.line === selection.head.line &&
-                    selection.anchor.ch === selection.head.ch;
-                // the rename command's resolvers find the footnote under a
-                // caret or a selection; they are about the caret, not the
-                // rename, so this command shares them
-                const target = collapsed
-                    ? renameTargetAtCursor(doc, cursorPosition)
-                    : renameTargetInSelection(doc, selection.anchor, selection.head);
+                const target = pointedFootnote(doc, cursorPosition);
                 if (target === null) {
                     showNotice(DeleteTargetNotice, 8000);
                     return;
@@ -309,23 +299,5 @@ export async function deleteFootnote(plugin: FootnotePlugin) {
  * phone's route is the toolbar icon.
  */
 export function registerDeleteFootnoteMenu(plugin: FootnotePlugin) {
-    plugin.registerEvent(
-        plugin.app.workspace.on("editor-menu", (menu, editor, info) => {
-            if (!(info instanceof MarkdownView)) return;
-            const selection = editor.listSelections()[0];
-            const target = renameTargetInSelection(editor, selection.anchor, selection.head);
-            if (target === null) return;
-            const section = footnoteMenuSection(menu);
-            menu.addItem((item) =>
-                item
-                    .setTitle("Delete footnote everywhere")
-                    .setIcon("footnote-delete")
-                    .setSection(section)
-                    .setWarning(true)
-                    .onClick(() => {
-                        void deleteFootnote(plugin);
-                    }),
-            );
-        }),
-    );
+    addFootnoteMenuItem(plugin, (item) => item.setTitle("Delete footnote everywhere").setIcon("footnote-delete").setWarning(true), deleteFootnote);
 }

@@ -6,7 +6,6 @@ import { fakePlugin as sharedFakePlugin } from "./helpers/fake-plugin";
 
 import FootnotePlugin from "../src/main";
 import {
-    countEmptyFootnoteReferences,
     invalidFootnoteNames,
     noticeLintAlerts,
     orphanSafePrefixFor,
@@ -36,28 +35,6 @@ beforeEach(() => {
 const messageShown = (text: string) => messages().includes(text);
 const anyMessageContaining = (part: string) =>
     messages().some((text) => text.includes(part));
-
-describe("countEmptyFootnoteReferences", () => {
-    it("counts every [^] occurrence, per line and per needle", () => {
-        expect(countEmptyFootnoteReferences("a [^] b [^]\n[^] c")).toBe(3);
-    });
-
-    it("ignores [^] inside protected text", () => {
-        expect(
-            countEmptyFootnoteReferences("```\n[^]\n```\nlive [^] here"),
-        ).toBe(1);
-    });
-
-    it("counts the bare-prefix placeholder only when a prefix is given", () => {
-        expect(countEmptyFootnoteReferences("x [^3.] y", "3.")).toBe(1);
-        expect(countEmptyFootnoteReferences("x [^3.] y")).toBe(0);
-    });
-
-    it("has no secret default needle", () => {
-        // the prefix default is "" - a mutated default would count this
-        expect(countEmptyFootnoteReferences("a [^Stryker was here!] b")).toBe(0);
-    });
-});
 
 describe("orphanSafePrefixFor", () => {
     const withPrefix = '---\nfootnote-prefix: "3."\n---\nbody';

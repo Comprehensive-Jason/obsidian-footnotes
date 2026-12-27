@@ -29,10 +29,9 @@ describe("a code span that wraps across lines", () => {
 
     it("a whole line inside the span is protected, and the closer line is not", () => {
         const lines = ["a `one", "two[^7]", "three` b"];
-        const scan = readNote(lines);
-        expect(scan.protectedLines).toEqual([false, true, false]);
-        // the span is open at the start of the two lines after its opener
         const reading = readNote(lines);
+        expect(reading.protectedLines).toEqual([false, true, false]);
+        // the span is open at the start of the two lines after its opener
         expect(lines.map((_, i) => reading.regionOpenAt(i))).toEqual([false, true, true]);
     });
 

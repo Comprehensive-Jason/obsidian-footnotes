@@ -9,8 +9,8 @@ import { NoteReading, readNote, type ReferenceOccurrence } from "./note-reading"
 // around it.
 //
 // It imports nothing from the editor or the plugin, so the lint rules and
-// the command cascade can both import it without the circular imports the
-// old all-in-one file forced on them (split 2026-08-11).
+// the command cascade can both import it without importing each other in
+// a circle.
 
 /**
  * Whether the character at `index` is escaped by a backslash, meaning an
@@ -95,6 +95,19 @@ export function quotedReference(name: string): string {
 /** The definition label as an alert quotes it when the LABEL LINE is the thing to fix: `"[^name]:"`. */
 export function quotedDefinitionLabel(name: string): string {
     return `"[^${name}]:"`;
+}
+
+/**
+ * Each of `names` once, in the order given and spelled as first written.
+ * Upper and lower case are the same name, as they are to Obsidian.
+ */
+export function uniqueNames(names: Iterable<string>): string[] {
+    const first = new Map<string, string>();
+    for (const name of names) {
+        const folded = name.toLowerCase();
+        if (!first.has(folded)) first.set(folded, name);
+    }
+    return [...first.values()];
 }
 
 export function isValidFootnoteName(name: string): boolean {

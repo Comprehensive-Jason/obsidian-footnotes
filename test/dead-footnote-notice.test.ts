@@ -18,10 +18,6 @@ import { DeadFootnoteNotice, ProtectedCreationNotice } from "./helpers/toasts";
 beforeEach(resetNotices);
 
 describe("the notice for a creation Obsidian would not read as a footnote", () => {
-    it("says so in its own words", () => {
-        expect(DeadFootnoteNotice).toBe("No footnote was created: Obsidian wouldn't read it as a footnote here.");
-    });
-
     it("is what a press refused for the reason dead shows", () => {
         expect(refusedCreation({ pass: false, reason: "dead", check: 6, detail: "" })).toBe(true);
         expect(messages()).toEqual([DeadFootnoteNotice]);

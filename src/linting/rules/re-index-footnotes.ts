@@ -1,6 +1,6 @@
 import { holdBack, rulePasses } from "../rule-gate";
-import { footnotePrefixProblem } from "../../parsing/footnote-prefix";
-import { nameForBody } from "../../parsing/footnote-grammar";
+import { validPrefix } from "../../parsing/footnote-prefix";
+import { nameForBody, uniqueNames } from "../../parsing/footnote-grammar";
 import { definitionLabelIn } from "../../parsing/label-shapes";
 import { Definition, NoteReading } from "../../parsing/note-reading";
 import { movedDefinitions, rewriteDocument } from "../rewrite-document";
@@ -111,18 +111,9 @@ export interface ReindexOptions {
  * 2026-09-16: the slot went unused and the real footnotes started at 2).
  */
 function referenceAppearanceOrder(reading: NoteReading, lineCount: number): string[] {
-    const order: string[] = [];
-    const seen = new Set<string>();
-    for (let i = 0; i < lineCount; i++) {
-        for (const { name } of reading.referencesOn(i)) {
-            const id = name.toLowerCase();
-            if (!seen.has(id)) {
-                seen.add(id);
-                order.push(id);
-            }
-        }
-    }
-    return order;
+    const names: string[] = [];
+    for (let i = 0; i < lineCount; i++) names.push(...reading.referencesOn(i).map(({ name }) => name));
+    return uniqueNames(names).map((name) => name.toLowerCase());
 }
 
 /**
@@ -183,17 +174,14 @@ export function reindexFootnotes(markdown: string, options: ReindexOptions = {})
 
 function reindexOnce(
     markdown: string,
-    options: ReindexOptions = {},
+    options: ReindexOptions,
 ): string {
     const renumberNamed = options.renumberNamedFootnotes ?? false;
     const nameNumbered = options.nameNumberedFootnotes ?? false;
     // The namespace prefix. It is written out with the case the user gave
     // it, but matched without regard to case, since footnote names are
     // compared that way everywhere.
-    const prefixOut =
-        options.prefix && footnotePrefixProblem(options.prefix) === null
-            ? options.prefix
-            : "";
+    const prefixOut = validPrefix(options.prefix ?? "");
     const prefixFolded = prefixOut.toLowerCase();
     const isPrefixedNumbered = (name: string) =>
         prefixFolded !== "" &&

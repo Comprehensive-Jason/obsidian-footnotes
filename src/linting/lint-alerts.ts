@@ -1,5 +1,5 @@
 import type FootnotePlugin from "../main";
-import { footnotePrefix, footnotePrefixProblem } from "../parsing/footnote-prefix";
+import { footnotePrefix, validPrefix } from "../parsing/footnote-prefix";
 import { labelShapedLines, underlinedLazyLabelNames } from "../parsing/label-shapes";
 import { normalizeEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
@@ -11,6 +11,7 @@ import {
     quotedReference,
     referenceShapes,
     referenceText,
+    uniqueNames,
 } from "../parsing/footnote-grammar";
 import { configuredSectionHeading, heldByTheLint, lastLintHeldBack, lintOptionsFromSettings, sectionHeadingProblem } from "./linter";
 import { labelInsideTable } from "./rewrite-document";
@@ -48,7 +49,6 @@ import {
 // An alert only reports; it never changes the note, so it is not a lint
 // rule. The 2026-08-07 mandate that rules stay independent of each other is
 // about the chain of rules that rewrite the text, which lives in linter.ts.
-// This file was split out of linter.ts on 2026-08-12.
 
 /**
  * How many unnamed footnote references the note has, outside code and
@@ -125,8 +125,7 @@ export function orphanSafePrefixFor(
     markdown: string,
 ): string {
     if (!plugin.settings.enableFootnotePrefix) return "";
-    const prefix = footnotePrefix(markdown);
-    return prefix && footnotePrefixProblem(prefix) === null ? prefix : "";
+    return validPrefix(footnotePrefix(markdown));
 }
 
 // Unlike the orphan and duplicate alerts, this one is not tied to a
@@ -457,8 +456,7 @@ function noticeSectionHeadingNotAdded(plugin: FootnotePlugin, markdown: string) 
 // (lastLintHeldBack), since a lint the gate passed whole held nothing.
 function heldChanges(plugin: FootnotePlugin, markdown: string): string[] {
     if (!lastLintHeldBack(markdown)) return [];
-    const heading = configuredSectionHeading(plugin);
-    const held = heldByTheLint(markdown, lintOptionsFromSettings(plugin, sectionHeadingProblem(heading) === null ? heading : "", markdown));
+    const held = heldByTheLint(markdown, lintOptionsFromSettings(plugin, headingTheMoveUses(plugin), markdown));
     return [
         ...(held.get("punctuation") ?? []).map(quotedName),
         ...(held.get("prefix") ?? []).map(quotedName),
@@ -536,26 +534,19 @@ function noticeDuplicateDefinitions(
 export function invalidFootnoteNames(lines: string[]): string[] {
     const reading = readNote(lines);
     const names: string[] = [];
-    const seen = new Set<string>();
-    const consider = (name: string) => {
-        const folded = name.toLowerCase();
-        if (seen.has(folded) || footnoteNameProblem(name) === null) return;
-        seen.add(folded);
-        names.push(name);
-    };
     for (let i = 0; i < lines.length; i++) {
         if (!lines[i].includes("[^")) continue;
         // the live references, and the names holding a space, which only
         // their shape shows, in the order they stand on the line
         const spaced = referenceShapes(lines[i], reading.maskedLine(i)).filter(({ name }) => /\s/.test(name));
-        for (const { name } of [...reading.referencesOn(i), ...spaced].sort((a, b) => a.start - b.start)) consider(name);
+        for (const { name } of [...reading.referencesOn(i), ...spaced].sort((a, b) => a.start - b.start)) names.push(name);
     }
     // every definition's name, wherever it sits: a quoted one used to go
     // unchecked because only column-0 blocks were read (Kimi sweep
     // 2026-09-13), and one in a list item counts the same (Jason's ruling
     // 1, option a, 2026-10-03)
-    for (const definition of reading.definitions) consider(definition.name);
-    return names;
+    for (const definition of reading.definitions) names.push(definition.name);
+    return uniqueNames(names.filter((name) => footnoteNameProblem(name) !== null));
 }
 
 function noticeInvalidNames(lines: string[]) {
@@ -588,7 +579,7 @@ function noticeInvalidNames(lines: string[]) {
  * Obsidian's 1,024-character look-ahead is one: Obsidian reads it as more
  * of the long footnote, so its "[^2]" sits inside that footnote's text.
  * What the user meant is a footnote beside the long one, and the alert
- * that helps is the lazy-label one, "Add a blank line above it". This
+ * that helps is the lazy-label one, "Put a blank line above it". This
  * alert used to say a footnote was nested in the long one as well (hunt
  * 2026-10-08, cycle 7, cluster Y7; pin bug-nested-alert-on-lazy-label).
  * A reference after the label on its line still counts.
@@ -709,9 +700,6 @@ function noticeNestedFootnotes(lines: string[]) {
     );
 }
 
-// Every way of starting a lint calls this with the text as it stands AFTER
-// the lint, so the alerts speak whether or not any rule changed anything.
-//
 function noticeCommentedDefinitions(markdown: string) {
     const names = commentedDefinitionNames(markdown);
     if (names.length === 0) return;
@@ -735,16 +723,11 @@ export function definitionsInsideTableNames(markdown: string): string[] {
     const lines = normalizeEol(markdown).text.split("\n");
     const reading = readNote(lines);
     const names: string[] = [];
-    const seen = new Set<string>();
     for (let i = 1; i + 1 < lines.length; i++) {
         const label = reading.labelOn(i);
-        if (!label || !labelInsideTable(reading, i)) continue;
-        const folded = label.name.toLowerCase();
-        if (seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(label.name);
+        if (label && labelInsideTable(reading, i)) names.push(label.name);
     }
-    return names;
+    return uniqueNames(names);
 }
 
 function noticeDefinitionsInsideTables(markdown: string) {
@@ -758,14 +741,13 @@ function noticeDefinitionsInsideTables(markdown: string) {
     );
 }
 
+// Every way of starting a lint calls this with the text as it stands AFTER
+// the lint, so the alerts speak whether or not any rule changed anything.
+//
 // The line-ending normalize is done once here and shared by every alert,
 // and the note reading (the parse, the masked twin, the definitions) is
-// remembered per text, so each alert asks it at no extra cost.
-// Each alert used to work them out again for itself, which came to about
-// 40% of the time a lint took, noticeable on every footnote created with
-// lint-on-footnote-creation on (2026-08-11 review, a speed fix). The
-// definition starts were added to the shared bundle on 2026-09-09, when the
-// prose-label rule turned out to have quietly added seven more repeats.
+// remembered per text, so each alert asks it at no extra cost. Working them
+// out per alert came to about 40% of the time a lint took (2026-08-11).
 //
 // `afterLint` says whether a lint, or one of its rules, produced
 // `markdown`. A command that runs none passes false, so an alert that

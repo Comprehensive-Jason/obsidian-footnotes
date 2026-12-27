@@ -2,13 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readNote } from "../../src/parsing/note-reading";
 
 
-// Timing pin for review B1 (2026-09-09): insideReferenceShape walked
-// outward from every dollar and backtick candidate, to the start of the
-// line whenever no bracket or NUL lay behind it, so a long line of prices
-// masked in quadratic time (measured: 1000 chars 14 ms, 8000 chars 344 ms).
-// The walk is now answered from tables built once over the raw line. The
-// bound is generous on purpose (a timing pin must not flake on a slow
-// machine); the old code missed it by an order of magnitude.
+// Timing pin for review B1 (2026-09-09): the old scanner read a long line of
+// prices in quadratic time (measured: 1000 chars 14 ms, 8000 chars 344 ms),
+// because it walked back to the start of the line from every dollar and
+// backtick.
 //
 // Lives under test/perf/ because Stryker's INSTRUMENTED dry run is several
 // times slower than plain vitest (527 ms here where plain runs take a few

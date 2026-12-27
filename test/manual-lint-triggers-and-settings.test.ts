@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
-import { DEFAULT_SETTINGS, FootnotePluginSettingTab } from "../src/settings";
+import { DEFAULT_SETTINGS } from "../src/settings";
 import { insertAutonumFootnote } from "../src/commands/insert-or-navigate-footnotes";
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
+import { DefinitionNode, lintingPage } from "./helpers/settings-page";
 
 // Manual sheet 12, "lint triggers and the Linting settings page". Most of
 // its trigger boxes are already driven by the smoke suite in a real
@@ -83,27 +83,6 @@ describe("sheet 12: inserting a footnote with 'Lint on footnote creation' on", (
 // rows, and sub-pages. These helpers read that tree the way the settings
 // screen renders it, so the tests can ask about order, membership, and
 // which controls are greyed out.
-interface DefinitionNode {
-    type?: string;
-    heading?: string;
-    name?: string;
-    items?: DefinitionNode[];
-    control?: { type: string; key: string; disabled?: () => boolean };
-}
-
-function lintingPage(settings: Partial<FootnotePlugin["settings"]> = {}): DefinitionNode[] {
-    const app = { plugins: { plugins: {} } };
-    const plugin = { settings: { ...DEFAULT_SETTINGS, ...settings } } as unknown as FootnotePlugin;
-    const tab = new FootnotePluginSettingTab(app as never, plugin);
-    // the mocked PluginSettingTab base does no constructor wiring
-    Object.assign(tab, { app, plugin });
-    const page = (tab.getSettingDefinitions() as DefinitionNode[]).find(
-        (item) => item.type === "page" && item.name === "Linting",
-    );
-    expect(page).toBeDefined();
-    return page?.items ?? [];
-}
-
 const groupsOf = (items: DefinitionNode[]) =>
     items.filter((item) => item.type === "group");
 
@@ -166,7 +145,7 @@ describe("sheet 12: which controls are greyed out", () => {
     // nothing, so its toggle is greyed out rather than left looking live
     it("Fix footnote reference placement is greyed while the placement is Don't move, and live otherwise", () => {
         const rules = (placement: "after" | "before" | "none") =>
-            controlOf(group(lintingPage({ footnotePlacement: placement }), "Rules"), "Fix footnote reference placement");
+            controlOf(group(lintingPage({ settings: { footnotePlacement: placement } }), "Rules"), "Fix footnote reference placement");
         expect(rules("none")?.disabled?.()).toBe(true);
         expect(rules("after")?.disabled?.()).toBe(false);
         expect(rules("before")?.disabled?.()).toBe(false);
@@ -177,15 +156,15 @@ describe("sheet 12: which controls are greyed out", () => {
     });
 
     it("Apply the note's footnote prefix is greyed while the prefix feature is off", () => {
-        const off = group(lintingPage({ enableFootnotePrefix: false }), "Rules");
+        const off = group(lintingPage({ settings: { enableFootnotePrefix: false } }), "Rules");
         expect(controlOf(off, "Apply the note's footnote prefix")?.disabled?.()).toBe(true);
-        const on = group(lintingPage({ enableFootnotePrefix: true }), "Rules");
+        const on = group(lintingPage({ settings: { enableFootnotePrefix: true } }), "Rules");
         expect(controlOf(on, "Apply the note's footnote prefix")?.disabled?.()).toBe(false);
     });
 
     it("the three Orphans and duplicates toggles are never greyed, whatever else is off", () => {
         const orphans = group(
-            lintingPage({ lintReindex: false, enableFootnotePrefix: false }),
+            lintingPage({ settings: { lintReindex: false, enableFootnotePrefix: false } }),
             "Orphans and duplicates",
         );
         for (const item of orphans.items ?? []) {

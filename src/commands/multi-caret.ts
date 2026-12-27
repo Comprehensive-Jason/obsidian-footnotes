@@ -7,7 +7,7 @@ import {
     idListIncludes,
     referenceText,
 } from "../parsing/footnote-grammar";
-import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footnote-prefix";
+import { footnotePrefixFromEditor } from "../parsing/footnote-prefix";
 import { adjustFootnotePosition, comparePositions } from "../editor/cursor-motion";
 import { planDefinitionAppend } from "./definition-append";
 import { judgeEdit } from "../editor/result-gate";
@@ -22,6 +22,7 @@ import {
     refusedCreation,
 } from "./create-footnote";
 import {
+    activeFootnotePrefix,
     caretGuardsHandled,
     warnDefinitionCaretIfInside,
     warnPrefilledReferenceIfInside,
@@ -139,22 +140,18 @@ function multiCaretContinuation(
     const first = carets.reduce((a, b) => (comparePositions(a, b) <= 0 ? a : b));
     if (new Set(artifacts.map((a) => a.kind)).size !== 1) return refuse();
     const kind = artifacts[0].kind;
-    if (kind === "inline") {
-        // They must be all empty or all filled. A mixture means the press
-        // would mean two different things at once.
+    if (kind !== "ref") {
+        // Inline footnotes must be all empty or all filled. A mixture means
+        // the press would mean two different things at once.
         if (new Set(artifacts.map((a) => a.kind === "inline" && a.empty)).size !== 1) {
             return refuse();
         }
         // The shared guards take it from here, working at the first caret.
-        // While the inline footnotes are empty they warn, and every caret
-        // stays put. Once filled, the caret hops out past the first one,
-        // which collapses the several cursors down to one.
-        caretGuardsHandled(plugin, doc, null, first);
-        return "handled";
-    }
-    if (kind === "empty") {
-        // The shared warning about an empty "[^]". Every caret stays put,
-        // so you can keep typing the name into all of them.
+        // While the inline footnotes are empty, or the carets sit in an
+        // empty "[^]", they warn, and every caret stays put, so you can keep
+        // typing into all of them. Once filled, the caret hops out past the
+        // first inline footnote, which collapses the several cursors down to
+        // one.
         caretGuardsHandled(plugin, doc, null, first);
         return "handled";
     }
@@ -174,7 +171,7 @@ function multiCaretContinuation(
     // named-flow property's 1500-run soak after Kimi hunt cycle 2
     // (2026-09-16).
     for (const caret of carets) {
-        if (warnDefinitionCaretIfInside(doc, null, caret, ctx, "footnotes")) return "handled";
+        if (warnDefinitionCaretIfInside(null, caret, ctx, "footnotes")) return "handled";
     }
     const name = names[0];
     if (idListIncludes(listExistingFootnoteDefinitions(doc, ctx), name)) {
@@ -205,6 +202,11 @@ function multiCaretContinuation(
  * past trailing punctuation. Then duplicates are dropped and the rest are
  * sorted into the order they appear in the note.
  *
+ * They come with the press's reading of the note, built only once there is
+ * more than one caret. A press with one caret is the common case, and every
+ * such press paid for a full scan here and then a second one in the cascade
+ * (review B3, 2026-09-09).
+ *
  * Returns null when this is not a multi-caret press at all: fewer than two
  * carets, a real selection, or an active table cell, since a cell is a
  * single-caret world of its own.
@@ -216,10 +218,10 @@ function multiCaretContinuation(
 function multiCaretTargets(
     plugin: FootnotePlugin,
     doc: Editor,
-    ctx: DocContext,
-): EditorPosition[] | "handled" | null {
+): { ctx: DocContext; targets: EditorPosition[] } | "handled" | null {
     const ranges = doc.listSelections();
     if (ranges.length < 2) return null;
+    const ctx = docContext(doc);
     // Any range with text in it belongs to the selection claim, which runs
     // before this one and would have taken the press. If such a range
     // reaches here, the selection claim looked at it and declined, for
@@ -269,9 +271,7 @@ function multiCaretTargets(
     adjusted.sort(comparePositions);
     // The end-of-word adjustment can push two carets in the same word onto
     // the same spot. That spot gets ONE insertion, not two.
-    return adjusted.filter(
-        (pos, i) => i === 0 || comparePositions(pos, adjusted[i - 1]) !== 0,
-    );
+    return { ctx, targets: adjusted.filter((pos, i) => i === 0 || comparePositions(pos, adjusted[i - 1]) !== 0) };
 }
 
 /**
@@ -290,15 +290,10 @@ export function multiCaretPressHandled(
     command: "autonum" | "named" | "inline",
 ): boolean {
     if (cellActive) return false;
-    // A press with one caret is the common case, so answer it before
-    // building the document context that multiCaretTargets would only
-    // throw away. Without this, every press paid for a full scan here and
-    // then a second one in the cascade (review B3, 2026-09-09).
-    if (doc.listSelections().length < 2) return false;
-    const ctx = docContext(doc);
-    const targets = multiCaretTargets(plugin, doc, ctx);
-    if (targets === null) return false;
-    if (targets === "handled") return true;
+    const press = multiCaretTargets(plugin, doc);
+    if (press === null) return false;
+    if (press === "handled") return true;
+    const { ctx, targets } = press;
 
     if (command === "autonum") {
         insertReferenceAtEveryCaret(plugin, doc, ctx, targets);
@@ -332,11 +327,10 @@ export async function multiCaretPastePressHandled(
     cellActive: boolean,
 ): Promise<boolean> {
     if (cellActive) return false;
-    if (doc.listSelections().length < 2) return false;
-    const ctx = docContext(doc);
-    const targets = multiCaretTargets(plugin, doc, ctx);
-    if (targets === null) return false;
-    if (targets === "handled") return true;
+    const press = multiCaretTargets(plugin, doc);
+    if (press === null) return false;
+    if (press === "handled") return true;
+    const { ctx, targets } = press;
     // A caret inside a footnote's definition refuses here, before the
     // clipboard is read. The result gate would refuse the nested footnote
     // as well, but only after the read, and an empty clipboard would answer
@@ -344,7 +338,7 @@ export async function multiCaretPastePressHandled(
     // gate, and the single-caret paste key keeps the same guard (hunt
     // 2026-10-09 cycle 8, bug-multi-caret-paste-key-reads-clipboard-in-definition).
     for (const range of doc.listSelections()) {
-        if (warnDefinitionCaretIfInside(doc, null, range.head, ctx, "footnotes")) return true;
+        if (warnDefinitionCaretIfInside(null, range.head, ctx, "footnotes")) return true;
     }
 
     const text = await readInlineFootnoteFromClipboard(plugin, doc, "footnotes");

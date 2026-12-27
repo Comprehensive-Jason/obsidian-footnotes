@@ -2,7 +2,8 @@ import { EditorView } from "@codemirror/view";
 import { Editor, EditorChange, EditorPosition, MarkdownView } from "obsidian";
 
 import type FootnotePlugin from "../main";
-import { contextOfLines, docLines, insideDefinition } from "../editor/doc-context";
+import { contextOfLines, docLines, insideDefinition, rangeText } from "../editor/doc-context";
+import { comparePositions, endOf } from "../editor/cursor-motion";
 import { lineDiffChanges } from "../editor/document-diff";
 import { simulateChanges } from "../editor/insertion-liveness";
 import { andList, Reason, refusal, showNotice } from "../editor/notice";
@@ -97,7 +98,7 @@ interface CutRecord {
 
 let register: CarryRegister | null = null;
 
-/** The register as it stands, for tests and the paste hook. */
+/** The register as it stands, for the tests; the paste hook reads it directly. */
 export function carryRegister(): CarryRegister | null {
     return register;
 }
@@ -182,19 +183,9 @@ function singleSelection(doc: Editor): { from: EditorPosition; to: EditorPositio
     const selections = doc.listSelections();
     if (selections.length !== 1) return null;
     const [a, b] = [selections[0].anchor, selections[0].head];
-    const before = a.line < b.line || (a.line === b.line && a.ch <= b.ch);
-    const [from, to] = before ? [a, b] : [b, a];
+    const [from, to] = comparePositions(a, b) <= 0 ? [a, b] : [b, a];
     if (from.line === to.line && from.ch === to.ch) return null;
     return { from, to };
-}
-
-/** The text between two positions, read line by line (the fake editor has no getRange). */
-function textBetween(doc: Editor, from: EditorPosition, to: EditorPosition): string {
-    if (from.line === to.line) return doc.getLine(from.line).slice(from.ch, to.ch);
-    const parts = [doc.getLine(from.line).slice(from.ch)];
-    for (let line = from.line + 1; line < to.line; line++) parts.push(doc.getLine(line));
-    parts.push(doc.getLine(to.line).slice(0, to.ch));
-    return parts.join("\n");
 }
 
 /**
@@ -213,7 +204,7 @@ function textBetween(doc: Editor, from: EditorPosition, to: EditorPosition): str
  * bug-carry-selection-own-definition-duplicates).
  */
 function remember(doc: Editor, from: EditorPosition, to: EditorPosition, { carried, missing }: CarriedDefinitions): CarryRegister {
-    const selected = textBetween(doc, from, to);
+    const selected = rangeText(docLines(doc), from, to);
     // a selection with no "[^" in it holds no definition, so it is not read
     // (a copy of plain prose stays cheap; pin bug-carry-plain-copy-scans-note);
     // it is split as a selection of its note, not as a clipboard text, so
@@ -250,7 +241,7 @@ function carriedCopyText(doc: Editor, from: EditorPosition, to: EditorPosition):
     // text alone (Jason's ruling, 2026-11-11; DeepSeek review, pin
     // bug-copy-carries-definition-into-open-region).
     if (needed.carried.length > 0) {
-        const text = withCarriedText(textBetween(doc, from, to), needed.carried);
+        const text = withCarriedText(rangeText(docLines(doc), from, to), needed.carried);
         const read = new Set(splitCarriedText(text).carried.map((block) => block.name));
         if (!needed.carried.every((block) => read.has(block.name))) {
             remember(doc, from, to, { ...needed, carried: [], missing: [] });
@@ -355,8 +346,9 @@ export function handlePaste(plugin: FootnotePlugin, event: ClipboardEvent, doc: 
  */
 function landPastedText(plugin: FootnotePlugin, doc: Editor, text: string, beforeWrite: () => void = () => undefined): boolean {
     if (!text) return false;
-    const [only] = doc.listSelections();
-    if (doc.listSelections().length === 1 && pastedBack(plugin, doc, text, only.anchor, only.head, beforeWrite)) return true;
+    const selections = doc.listSelections();
+    const [a, b] = [selections[0].anchor, selections[0].head];
+    if (selections.length === 1 && pastedBack(plugin, doc, text, a, b, beforeWrite)) return true;
     let body: string;
     let carried: CarriedDefinition[];
     // the names the plugin's own copy found no definition for; null for a
@@ -371,9 +363,7 @@ function landPastedText(plugin: FootnotePlugin, doc: Editor, text: string, befor
         // a clipboard from anywhere that ends in definition lines
         ({ body, carried } = splitCarriedText(text));
     }
-    const selections = doc.listSelections();
-    const [a, b] = [selections[0].anchor, selections[0].head];
-    const [from, to] = a.line < b.line || (a.line === b.line && a.ch <= b.ch) ? [a, b] : [b, a];
+    const [from, to] = comparePositions(a, b) <= 0 ? [a, b] : [b, a];
     return landOrNameMissing(plugin, doc, from, to, text, body, carried, known, selections.length === 1, beforeWrite);
 }
 
@@ -570,7 +560,7 @@ function landCarriedText(
     body: string,
     carried: CarriedDefinition[],
     missing: string[],
-    beforeWrite: () => void = () => undefined,
+    beforeWrite: () => void,
 ): boolean {
     const lines = docLines(doc);
     // In the footnote popup, the editor holds one definition's text, and the
@@ -692,11 +682,11 @@ function landCarriedText(
     // text, and the pasted text into the popup's editor. A note that does
     // not come apart that way, with the popup's new text whole in it, is
     // left alone, and the paste is the editor's own.
+    const finalNote = noteAfter ?? simulateChanges(noteLines, noteEdits);
     const around = popup
-        ? popup.around((noteAfter ?? simulateChanges(noteLines, noteEdits)).join("\n"), simulateChanges(lines, edits).join("\n"))
+        ? popup.around(finalNote.join("\n"), simulateChanges(lines, edits).join("\n"))
         : null;
     if (popup && !around) return false;
-    const finalNote = noteAfter ?? simulateChanges(noteLines, noteEdits);
     const verdict = judgeEdit(noteLines, finalNote, pasteIntent(finalNote, { from: noteFrom, to: noteTo }, landed, appended, plan.definitions));
     if (!verdict.pass) {
         // nesting and protected text get their shared reasons; anything
@@ -755,14 +745,8 @@ function landCarriedText(
     }
     showNotice(notice, missing.length > 0 ? 8000 : undefined);
     // the note as the paste left it, which in the popup is not the editor's text
-    lintAfterPaste(plugin, doc, () => (popup ? (noteAfter ?? simulateChanges(noteLines, noteEdits)).join("\n") : doc.getValue()));
+    lintAfterPaste(plugin, doc, () => (popup ? finalNote.join("\n") : doc.getValue()));
     return true;
-}
-
-/** Where `text` ends when it is written at `start`. */
-function endOf(start: EditorPosition, text: string): EditorPosition {
-    const lines = text.split("\n");
-    return lines.length === 1 ? { line: start.line, ch: start.ch + text.length } : { line: start.line + lines.length - 1, ch: lines[lines.length - 1].length };
 }
 
 /**
@@ -868,7 +852,7 @@ function asOwnParagraph(lines: string[], at: EditorPosition, text: string, origi
 
 /**
  * A carried block's text after its label, continuation lines joined with
- * newlines, the way seedDefinitionBody wants a body. Every carried block
+ * newlines, the way planDefinitionAppend wants a body. Every carried block
  * starts with its label, because it was lifted to the top level when it
  * was carried (liftedBlocks in carry-footnotes.ts), so the first block is
  * read the same way as every other.
@@ -1019,10 +1003,7 @@ export function installCarryFootnoteHooks(plugin: FootnotePlugin): void {
         pages.forEach(stop);
     });
     plugin.registerEvent(
-        plugin.app.workspace.on("editor-paste", (evt, editor) => {
-            if (evt.defaultPrevented) return;
-            if (handlePaste(plugin, evt, editor)) evt.preventDefault();
-        }),
+        plugin.app.workspace.on("editor-paste", (evt, editor) => { handlePaste(plugin, evt, editor); }),
     );
     // text a phone keyboard's clipboard history commits through the input
     // method (see carriedInputHandler)

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { SavedAnswer } from "../scripts/oracle/compare.mjs";
-import { generateBroadNotes, generateNotes } from "../scripts/oracle/generate.mjs";
+import { generateBroadNotes, generateNotes, rng } from "../scripts/oracle/generate.mjs";
 import { footnoteFacts } from "../src/parsing/footnote-facts";
 import { partParseCounts, readNote } from "../src/parsing/note-reading";
 
@@ -14,18 +14,6 @@ import { partParseCounts, readNote } from "../src/parsing/note-reading";
 // saved Obsidian answer and on thousands of generated notes, and they stay
 // so while the notes are edited at random, every read going through the
 // part memory as a press or a lint would.
-
-/** A small fast seeded random source (mulberry32, as in the oracle's generator); returns floats in [0, 1). */
-function random(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 
 /** Whole lines an edit may put in: the openers and closers of every block that runs on until it is closed, and the lines around them. */
 const EditLines = [
@@ -133,7 +121,7 @@ function difference(lines: string[]): string | null {
  * and the whole-note parse differ, with the edit that showed it.
  */
 function differences(notes: readonly string[], edits: number, seed: number): string[] {
-    const r = random(seed);
+    const r = rng(seed);
     const found: string[] = [];
     for (const note of notes) {
         let lines = note.split("\n");
@@ -148,7 +136,7 @@ function differences(notes: readonly string[], edits: number, seed: number): str
 
 /** Notes made by joining one to five of `notes`, with a blank line, a line break, or nothing between, so that a note's open block can run into the next. */
 function joined(notes: readonly string[], seed: number): string[] {
-    const r = random(seed);
+    const r = rng(seed);
     const out: string[] = [];
     for (let i = 0; i < notes.length; ) {
         const count = 1 + Math.floor(r() * 5);
@@ -297,7 +285,7 @@ describe("the note reading in parts reads every note as one parse of the whole n
         });
 
         it("reads such notes as the whole note does while they are edited at random", () => {
-            const r = random(20261106 + Seed);
+            const r = rng(20261106 + Seed);
             const notes = Array.from({ length: 12 }, () => {
                 const lines = Fill.slice(0, 80);
                 for (const shape of ['Open <a id="q"> here.', "Closed </a> here.", ...Later]) lines.splice(Math.floor(r() * lines.length) & ~1, 0, shape, "");
