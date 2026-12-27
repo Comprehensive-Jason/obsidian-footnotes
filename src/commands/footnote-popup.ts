@@ -228,6 +228,10 @@ export async function openFootnotePopup(
     const editor = mdView.editor;
     const doc = mdView.containerEl.ownerDocument;
     const win = doc.defaultView || window;
+    const pause = (ms: number) =>
+        new Promise<void>((resolve) => {
+            laterIn(win, resolve, ms);
+        });
 
     // Register the popup handle BEFORE the first await. A hotkey press
     // during this setup must close THIS half-built popup, not start a
@@ -296,8 +300,8 @@ export async function openFootnotePopup(
     // catches that command's own hotkeys first, closes the popup, and runs
     // the toggle against the note. One press, exactly as if the popup were
     // not there.
-    // the observers armed by tryShow (one per attempt), released on close
-    const modeWatchers: MutationObserver[] = [];
+    // the observer tryShow arms when it shows the popup, released on close
+    let modeWatcher: MutationObserver | null = null;
     const scope = new Scope(plugin.app.scope);
     for (const hotkey of commandHotkeys(plugin.app, TogglePreviewCommand)) {
         scope.register([...hotkey.modifiers], hotkey.key, () => {
@@ -320,8 +324,7 @@ export async function openFootnotePopup(
     releaseViewHooks = () => {
         plugin.app.keymap.popScope(scope);
         plugin.app.workspace.offref(layoutRef);
-        for (const watcher of modeWatchers) watcher.disconnect();
-        modeWatchers.length = 0;
+        modeWatcher?.disconnect();
     };
 
     const dataDeadline = Date.now() + 2000;
@@ -346,9 +349,7 @@ export async function openFootnotePopup(
     // seconds had run out (2026-12-24).
     let pollDelay = 0;
     while (!popupClosed() && normalizeEol(mdView.data).text !== editor.getValue() && Date.now() < dataDeadline) {
-        await new Promise<void>((resolve) => {
-            laterIn(win, resolve, pollDelay);
-        });
+        await pause(pollDelay);
         pollDelay = pollDelay === 0 ? 10 : 50;
     }
     if (popupClosed()) return;
@@ -696,10 +697,6 @@ export async function openFootnotePopup(
         };
 
         void (async () => {
-            const pause = (ms: number) =>
-                new Promise<void>((resolve) => {
-                    laterIn(win, resolve, ms);
-                });
             // A save the embed already had in flight lands on disk whatever
             // happens here, so wait for it, and then give Obsidian one beat
             // to fold the written file back into the view; the edit below
@@ -821,7 +818,7 @@ export async function openFootnotePopup(
             (plugin.app as AppWithCommands).commands?.executeCommandById?.(TogglePreviewCommand);
         });
         modeWatch.observe(embedEl, { childList: true, subtree: true });
-        modeWatchers.push(modeWatch);
+        modeWatcher = modeWatch;
         const inner = embed.editMode?.editor;
         if (inner) {
             inner.focus();
@@ -854,10 +851,7 @@ export async function openFootnotePopup(
             },
             closed: popupClosed,
             now: () => Date.now(),
-            delay: (ms) =>
-                new Promise<void>((resolve) => {
-                    laterIn(win, resolve, ms);
-                }),
+            delay: pause,
             onCacheChange: (listener) => {
                 const ref = plugin.app.metadataCache.on("changed", (changedFile) => {
                     if (changedFile === mdView.file) listener();

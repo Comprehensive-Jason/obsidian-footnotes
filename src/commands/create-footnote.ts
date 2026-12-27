@@ -233,8 +233,8 @@ export function referenceOrdinalAtCursor(
     doc: Editor,
     footnoteId: string,
     cursor: EditorPosition,
-    ctx: DocContext = docContext(doc),
 ): number {
+    const ctx = docContext(doc);
     const wanted = footnoteId.toLowerCase();
     let ordinal = 0;
     for (let line = 0; line <= cursor.line && line < ctx.lines.length; line++) {
@@ -260,8 +260,8 @@ export function positionAfterReference(
     doc: Editor,
     footnoteId: string,
     ordinal: number,
-    ctx: DocContext = docContext(doc),
 ): EditorPosition | null {
+    const ctx = docContext(doc);
     const wanted = footnoteId.toLowerCase();
     let seen = 0;
     for (let line = 0; line < ctx.lines.length; line++) {

@@ -560,7 +560,7 @@ function landCarriedText(
     body: string,
     carried: CarriedDefinition[],
     missing: string[],
-    beforeWrite: () => void = () => undefined,
+    beforeWrite: () => void,
 ): boolean {
     const lines = docLines(doc);
     // In the footnote popup, the editor holds one definition's text, and the
@@ -852,7 +852,7 @@ function asOwnParagraph(lines: string[], at: EditorPosition, text: string, origi
 
 /**
  * A carried block's text after its label, continuation lines joined with
- * newlines, the way seedDefinitionBody wants a body. Every carried block
+ * newlines, the way planDefinitionAppend wants a body. Every carried block
  * starts with its label, because it was lifted to the top level when it
  * was carried (liftedBlocks in carry-footnotes.ts), so the first block is
  * read the same way as every other.

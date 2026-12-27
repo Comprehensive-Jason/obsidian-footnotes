@@ -1,4 +1,4 @@
-import { Editor, EditorChange, EditorPosition, MarkdownView, TFile } from "obsidian";
+import { Editor, EditorChange, EditorPosition, MarkdownView, MenuItem, TFile } from "obsidian";
 
 import type FootnotePlugin from "../main";
 import { ValidatedTextModal } from "./validated-text-modal";
@@ -269,6 +269,11 @@ function effectiveRenameName(
  * renameTargetInSelection), so the phone's route is the toolbar icon.
  */
 export function registerRenameFootnoteMenu(plugin: FootnotePlugin) {
+    addFootnoteMenuItem(plugin, (item) => item.setTitle("Rename footnote").setIcon("footnote-rename"), renameFootnote);
+}
+
+/** Adds one of the plugin's items to the editor's right-click menu, when the click landed on a footnote. `look` gives the item its words and its icon, and `run` is the command it runs. */
+export function addFootnoteMenuItem(plugin: FootnotePlugin, look: (item: MenuItem) => MenuItem, run: (plugin: FootnotePlugin) => Promise<void>) {
     plugin.registerEvent(
         plugin.app.workspace.on("editor-menu", (menu, editor, info) => {
             // markdown views only. A canvas card's editor would pass the
@@ -278,21 +283,24 @@ export function registerRenameFootnoteMenu(plugin: FootnotePlugin) {
             // the whole selection, not just the caret, so a selected word
             // that overlaps a footnote counts (the same rule as the command)
             const selection = editor.listSelections()[0];
-            const target = renameTargetInSelection(editor, selection.anchor, selection.head);
-            if (target === null) return;
+            if (renameTargetInSelection(editor, selection.anchor, selection.head) === null) return;
             // the footnote group, right above Obsidian's own delete item
             const section = footnoteMenuSection(menu);
             menu.addItem((item) =>
-                item
-                    .setTitle("Rename footnote")
-                    .setIcon("footnote-rename")
+                look(item)
                     .setSection(section)
                     .onClick(() => {
-                        void renameFootnote(plugin);
+                        void run(plugin);
                     }),
             );
         }),
     );
+}
+
+/** The name of the footnote the rename and delete commands act on, or null. On a phone a command usually runs from the toolbar right after a long press, which left the pressed word selected; the selection decides then. */
+export function pointedFootnote(doc: Editor, cursorPosition: EditorPosition): string | null {
+    const { anchor, head } = doc.listSelections()[0];
+    return comparePositions(anchor, head) !== 0 ? renameTargetInSelection(doc, anchor, head) : renameTargetAtCursor(doc, cursorPosition);
 }
 
 /** The "Rename footnote" command. It works out the name under the caret, then hands over to the modal. */
@@ -301,14 +309,7 @@ export async function renameFootnote(plugin: FootnotePlugin) {
         plugin,
         (doc, mdView) => {
             runOutsideTableCell(doc, (cursorPosition) => {
-                // on a phone the command usually runs from the toolbar right
-                // after a long press, which left the pressed word selected;
-                // the selection decides then
-                const selection = doc.listSelections()[0];
-                const target =
-                    comparePositions(selection.anchor, selection.head) !== 0
-                        ? renameTargetInSelection(doc, selection.anchor, selection.head)
-                        : renameTargetAtCursor(doc, cursorPosition);
+                const target = pointedFootnote(doc, cursorPosition);
                 if (target === null) {
                     showNotice(RenameTargetNotice, 8000);
                     return;

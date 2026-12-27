@@ -2,6 +2,7 @@ import { ChangeSet, EditorSelection as CodeMirrorSelection } from "@codemirror/s
 import { EditorView } from "@codemirror/view";
 import { Editor, EditorChange, EditorPosition, EditorRangeOrCaret, EditorSelection, MarkdownView } from "obsidian";
 
+import { offsetIn, positionAt } from "./insertion-liveness";
 import { applyOffsetChanges, lineDiffChanges, lineMapper, mapFoldLines, OffsetChange, selectionsFollowingDefinitions } from "./document-diff";
 import { codeMirrorViewOf, viewEditor } from "./obsidian-internals";
 import type FootnotePlugin from "../main";
@@ -226,41 +227,12 @@ function carriedSelections(before: string, changes: OffsetChange[], after: strin
         changes.map((change) => ({ from: change.from, to: change.to, insert: change.text })),
         before.length,
     );
-    const offsetIn = offsetsOf(before);
-    const positionIn = positionsOf(after);
+    const beforeLines = before.split("\n");
+    const afterLines = after.split("\n");
     return selections.map((range) => {
-        const carried = CodeMirrorSelection.range(offsetIn(range.anchor), offsetIn(range.head)).map(changeSet);
-        return { anchor: positionIn(carried.anchor), head: positionIn(carried.head) };
+        const carried = CodeMirrorSelection.range(offsetIn(beforeLines, range.anchor), offsetIn(beforeLines, range.head)).map(changeSet);
+        return { anchor: positionAt(afterLines, carried.anchor), head: positionAt(afterLines, carried.head) };
     });
-}
-
-/** For `text`, the offset of a line and column in it. */
-function offsetsOf(text: string): (pos: EditorPosition) => number {
-    const starts = lineStarts(text);
-    return (pos) => starts[pos.line] + pos.ch;
-}
-
-/** For `text`, the line and column of an offset in it. */
-function positionsOf(text: string): (offset: number) => EditorPosition {
-    const starts = lineStarts(text);
-    return (offset) => {
-        // the last line starting at or before the offset
-        let low = 0;
-        let high = starts.length - 1;
-        while (low < high) {
-            const mid = Math.ceil((low + high) / 2);
-            if (starts[mid] <= offset) low = mid;
-            else high = mid - 1;
-        }
-        return { line: low, ch: offset - starts[low] };
-    };
-}
-
-/** The offset where each line of `text` starts. */
-function lineStarts(text: string): number[] {
-    const starts = [0];
-    for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
-    return starts;
 }
 
 /**

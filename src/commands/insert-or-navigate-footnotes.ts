@@ -111,6 +111,16 @@ export async function withEditableEditor(
 
 /** The numbered command ("Numbered footnote (insert / navigate)"). It runs the decision cascade, and when there is nothing to navigate to it creates "[^N]" plus its definition. */
 export async function insertAutonumFootnote(plugin: FootnotePlugin) {
+    await insertOrNavigate(plugin, "autonum");
+}
+
+/** The named command ("Named footnote (insert / navigate)"). Same cascade, but creation takes two steps: the first press inserts "[^]" so you can type a name, and the next press, with the caret on that named reference, creates its definition. */
+export async function insertNamedFootnote(plugin: FootnotePlugin) {
+    await insertOrNavigate(plugin, "named");
+}
+
+/** The cascade both commands run, its steps in an order that matters. */
+async function insertOrNavigate(plugin: FootnotePlugin, command: "autonum" | "named") {
     await withEditableEditor(plugin, (doc) => {
         // a table cell the user is actively editing owns the real caret.
         // getCursor() is stale there, and editing the row through the main
@@ -120,12 +130,16 @@ export async function insertAutonumFootnote(plugin: FootnotePlugin) {
         const run = (cursorPosition: EditorPosition) => {
             // a live selection claims the press before any caret guard runs:
             // when text is selected, converting it is what the press MEANS
-            // (issue #35)
-            if (selectionPressHandled(plugin, doc, cell, "autonum", cursorPosition))
+            // (issue #35). The named key opens the name modal and converts
+            // under the name you type, because its usual second press cannot
+            // carry the selected body along without storing state (2026-08-13)
+            if (selectionPressHandled(plugin, doc, cell, command, cursorPosition))
                 return;
             // several Alt-clicked carets: the same "[^N]" lands at every one,
-            // sharing a single definition (2026-08-22)
-            if (multiCaretPressHandled(plugin, doc, cell !== null, "autonum"))
+            // sharing a single definition (2026-08-22), or an empty "[^]" with
+            // a cursor inside every bracket pair, so typing names them all at
+            // once
+            if (multiCaretPressHandled(plugin, doc, cell !== null, command))
                 return;
             // the guards run INSIDE run() so that the sub-editor fallback has
             // resolved the real caret before they judge it (2026-08-11 review
@@ -150,48 +164,8 @@ export async function insertAutonumFootnote(plugin: FootnotePlugin) {
             if (createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, ctx))
                 return;
 
-            createAutonumFootnote(lineText, cursorPosition, plugin, doc, cell, ctx);
-        };
-        if (cell) run(resolvedCaret(doc, cell));
-        else runOutsideTableCell(doc, run);
-    });
-}
-
-/** The named command ("Named footnote (insert / navigate)"). Same cascade, but creation takes two steps: the first press inserts "[^]" so you can type a name, and the next press, with the caret on that named reference, creates its definition. */
-export async function insertNamedFootnote(plugin: FootnotePlugin) {
-    await withEditableEditor(plugin, (doc) => {
-        // a table cell the user is actively editing owns the real caret.
-        // getCursor() is stale there, and editing the row through the main
-        // editor corrupts the table, so reads use the resolved position and
-        // writes go through the cell.
-        const cell = activeTableCellEditor(doc);
-        const run = (cursorPosition: EditorPosition) => {
-            // a selection opens the name modal and converts under the name you
-            // type. The usual second press cannot carry the selected body
-            // along without storing state (issue #35; the named flavor was
-            // added 2026-08-13)
-            if (selectionPressHandled(plugin, doc, cell, "named", cursorPosition))
-                return;
-            // several carets: an empty "[^]" at each one, with a cursor inside
-            // every bracket pair, so typing names them all at once
-            if (multiCaretPressHandled(plugin, doc, cell !== null, "named"))
-                return;
-            // the guards run INSIDE run(), for the same reason as in the
-            // autonum command
-            if (caretGuardsHandled(plugin, doc, cell, cursorPosition)) return;
-            const lineText = doc.getLine(cursorPosition.line);
-            // ONE shared reading of the document for the whole cascade, rather
-            // than one per step (perf F1)
-            const ctx = docContext(doc);
-
-            if (shouldJumpFromDefinitionToReference(lineText, cursorPosition, plugin, doc, ctx))
-                return;
-            if (shouldJumpFromReferenceToDefinition(lineText, cursorPosition, plugin, doc, ctx))
-                return;
-
-            if (createMatchingFootnoteDefinition(lineText, cursorPosition, plugin, doc, ctx))
-                return;
-            createFootnoteReference(lineText, cursorPosition, plugin, doc, cell, ctx);
+            const create = command === "autonum" ? createAutonumFootnote : createFootnoteReference;
+            create(lineText, cursorPosition, plugin, doc, cell, ctx);
         };
         if (cell) run(resolvedCaret(doc, cell));
         else runOutsideTableCell(doc, run);

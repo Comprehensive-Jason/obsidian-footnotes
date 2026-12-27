@@ -237,65 +237,6 @@ export function buildDefinitionAppend(
     return { change: { from, to, text }, cursor, ...(written ? { heading: written } : {}) };
 }
 
-/**
- * Takes buildDefinitionAppend's edit and fills `body` in after the label,
- * because a conversion (issue #35) creates its definition already holding
- * the selected text.
- *
- * The label is the LAST label-shaped string in the edit's text, since an
- * optional section heading above it could contain one too. The caret,
- * which arrives sitting at the end of the label, slides along to the end
- * of the body, and stops before any blank line added after it.
- *
- * When the body spans several lines, which happens when a selection
- * spanning lines is converted (2026-08-19) and which already carries its
- * continuation indent, the caret lands at the end of the body's LAST line.
- *
- * `labelLineOffset` is which line of the edit's text the label is on. It
- * is worked out here, BEFORE the body is filled in. Once the body is
- * spliced in, a label-shaped string inside the body, say "`[^1]: x`"
- * written in a code span, would be the last one and would point the caller
- * at a continuation line instead (review A4; Jason confirmed it live on
- * 2026-09-08, where the conversion was wrongly refused as protected text).
- */
-function seedDefinitionBody(
-    definition: {
-        change: EditorChange;
-        cursor: EditorPosition;
-        heading?: TextRange;
-    },
-    footnoteId: string,
-    body: string,
-): {
-    change: EditorChange;
-    cursor: EditorPosition;
-    heading?: TextRange;
-    labelLineOffset: number;
-} {
-    const label = `${definitionLabel(footnoteId)} `;
-    const text = definition.change.text;
-    const at = text.lastIndexOf(label) + label.length;
-    const bodyLines = body.split("\n");
-    return {
-        ...definition,
-        labelLineOffset: text.slice(0, at).split("\n").length - 1,
-        change: {
-            ...definition.change,
-            text: text.slice(0, at) + body + text.slice(at),
-        },
-        cursor:
-            bodyLines.length === 1
-                ? {
-                      line: definition.cursor.line,
-                      ch: definition.cursor.ch + body.length,
-                  }
-                : {
-                      line: definition.cursor.line + bodyLines.length - 1,
-                      ch: bodyLines[bodyLines.length - 1].length,
-                  },
-    };
-}
-
 /** What planDefinitionAppend works out. Every position is a position in `final`. */
 export interface DefinitionAppendPlan {
     /** The changes for ONE transaction, measured against the note as it is now: the caller's edits and the definition together, so that applying them gives `final` exactly. */
@@ -373,16 +314,19 @@ export function planDefinitionAppend(opts: {
     const middle = simulateChanges(opts.lines, opts.edits);
     const editStarts = simulatedAnchors(opts.lines, opts.edits, opts.edits.map((_, i) => i), middle);
     const ctx = contextOfLines(middle);
+    const empty = buildDefinitionAppend(ctx, opts.footnoteId, definitionNames(ctx).length === 0, opts.plugin, opts.whole);
+    // The body goes at the end of the label's line, which holds nothing
+    // after the label, and the other definitions go right under it. The
+    // line is the one the empty definition's caret is on, never one found by
+    // looking for the label: a body can hold "[^1]: x" in a code span, and
+    // the search found that instead (review A4, 2026-09-08, pin
+    // bug-seeded-body-contains-own-label).
     const body = opts.body ?? "";
-    const bodyExtraLines = body.split("\n").length - 1;
-    const seeded = seedDefinitionBody(
-        buildDefinitionAppend(ctx, opts.footnoteId, definitionNames(ctx).length === 0, opts.plugin, opts.whole),
-        opts.footnoteId,
-        body,
-    );
-    const text = seeded.change.text.split("\n");
-    text.splice(seeded.labelLineOffset + bodyExtraLines + 1, 0, ...(opts.moreDefinitionLines ?? []));
-    const change = { ...seeded.change, text: text.join("\n") };
+    const labelLine = empty.cursor.line;
+    const text = empty.change.text.split("\n");
+    const at = labelLine - empty.change.from.line;
+    text.splice(at, 1, text[at] + body, ...(opts.moreDefinitionLines ?? []));
+    const change = { ...empty.change, text: text.join("\n") };
     const append = [change];
     const final = simulateChanges(middle, append);
     // An edit's text starts after anything the append inserts right where
@@ -400,8 +344,8 @@ export function planDefinitionAppend(opts: {
         changes: composeChanges(opts.lines, opts.edits, append),
         final,
         edits,
-        labelLine: seeded.cursor.line - bodyExtraLines,
-        cursor: seeded.cursor,
-        heading: seeded.heading ? [seeded.heading] : [],
+        labelLine,
+        cursor: endOf(empty.cursor, body),
+        heading: empty.heading ? [empty.heading] : [],
     };
 }
