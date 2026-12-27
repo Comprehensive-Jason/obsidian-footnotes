@@ -48,13 +48,10 @@ describe("move-to-bottom unblocks an orphan cut the same lint refused", () => {
         expect(lintFootnotes(once, options)).toBe(once);
     });
 
-    // After one lint, either [^q] is gone, or the orphan rule still refuses
-    // it in the note as it now is, so the alert is right to name it. Now:
-    // [^q] is left, and the orphan rule would cut it.
-    it("after one lint, either [^q] is gone or the orphan rule still refuses it (so the alert names it)", () => {
+    it("removes the orphan on the first lint", () => {
         const once = lintFootnotes(doc, options);
-        const left = orphanedFootnoteDefinitionNames(once);
-        if (left.length === 0) return;
+        expect(once).toEqual("a[^b]\n\n    more\n\n[^b]: def b");
+        expect(orphanedFootnoteDefinitionNames(once)).toEqual([]);
         expect(removeOrphanedFootnoteDefinitions(once)).toBe(once);
     });
 });

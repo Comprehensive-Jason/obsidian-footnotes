@@ -102,13 +102,11 @@ describe("default settings, the same note: what the user is told", () => {
     // Before c7fix-C the lint left the note as it was, and the alerts said "Write its
     // definition or delete the reference" for [^2] and that [^1] holds a
     // nested footnote.
-    it("the lint fixes it, or the alert names the label and says to add a blank line", () => {
+    it("fixes the lazy label without asking the user to write a definition", () => {
         const out = lintFootnotes(note);
         noticeLintAlerts(fakePlugin({}), out);
-        const fixed = names(out).includes("2");
-        const said = messages().join(" | ");
-        expect(fixed || said.includes("Put a blank line above it"), said).toBe(true);
-        expect(said).not.toContain("Write its definition");
+        expect(names(out)).toEqual(["1", "2"]);
+        expect(messages()).toEqual([]);
     });
 
     // Before c8-tail: footnote 2 ran over lines 3 and 4, with "[^3]:

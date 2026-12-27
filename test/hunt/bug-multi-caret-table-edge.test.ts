@@ -91,6 +91,6 @@ describe("a multi-caret press with one caret at a table edge", () => {
         await insertAutonumFootnote(fakePlugin(doc));
         // not refused: one shared footnote landed (the table guard never
         // fired, and the reference went into both cells)
-        expect(doc.lines[2]).toContain("[^1]");
+        expect(doc.lines).toEqual(["| a | b |", "| --- | --- |", "| c[^1] | d [^1]|", "", "plain text", "", "[^1]: "]);
     });
 });

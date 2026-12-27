@@ -50,6 +50,6 @@ describe("a label-shaped last row of a pipeless table over a '===' paragraph", (
     // the deletion, would both be acceptable.
     it("Delete footnote everywhere keeps the '===' line (or refuses)", () => {
         const plan = deleteFootnoteEverywhere(Lines.join("\n"), "1") as { kind: string; markdown?: string };
-        expect(plan.kind === "refused" || (plan.markdown ?? "").split("\n").includes("===")).toBe(true);
+        expect(plan).toMatchObject({ kind: "deleted", markdown: "a | b\n--- | ---\n\n===\n\nMore" });
     });
 });
