@@ -1145,6 +1145,8 @@ describe("adjacency sweep over every pair of surface blocks", () => {
                 }
             }
         }
+        // a sweep that quietly shrank would prove less
+        expect(counts.length).toBeGreaterThan(3000);
         // conservation over the same corpus: references and definitions are
         // never minted or lost, protected lines survive (deletions off)
         for (const doc of counts) {

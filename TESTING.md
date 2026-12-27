@@ -143,7 +143,7 @@ test noticed — either add a test or accept it knowingly. A Survived verdict
 on a freshly added test may come from how coverage was attributed, so apply
 the mutant by hand to check.
 
-- **Local only, by design** — it is a pre-release audit, not CI.
+- **Local only, by design** — it is a pre-release audit, not CI (Jason finds Actions too slow).
 - Results cache in `reports/stryker-incremental.json` (gitignored), so
   re-runs after small changes take seconds to minutes; the first full run
   takes much longer.

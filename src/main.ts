@@ -26,9 +26,9 @@ import { convertInlineToNormalCommand, convertNormalToInlineCommand } from "./co
 import { installCarryFootnoteHooks, resetCarryRegister, wrapClipboardCommands } from "./commands/carry-footnotes-hooks";
 import { SetFootnotePrefixModal } from "./commands/set-footnote-prefix";
 import {
-    installLintOnSave,
-    installVimWriteHook,
-    runLintCommand,
+  installLintOnSave,
+  installVimWriteHook,
+  runLintCommand,
 } from "./linting/linter";
 
 // raise this by one whenever a new one-time settings migration is added

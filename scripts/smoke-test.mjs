@@ -1731,7 +1731,7 @@ async function main() {
         writeFileSync(join(VAULT_DIR, fixtureFile), before, "utf8");
         await setupNote("fixture pending");
         action(`(async () => { const text = await app.vault.adapter.read(${jsLiteral(fixtureFile)}); (${EDITOR}).editor.setValue(text); })();`);
-        await waitForEditorText(before);
+        await expectEditorText(before);
         await pollUntil("view data buffer to sync", `(${EDITOR}).data`, (v) => v === before);
         const caretLine = 40;
         // every pane on the smoke note, in workspace order: the original first

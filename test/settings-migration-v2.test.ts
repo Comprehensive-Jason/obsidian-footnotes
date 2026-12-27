@@ -4,8 +4,7 @@ import { pluginWithSavedData } from "./helpers/saved-plugin";
 
 // The v2 settings migration (2026-08-10): the two orphan settings became
 // symmetric delete toggles in the Rules section. keepOrphanedDefinitions
-// (shipped in the 0.2.0 betas) carries over with its polarity flipped;
-// the short-lived lintOrphanedMarkers dropdown maps alert→off, delete→on.
+// (shipped in the 0.2.0 betas) carries over with its polarity flipped.
 
 describe("settings migration to v2 (symmetric orphan toggles)", () => {
     it("keepOrphanedDefinitions: true becomes delete-off", async () => {

@@ -268,6 +268,10 @@ describe("the end of a comment or math region", () => {
         expect(protection("x <!--\nhidden\n--> tail\n    cont")).toBe(".P..");
     });
 
+    it("math reopened one quote deeper ends when the quote gets shallower", () => {
+        expect(protection("> x <!--\n> > --> $$\n> after\nplain")).toBe("....");
+    });
+
     it("an indented line right after a quote is code, whatever the quote left open", () => {
         // Since 2026-09-16 (Kimi hunt cycle 2, probed in Reading view)
         expect(protection("> x <!--\n> > --> $$\n    indented")).toBe("..P");
