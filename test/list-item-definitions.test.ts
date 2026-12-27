@@ -109,11 +109,14 @@ describe("definitions inside list items: the hotkey navigates instead of appendi
         expect(doc.moves).toEqual([{ line: 5, ch: NOTE[5].length }]);
     });
 
-    it("the numbered key on the reference appends no second definition", async () => {
-        const doc = fakeEditor(NOTE, { wholeDoc: true, edits: true, cursor: { line: 7, ch: 13 } });
+    it.each([
+        ["la", 0],
+        ["lb", 5],
+    ])("the numbered key on [^%s] appends no second definition", async (name, line) => {
+        const doc = fakeEditor(NOTE, { wholeDoc: true, edits: true, cursor: { line: 7, ch: NOTE[7].indexOf(`[^${name}]`) + 3 } });
         await insertAutonumFootnote(fakePlugin({}, doc));
         expect(doc.lines).toEqual(NOTE);
-        expect(doc.moves).toEqual([{ line: 0, ch: NOTE[0].length }]);
+        expect(doc.moves).toEqual([{ line, ch: NOTE[line].length }]);
         expect(messages()).toEqual([]);
     });
 });

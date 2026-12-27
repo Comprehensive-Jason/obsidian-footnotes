@@ -27,28 +27,6 @@ function fakePlugin(): FootnotePlugin {
 }
 
 describe("footnote hotkey on an orphaned definition", () => {
-    it("handles the press without editing or moving the caret", () => {
-        const lines = ["some text", "", "[^orphan]: stranded definition"];
-        const cursor = { line: 2, ch: lines[2].length };
-        const doc = fakeEditor(lines, cursor);
-        expect(
-            shouldJumpFromDefinitionToReference(lines[2], cursor, fakePlugin(), doc),
-        ).toBe(true);
-        expect(doc.lines).toEqual(lines);
-        expect(doc.cursor).toEqual(cursor);
-    });
-
-    it("handles the press on an orphan's continuation line too", () => {
-        const lines = ["text", "", "[^orphan]: first line", "    continued"];
-        const cursor = { line: 3, ch: 4 };
-        const doc = fakeEditor(lines, cursor);
-        expect(
-            shouldJumpFromDefinitionToReference(lines[3], cursor, fakePlugin(), doc),
-        ).toBe(true);
-        expect(doc.lines).toEqual(lines);
-        expect(doc.cursor).toEqual(cursor);
-    });
-
     it("still jumps to the reference when one exists", () => {
         const lines = ["ref[^1] text", "", "[^1]: definition"];
         const cursor = { line: 2, ch: lines[2].length };

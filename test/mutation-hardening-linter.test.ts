@@ -119,7 +119,7 @@ const SETTINGS = {
     lintOnFootnoteCreation: true,
 };
 
-type Settings = Partial<typeof SETTINGS>;
+type Settings = Partial<typeof SETTINGS> & { lintFixLazyDefinitions?: boolean };
 
 function pluginFor(view: unknown, overrides: Settings = {}): FootnotePlugin {
     return {
@@ -295,6 +295,7 @@ describe("lintFootnotes composition", () => {
 
 describe("lintRulesAllDisabled", () => {
     const ALL_OFF: Settings = {
+        lintFixLazyDefinitions: false,
         lintFixPunctuation: false,
         lintMoveToBottom: false,
         lintReindex: false,
@@ -314,6 +315,7 @@ describe("lintRulesAllDisabled", () => {
     // below has to come back false.
     const singles: Settings[] = [
         { lintFixPunctuation: true },
+        { lintFixLazyDefinitions: true },
         { lintMoveToBottom: true },
         { lintReindex: true },
         { enableFootnotePrefix: true, lintApplyPrefix: true },
@@ -329,6 +331,10 @@ describe("lintRulesAllDisabled", () => {
             ).toBe(false);
         });
     }
+
+    it("stays true when the lint rule for the prefix is on but the prefix feature is off", () => {
+        expect(lintRulesAllDisabled(pluginFor(null, { ...ALL_OFF, lintApplyPrefix: true }))).toBe(true);
+    });
 
     it("stays true when the prefix feature is on but the lint rule is off", () => {
         expect(

@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { fakePlugin } from "./helpers/fake-plugin";
 import { countEmptyFootnoteReferences } from "../src/linting/lint-alerts";
-import { lintRulesAllDisabled } from "../src/linting/linter";
 
 // QOL sweep (2026-08-07): the lint paths alert on abandoned empty "[^]"
 // references - every rule is blind to them (the reference regexes require a
 // name) and Obsidian won't render them, so without the alert they linger
-// in the note forever. Companion pin: the "Lint footnotes" command tells
-// the user when every rule is toggled off instead of implying the note
-// was checked and found clean.
+// in the note forever.
 
 describe("countEmptyFootnoteReferences", () => {
     it("counts every [^] occurrence, including several on one line", () => {
@@ -51,20 +47,5 @@ describe("countEmptyFootnoteReferences", () => {
 
     it("bare-prefix placeholders inside code don't count either", () => {
         expect(countEmptyFootnoteReferences("use `x [^3.] y` here", "3.")).toBe(0);
-    });
-});
-
-describe("lintRulesAllDisabled", () => {
-    it("is true when every rule is off", () => {
-        expect(lintRulesAllDisabled(fakePlugin({}))).toBe(true);
-    });
-
-    it("is false when any rule is on", () => {
-        expect(lintRulesAllDisabled(fakePlugin({ lintReindex: true }))).toBe(false);
-    });
-
-    it("apply-prefix only counts while the prefix feature is on", () => {
-        expect(lintRulesAllDisabled(fakePlugin({ lintApplyPrefix: true }))).toBe(true);
-        expect(lintRulesAllDisabled(fakePlugin({ lintApplyPrefix: true, enableFootnotePrefix: true }))).toBe(false);
     });
 });

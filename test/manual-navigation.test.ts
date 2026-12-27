@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
-import { messages, noticed, resetNotices } from "./helpers/notices";
+import { noticed, resetNotices } from "./helpers/notices";
 import { insertAutonumFootnote } from "../src/commands/insert-or-navigate-footnotes";
 
 // These tests take over five checks that used to sit on manual sheet 03
@@ -18,8 +18,7 @@ import { insertAutonumFootnote } from "../src/commands/insert-or-navigate-footno
 //     right definition" (the colon half is already pinned by
 //     test/colon-in-name.test.ts, and the popup binding by the smoke
 //     scenario "popup binds to a named footnote with ':' in the name")
-//  5. "Caret in bravo[^lb], numbered key: lands at the end of the
-//     indented line, nothing appended"
+//  5. (moved to list-item-definitions.test.ts)
 //
 // What stays on the sheet is the part only eyes can settle: whether a
 // jump leaves the caret CENTERED in the viewport, and whether the popup
@@ -132,29 +131,5 @@ describe("uppercase footnote names navigate both ways (sheet 03)", () => {
         await insertAutonumFootnote(fakePlugin(settings, doc));
         expect(doc.lines).toEqual(mixed);
         expect(doc.moves).toEqual([{ line: 2, ch: mixed[2].length }]);
-    });
-});
-
-describe("a definition indented to a list item's margin (sheet 03, ruling 1)", () => {
-    // the sheet's own list-item fixture
-    const NOTE = [
-        "- [^la]: a definition written right after the list marker",
-        "- item two",
-        "",
-        "- item three",
-        "",
-        "    [^lb]: a definition indented to the item's margin (four spaces)",
-        "",
-        "Uses: alpha[^la] and bravo[^lb].",
-    ];
-
-    it("the numbered key on bravo[^lb] lands at the end of the indented line and appends nothing", async () => {
-        const inside = NOTE[7].indexOf("[^lb]") + 3;
-        const doc = noteAt(NOTE, 7, inside);
-        await insertAutonumFootnote(fakePlugin(settings, doc));
-        expect(doc.lines).toEqual(NOTE);
-        expect(doc.moves).toEqual([{ line: 5, ch: NOTE[5].length }]);
-        // no toast either: this is an ordinary jump, not a refusal
-        expect(messages()).toEqual([]);
     });
 });

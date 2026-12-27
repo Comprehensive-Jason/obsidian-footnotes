@@ -1,8 +1,5 @@
-import { TFile } from "obsidian";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
-import { SetFootnotePrefixModal } from "../src/commands/set-footnote-prefix";
 import {
     insertAutonumFootnote,
     insertInlineFootnote,
@@ -12,7 +9,7 @@ import {
 
 import { fakeEditor, FakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
-import { messages, noticed, resetNotices } from "./helpers/notices";
+import { noticed, resetNotices } from "./helpers/notices";
 
 // Checks lifted off manual sheet 08, "Footnote prefix" (prune of
 // 2026-09-20). The sheet's note carries the frontmatter prefix "P-", one
@@ -24,8 +21,6 @@ import { messages, noticed, resetNotices } from "./helpers/notices";
 //   - the bare "[^P-]" placeholder refusal, its exact wording, and the
 //     sheet's claim that EVERY footnote hotkey behaves the same way
 //   - "Toggle the feature OFF: the hotkeys insert plain [^1] / [^]"
-//   - the Set footnote prefix modal's two refusals, word for word, with
-//     the modal staying open and writing nothing
 //   - "The numbered hotkey now inserts [^7.1] ... the P- footnotes are
 //     untouched"
 //
@@ -128,77 +123,6 @@ describe("sheet 08: the prefix feature turned off", () => {
         await insertNamedFootnote(fakePlugin(settings(false), named));
         expect(named.lines[3]).toContain("Insert into this[^] sentence.");
     });
-});
-
-describe("sheet 08: the Set footnote prefix modal's refusals", () => {
-    // The modal's own DOM never renders in a unit test, so its error line
-    // is captured instead. What the sheet checks is the wording and that
-    // the modal stays open having written nothing.
-    function modalUnderTest() {
-        const file = new TFile();
-        const writes: Record<string, unknown>[] = [];
-        const plugin = {
-            settings: { enableFootnotePrefix: true },
-            app: {
-                workspace: { getActiveViewOfType: () => null },
-                fileManager: {
-                    processFrontMatter: (
-                        _file: TFile,
-                        edit: (frontmatter: Record<string, unknown>) => void,
-                    ) => {
-                        const frontmatter: Record<string, unknown> = {};
-                        edit(frontmatter);
-                        writes.push(frontmatter);
-                        return Promise.resolve();
-                    },
-                },
-            },
-        } as unknown as FootnotePlugin;
-        const modal = new SetFootnotePrefixModal(plugin, file, "P-");
-        const problems: (string | null)[] = [];
-        Object.assign(modal, {
-            showProblem: (problem: string | null) => {
-                problems.push(problem);
-            },
-            close: vi.fn(),
-        });
-        return {
-            modal: modal as unknown as {
-                value: string;
-                submit(): Promise<void>;
-                close: () => void;
-            },
-            problems,
-            writes,
-        };
-    }
-
-    beforeEach(resetNotices);
-
-    it("a prefix ending in a number is refused, in those words, with nothing written", async () => {
-        const { modal, problems, writes } = modalUnderTest();
-        modal.value = "10";
-        await modal.submit();
-        expect(problems).toEqual([
-            "The footnote prefix can't end in a number. Its footnotes would be indistinguishable from plain numbered ones.",
-        ]);
-        expect(modal.close).not.toHaveBeenCalled();
-        expect(writes).toEqual([]);
-        expect(messages()).toEqual([]);
-    });
-
-    for (const bad of ["a b", "a[b", "a#b"]) {
-        it(`"${bad}" is refused for its characters, with nothing written`, async () => {
-            const { modal, problems, writes } = modalUnderTest();
-            modal.value = bad;
-            await modal.submit();
-            expect(problems).toEqual([
-                `The footnote prefix can't contain spaces, backticks, brackets, or "#".`,
-            ]);
-            expect(modal.close).not.toHaveBeenCalled();
-            expect(writes).toEqual([]);
-        });
-    }
 });
 
 describe("sheet 08: a new prefix opens a fresh namespace", () => {

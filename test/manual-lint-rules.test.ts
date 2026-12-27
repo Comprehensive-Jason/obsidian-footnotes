@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { lintFootnotes, lintRulesAllDisabled } from "../src/linting/linter";
+import { lintFootnotes } from "../src/linting/linter";
 import { noticeLintAlerts } from "../src/linting/lint-alerts";
 import { fakePlugin } from "./helpers/fake-plugin";
 import { messages, resetNotices } from "./helpers/notices";
@@ -312,25 +312,6 @@ describe("section G: every rule on, plus the section heading", () => {
 });
 
 describe("section H: every rule turned off", () => {
-    // the sheet's box also asks about the toast, which is raised from the
-    // command in main.ts and from the save trigger; neither is reachable
-    // from here, so the toast half stays a hand-check on sheet 12
-    const ALL_OFF = {
-        lintFixPunctuation: false,
-        lintFixLazyDefinitions: false,
-        lintMoveToBottom: false,
-        lintReindex: false,
-        lintApplyPrefix: false,
-        enableFootnotePrefix: false,
-        lintDeleteOrphanedReferences: false,
-        lintDeleteOrphanedDefinitions: false,
-        lintMergeDuplicateDefinitions: false,
-    };
-
-    it("the plugin knows every rule is off", () => {
-        expect(lintRulesAllDisabled(fakePlugin(ALL_OFF))).toBe(true);
-    });
-
     it("the note comes back untouched, character for character", () => {
         expect(
             lintFootnotes(FIXTURE, {
