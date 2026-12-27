@@ -304,7 +304,7 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
     // (Kimi hunt cycle 4), and a name half deleted would confuse the alert
     // that speaks in names. The whole set is tried first, since that is
     // the common case and costs one judgment.
-    const all = lines.map((line, i) => orphansOn(i).reduce((text, { start, end }) => cutOne(text, start, end, reading, i), line));
+    const all = lines.map((line, i) => cutReferences(line, orphansOn(i), reading, i));
     const orphanNames: string[] = [];
     for (let i = 0; i < lines.length; i++) {
         for (const { name } of reading.referencesOn(i)) {
@@ -319,13 +319,10 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
     let current = lines;
     for (const folded of orphanNames) {
         const now = readNote(current);
-        const trial = current.map((line, i) =>
-            now
-                .referencesOn(i)
-                .filter(({ name }) => name.toLowerCase() === folded)
-                .reverse()
-                .reduce((text, { start, end }) => cutOne(text, start, end, now, i), line),
-        );
+        const trial = current.map((line, i) => {
+            const hits = now.referencesOn(i).filter(({ name }) => name.toLowerCase() === folded);
+            return cutReferences(line, hits.reverse(), now, i);
+        });
         if (trial.every((line, i) => line === current[i])) continue;
         if (!rulePasses(current, trial, { removed: [folded] })) continue;
         current = trial;
@@ -360,12 +357,10 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
  * empty label must not keep one: "[^a]: " with a space takes in the line
  * written under it, and "[^a]:" does not (rule E2).
  *
- * Shared with the Delete footnote command, which cuts references the same
- * way (T4, 2026-09-21).
+ * `images` holds the columns where the line, as it stands now, draws an image.
  */
-export function cutOne(line: string, start: number, end: number, reading: NoteReading, i: number): string {
-    const textStart = reading.blockSyntaxEnd(i);
-    const head = line.slice(0, spacesGoWithFootnoteBefore(line, end, imageStartsOn(reading, i)) ? wordEndBefore(line, start, textStart) : start);
+function cutOne(line: string, start: number, end: number, textStart: number, images: ReadonlySet<number>): string {
+    const head = line.slice(0, spacesGoWithFootnoteBefore(line, end, images) ? wordEndBefore(line, start, textStart) : start);
     let copied = end;
     if (line[copied] === " " && (head === "" || head.endsWith(" "))) copied++;
     const tail = line.slice(copied);
@@ -375,6 +370,29 @@ export function cutOne(line: string, start: number, end: number, reading: NoteRe
     const marker = head.slice(0, textStart);
     const kept = listMarker.test(marker) ? marker.length : 0;
     return head.slice(0, kept) + head.slice(kept).replace(/[ \t]+$/, "");
+}
+
+/**
+ * Line `i` of the note with the references `hits` cut out of it. They come
+ * rightmost first, so that cutting one keeps the columns of the ones before
+ * it. The images to their right do move, so their columns are counted again
+ * after every cut: in "word [^1][^1]![alt](pic.png)", the image stands right
+ * behind the first reference once the second is gone.
+ *
+ * Shared with the Delete footnote command, which cuts references the same
+ * way (T4, 2026-09-21).
+ */
+export function cutReferences(line: string, hits: ReadonlyArray<{ start: number; end: number }>, reading: NoteReading, i: number): string {
+    const textStart = reading.blockSyntaxEnd(i);
+    let images = [...imageStartsOn(reading, i)];
+    let text = line;
+    for (const { start, end } of hits) {
+        const cut = cutOne(text, start, end, textStart, new Set(images));
+        const removed = text.length - cut.length;
+        images = images.map((column) => (column >= end ? column - removed : column));
+        text = cut;
+    }
+    return text;
 }
 
 /**

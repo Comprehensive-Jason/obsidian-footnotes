@@ -150,6 +150,9 @@ function eventInEditorText(doc: Editor, event: Event): boolean {
     if (nestedSubEditorOwnsFocus(doc)) return false;
     const page = content.ownerDocument;
     const target = event.target ?? page.activeElement;
+    // an event from another window's page is never about this editor
+    const eventPage = (target as Partial<Node> | null)?.ownerDocument;
+    if (eventPage && eventPage !== page) return false;
     if (target && content.contains(target as Node)) return true;
     if (target && isTypingField(target)) return false;
     // the tests' stand-in pages have no selection to ask
