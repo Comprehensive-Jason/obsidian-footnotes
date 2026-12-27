@@ -41,13 +41,8 @@ const AFTER_THIS = NOTE[3].indexOf("this") + "this".length;
 /** the sheet's settings: the prefix feature on, popup off, no heading */
 function settings(enablePrefix: boolean) {
     return {
-        insertAtEndOfWord: false,
-        enablePopupEditor: false,
         enableFootnotePrefix: enablePrefix,
-        enableFootnoteSectionHeading: false,
-        footnoteSectionHeading: "",
         enableRemoveBlankLastLines: true,
-        lintOnFootnoteCreation: false,
     };
 }
 

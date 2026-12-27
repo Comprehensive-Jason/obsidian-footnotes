@@ -35,12 +35,7 @@ function plugin(doc: FakeEditor): FootnotePlugin {
         {
             insertAtEndOfWord: true,
             expandSelectionToWholeWords: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "# Footnotes",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );

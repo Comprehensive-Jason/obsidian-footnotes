@@ -2,30 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { listExistingFootnoteDefinitions } from "../src/editor/doc-context";
 
-
 import { fakeEditor } from "./helpers/fake-editor";
-import { readNote } from "../src/parsing/note-reading";
+import { referenceLocations } from "./helpers/reference-locations";
 
 // The document-scanning behavior the navigation cascade is built on:
 // definition names, and reference occurrences with positions. Includes the
 // 2026-07-14 regression pin: definitions only count at the start of a line.
-
-// The old listExistingFootnoteReferencesAndLocations died production-dead
-// (2026-08-11 review cleanliness); its pins now exercise the primitives the
-// cascade actually composes: referenceOccurrences over the masked twin.
-function referenceLocations(lines: string[]) {
-    const references: { footnote: string; lineNum: number; startIndex: number }[] = [];
-    for (let i = 0; i < lines.length; i++) {
-        for (const occurrence of readNote(lines).referencesOn(i)) {
-            references.push({
-                footnote: lines[i].slice(occurrence.start, occurrence.end),
-                lineNum: i,
-                startIndex: occurrence.start,
-            });
-        }
-    }
-    return references;
-}
 
 describe("listExistingFootnoteDefinitions", () => {
     it("returns definition names in line order", () => {

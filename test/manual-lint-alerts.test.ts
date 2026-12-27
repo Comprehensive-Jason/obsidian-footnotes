@@ -20,9 +20,8 @@ import { messages, resetNotices } from "./helpers/notices";
 //   the "every alert lists EVERY one" box
 //   the first box under "Definitions inside a list item"
 //
-// Three of them are marked `it.fails`: the sheet and the code disagree, and
-// each one says below what the code does instead. Nothing is left for a
-// human to judge, so the sheet was retired (2026-09-20).
+// Nothing is left for a human to judge, so the sheet was retired
+// (2026-09-20). Where the sheet and the code disagreed, the test says so.
 //
 // The alerts always describe the text AFTER the lint has run, so every test
 // here lints first and then asks the alerts about the result, exactly as
@@ -137,7 +136,6 @@ describe("orphans, strays, and empties", () => {
 });
 
 describe("a definition one blank line short", () => {
-
     it("what the code does today: the lint promotes the hidden definition and gathers it", () => {
         const after = lintFootnotes(NOTE, SETTINGS);
         expect(after).toContain("\n[^lz]: no blank line above me");

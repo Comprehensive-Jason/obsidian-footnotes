@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { EditorPosition } from "obsidian";
 
 import { noticed, resetNotices } from "./helpers/notices";
@@ -53,14 +53,6 @@ function fakePlugin(
 ): FootnotePlugin {
     return sharedFakePlugin(
         {
-            insertAtEndOfWord: false,
-            expandSelectionToWholeWords: false,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "",
-            enableRemoveBlankLastLines: false,
-            lintOnFootnoteCreation: false,
             ...overrides,
         },
         doc,
@@ -69,9 +61,6 @@ function fakePlugin(
 
 beforeEach(() => {
     resetNotices();
-});
-afterEach(() => {
-    vi.unstubAllGlobals();
 });
 
 describe("a several-word selection inside ONE cell, in source mode", () => {

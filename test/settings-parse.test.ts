@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
+import { pluginWithSavedData } from "./helpers/saved-plugin";
 import { DEFAULT_SETTINGS } from "../src/settings";
 
 // BUG (review A9, Jason confirmed live 2026-09-08): loadSettings CAST the
@@ -11,13 +11,6 @@ import { DEFAULT_SETTINGS } from "../src/settings";
 // whose type does not match the default's are now dropped in favor of the
 // default; unknown keys still pass through untouched, because the one-time
 // migrations read (and delete) legacy keys from them.
-
-function pluginWithSavedData(data: Record<string, unknown>): FootnotePlugin {
-    const plugin = new (FootnotePlugin as unknown as new () => FootnotePlugin)();
-    plugin.loadData = () => Promise.resolve(data);
-    plugin.saveData = () => Promise.resolve();
-    return plugin;
-}
 
 describe("loadSettings parses the saved data instead of trusting it", () => {
     it("a wrongly typed value falls back to the default", async () => {

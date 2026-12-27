@@ -6,7 +6,8 @@ import { sanitizeInlineFootnoteContent } from "../src/commands/inline-footnotes"
 // (^[...]). Inline footnotes are single-line by nature, and an unbalanced
 // bracket would end the footnote early and corrupt the note - these tests
 // ARE those decisions:
-//   - whitespace runs (including newlines) collapse to one space, trimmed
+//   - line breaks become one space, and the ends are trimmed; spaces and
+//     tabs inside a line stay as written
 //   - balanced brackets pass through so pasted markdown links keep working
 //   - unbalanced brackets are escaped so the footnote can't break
 //   - empty / whitespace-only input becomes "" (callers refuse to insert)

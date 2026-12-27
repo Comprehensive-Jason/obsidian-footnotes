@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../src/main";
+import { pluginWithSavedData } from "./helpers/saved-plugin";
 import { reindexFootnotes } from "../src/linting/rules/re-index-footnotes";
 import { nameForBody } from "../src/parsing/footnote-grammar";
 
@@ -59,13 +59,6 @@ describe("reindex under Named: numbered footnotes take names from their definiti
         expect(nameForBody("2024 was the year", new Set())).toBe("year");
     });
 });
-
-function pluginWithSavedData(data: Record<string, unknown>): FootnotePlugin {
-    const plugin = new (FootnotePlugin as unknown as new () => FootnotePlugin)();
-    plugin.loadData = () => Promise.resolve(data);
-    plugin.saveData = () => Promise.resolve();
-    return plugin;
-}
 
 describe("the Preferred footnote naming style setting", () => {
     it("defaults to keeping names as written", async () => {

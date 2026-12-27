@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { fakeEditor } from "./helpers/fake-editor";
 import { fakePlugin } from "./helpers/fake-plugin";
+import { pluginWithSavedData } from "./helpers/saved-plugin";
 import {
     adjustFootnotePosition,
     endOfWordForSelection,
     endOfWordOffset,
 } from "../src/editor/cursor-motion";
-import FootnotePlugin from "../src/main";
 import { lintFootnotes } from "../src/linting/linter";
 import { readNote } from "../src/parsing/note-reading";
 import { footnoteAfterPunctuation } from "../src/linting/rules/footnote-after-punctuation";
@@ -219,13 +219,6 @@ describe("the lint rule under 'none' does nothing", () => {
 });
 
 describe("the saved setting is trusted only when it names one of the three placements", () => {
-    function pluginWithSavedData(data: Record<string, unknown>): FootnotePlugin {
-        const plugin = new (FootnotePlugin as unknown as new () => FootnotePlugin)();
-        plugin.loadData = () => Promise.resolve(data);
-        plugin.saveData = () => Promise.resolve();
-        return plugin;
-    }
-
     it("keeps a known value and drops an unknown one for the default", async () => {
         const kept = pluginWithSavedData({ settingsVersion: 2, footnotePlacement: "before" });
         await kept.loadSettings();

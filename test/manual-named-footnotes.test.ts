@@ -35,14 +35,8 @@ function plugin(doc: FakeEditor): FootnotePlugin {
             // sheet 01 runs on defaults with the popup off; the end-of-word
             // hop is irrelevant to every check here and left off so the
             // fixtures read exactly as written
-            insertAtEndOfWord: false,
             expandSelectionToWholeWords: true,
-            enablePopupEditor: false,
-            enableFootnotePrefix: false,
-            enableFootnoteSectionHeading: false,
-            footnoteSectionHeading: "# Footnotes",
             enableRemoveBlankLastLines: true,
-            lintOnFootnoteCreation: false,
         },
         doc,
     );
