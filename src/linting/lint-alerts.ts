@@ -11,6 +11,7 @@ import {
     quotedReference,
     referenceShapes,
     referenceText,
+    uniqueNames,
 } from "../parsing/footnote-grammar";
 import { configuredSectionHeading, heldByTheLint, lastLintHeldBack, lintOptionsFromSettings, sectionHeadingProblem } from "./linter";
 import { labelInsideTable } from "./rewrite-document";
@@ -533,26 +534,19 @@ function noticeDuplicateDefinitions(
 export function invalidFootnoteNames(lines: string[]): string[] {
     const reading = readNote(lines);
     const names: string[] = [];
-    const seen = new Set<string>();
-    const consider = (name: string) => {
-        const folded = name.toLowerCase();
-        if (seen.has(folded) || footnoteNameProblem(name) === null) return;
-        seen.add(folded);
-        names.push(name);
-    };
     for (let i = 0; i < lines.length; i++) {
         if (!lines[i].includes("[^")) continue;
         // the live references, and the names holding a space, which only
         // their shape shows, in the order they stand on the line
         const spaced = referenceShapes(lines[i], reading.maskedLine(i)).filter(({ name }) => /\s/.test(name));
-        for (const { name } of [...reading.referencesOn(i), ...spaced].sort((a, b) => a.start - b.start)) consider(name);
+        for (const { name } of [...reading.referencesOn(i), ...spaced].sort((a, b) => a.start - b.start)) names.push(name);
     }
     // every definition's name, wherever it sits: a quoted one used to go
     // unchecked because only column-0 blocks were read (Kimi sweep
     // 2026-09-13), and one in a list item counts the same (Jason's ruling
     // 1, option a, 2026-10-03)
-    for (const definition of reading.definitions) consider(definition.name);
-    return names;
+    for (const definition of reading.definitions) names.push(definition.name);
+    return uniqueNames(names.filter((name) => footnoteNameProblem(name) !== null));
 }
 
 function noticeInvalidNames(lines: string[]) {
@@ -729,16 +723,11 @@ export function definitionsInsideTableNames(markdown: string): string[] {
     const lines = normalizeEol(markdown).text.split("\n");
     const reading = readNote(lines);
     const names: string[] = [];
-    const seen = new Set<string>();
     for (let i = 1; i + 1 < lines.length; i++) {
         const label = reading.labelOn(i);
-        if (!label || !labelInsideTable(reading, i)) continue;
-        const folded = label.name.toLowerCase();
-        if (seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(label.name);
+        if (label && labelInsideTable(reading, i)) names.push(label.name);
     }
-    return names;
+    return uniqueNames(names);
 }
 
 function noticeDefinitionsInsideTables(markdown: string) {

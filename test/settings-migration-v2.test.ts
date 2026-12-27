@@ -27,23 +27,6 @@ describe("settings migration to v2 (symmetric orphan toggles)", () => {
         expect(plugin.settings.lintDeleteOrphanedDefinitions).toBe(true);
     });
 
-    it("the lintOrphanedMarkers dropdown maps to the toggle", async () => {
-        const alert = pluginWithSavedData({
-            settingsVersion: 1,
-            lintOrphanedMarkers: "alert",
-        });
-        await alert.loadSettings();
-        expect(alert.settings.lintDeleteOrphanedReferences).toBe(false);
-        expect("lintOrphanedMarkers" in alert.settings).toBe(false);
-
-        const del = pluginWithSavedData({
-            settingsVersion: 1,
-            lintOrphanedMarkers: "delete",
-        });
-        await del.loadSettings();
-        expect(del.settings.lintDeleteOrphanedReferences).toBe(true);
-    });
-
     it("pre-versioned (0.1.x) data runs both migration stages", async () => {
         const plugin = pluginWithSavedData({
             FootnoteSectionHeading: "Notes",

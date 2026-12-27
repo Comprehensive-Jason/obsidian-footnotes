@@ -26,14 +26,11 @@ import { convertInlineToNormalCommand, convertNormalToInlineCommand } from "./co
 import { installCarryFootnoteHooks, resetCarryRegister, wrapClipboardCommands } from "./commands/carry-footnotes-hooks";
 import { SetFootnotePrefixModal } from "./commands/set-footnote-prefix";
 import {
-  installLintOnSave,
-  installVimWriteHook,
-  lintRulesAllDisabled,
-  runFootnoteTransformCommand,
-  lintNote,
+    installLintOnSave,
+    installVimWriteHook,
+    runLintCommand,
 } from "./linting/linter";
 
-import { showNotice } from "./editor/notice";
 // raise this by one whenever a new one-time settings migration is added
 // to loadSettings
 const CURRENT_SETTINGS_VERSION = 3;
@@ -97,9 +94,9 @@ export default class FootnotePlugin extends Plugin {
     // No default hotkeys, which is what Obsidian's plugin guidelines ask
     // for (considered and reverted 2026-08-07). The README tells users to
     // bind their own and recommends Alt+0 and Alt+- for these two core
-    // commands. All four insert commands register the same way: available
-    // exactly while an editable markdown view is active.
-    const insertCommands: Array<{
+    // commands. These commands all register the same way: available exactly
+    // while an editable markdown view is active.
+    const noteCommands: Array<{
       id: string;
       name: string;
       icon: string;
@@ -129,8 +126,43 @@ export default class FootnotePlugin extends Plugin {
         icon: "footnote-inline-paste",
         run: pasteInlineFootnote,
       },
+      {
+        id: "rename-footnote",
+        name: "Rename footnote",
+        icon: "footnote-rename",
+        run: renameFootnote,
+      },
+      // Delete a footnote everywhere: its definition and EVERY reference to
+      // it, in one step. Obsidian's own right-click "Delete footnote and
+      // reference" removes only the clicked reference, so a footnote cited
+      // twice keeps a dangling reference (Jason's report 2026-09-19; T4 of
+      // the 2026-09 feature round). The command, the right-click item and
+      // the phone's toolbar icon all run the same thing.
+      {
+        id: "delete-footnote",
+        name: "Delete footnote everywhere",
+        icon: "footnote-delete",
+        run: deleteFootnote,
+      },
+      // Convert a whole note's footnotes between the two styles (T6 of the
+      // 2026-09 feature round). Obsidian's embed renderer drops normal
+      // footnote definitions, so people switched to inline by hand before
+      // transcluding, permanently; these make it one keystroke each way, and
+      // the merge on the way back restores a shared definition.
+      {
+        id: "convert-inline-to-normal",
+        name: "Convert inline footnotes to normal footnotes",
+        icon: "footnote-to-normal",
+        run: convertInlineToNormalCommand,
+      },
+      {
+        id: "convert-normal-to-inline",
+        name: "Convert normal footnotes to inline footnotes",
+        icon: "footnote-to-inline",
+        run: convertNormalToInlineCommand,
+      },
     ];
-    for (const command of insertCommands) {
+    for (const command of noteCommands) {
       this.addCommand({
         id: command.id,
         name: command.name,
@@ -146,62 +178,11 @@ export default class FootnotePlugin extends Plugin {
       // drift from what is actually registered
       this.editorCommandIds.push(`${this.manifest.id}:${command.id}`);
     }
-    this.addCommand({
-      id: "rename-footnote",
-      name: "Rename footnote",
-      icon: "footnote-rename",
-      checkCallback: (checking: boolean) => {
-        if (checking) return !!this.editableMarkdownView();
-        void renameFootnote(this);
-      },
-    });
-    this.editorCommandIds.push(`${this.manifest.id}:rename-footnote`);
     // right-click, or long-press on mobile, on a footnote also offers the
     // rename, the way Obsidian's own "Rename this heading" does on a
-    // heading line
+    // heading line, and the delete under it
     registerRenameFootnoteMenu(this);
-    // Delete a footnote everywhere: its definition and EVERY reference to
-    // it, in one step. Obsidian's own right-click "Delete footnote and
-    // reference" removes only the clicked reference, so a footnote cited
-    // twice keeps a dangling reference (Jason's report 2026-09-19; T4 of
-    // the 2026-09 feature round). The command, the right-click item and the
-    // phone's toolbar icon all run the same thing.
-    this.addCommand({
-      id: "delete-footnote",
-      name: "Delete footnote everywhere",
-      icon: "footnote-delete",
-      checkCallback: (checking: boolean) => {
-        if (checking) return !!this.editableMarkdownView();
-        void deleteFootnote(this);
-      },
-    });
-    this.editorCommandIds.push(`${this.manifest.id}:delete-footnote`);
     registerDeleteFootnoteMenu(this);
-    // Convert a whole note's footnotes between the two styles (T6 of the
-    // 2026-09 feature round). Obsidian's embed renderer drops normal
-    // footnote definitions, so people switched to inline by hand before
-    // transcluding, permanently; these make it one keystroke each way, and
-    // the merge on the way back restores a shared definition.
-    this.addCommand({
-      id: "convert-inline-to-normal",
-      name: "Convert inline footnotes to normal footnotes",
-      icon: "footnote-to-normal",
-      checkCallback: (checking: boolean) => {
-        if (checking) return !!this.editableMarkdownView();
-        void convertInlineToNormalCommand(this);
-      },
-    });
-    this.editorCommandIds.push(`${this.manifest.id}:convert-inline-to-normal`);
-    this.addCommand({
-      id: "convert-normal-to-inline",
-      name: "Convert normal footnotes to inline footnotes",
-      icon: "footnote-to-inline",
-      checkCallback: (checking: boolean) => {
-        if (checking) return !!this.editableMarkdownView();
-        void convertNormalToInlineCommand(this);
-      },
-    });
-    this.editorCommandIds.push(`${this.manifest.id}:convert-normal-to-inline`);
     // Copy, cut, and paste carry footnote definitions along (issue #59).
     // Nothing to register in the palette: the hooks sit on the keys people
     // already press, and the setting turns them off.
@@ -236,23 +217,7 @@ export default class FootnotePlugin extends Plugin {
       icon: "footnote-lint",
       checkCallback: (checking: boolean) => {
         if (checking) return !!this.editableMarkdownView();
-        // with every rule turned off the lint does nothing at all, so say
-        // that plainly instead of the misleading "No linting needed."
-        if (lintRulesAllDisabled(this)) {
-          showNotice(
-            "All lint rules are turned off in the plugin settings, so there is nothing to lint.",
-          );
-          return;
-        }
-        void runFootnoteTransformCommand(
-          this,
-          (markdown, sectionHeading) =>
-            lintNote(this, markdown, sectionHeading),
-          {
-            done: "Footnotes linted.",
-            noop: "No linting needed.",
-          },
-        );
+        void runLintCommand(this);
       },
     });
 
@@ -489,43 +454,30 @@ function migrateSettingsToV1(
   delete withTidyKeys.tidyOnFileChange;
 }
 
-/** v3: the Renumber named footnotes toggle and the converter's own naming
- * dropdown folded into one Preferred footnote naming style choice (Jason, 2026-09-22). A
- * user who renumbered named footnotes is on Numbered; one who named
- * converted footnotes is on Named; everyone else keeps names as written,
- * which is what their notes had. */
+/** v3: the Renumber named footnotes toggle became one Preferred footnote
+ * naming style choice (Jason, 2026-09-22). A user who renumbered named
+ * footnotes is on Numbered; everyone else keeps names as written, which is
+ * what their notes had. */
 function migrateSettingsToV3(settings: FootnotePluginSettings) {
   const legacy = settings as FootnotePluginSettings & {
     renumberNamedFootnotes?: boolean;
-    convertedFootnoteNames?: string;
   };
   if (legacy.renumberNamedFootnotes === true) {
     settings.footnoteNaming = "numbered";
-  } else if (legacy.convertedFootnoteNames === "named") {
-    settings.footnoteNaming = "named";
   }
   delete legacy.renumberNamedFootnotes;
-  delete legacy.convertedFootnoteNames;
 }
 
 /** v2 (2026-08-10): the two orphan settings became a matching pair of
  * delete toggles. keepOrphanedDefinitions, which shipped in the betas,
- * carries over with its true and false swapped. The short-lived
- * lintOrphanedMarkers dropdown only ever existed in dev builds, but mapping
- * it across costs just as little. */
+ * carries over with its true and false swapped. */
 function migrateSettingsToV2(settings: FootnotePluginSettings) {
   const legacyOrphans = settings as FootnotePluginSettings & {
     keepOrphanedDefinitions?: boolean;
-    lintOrphanedMarkers?: string;
   };
   if (typeof legacyOrphans.keepOrphanedDefinitions === "boolean") {
     settings.lintDeleteOrphanedDefinitions =
       !legacyOrphans.keepOrphanedDefinitions;
     delete legacyOrphans.keepOrphanedDefinitions;
-  }
-  if (legacyOrphans.lintOrphanedMarkers !== undefined) {
-    settings.lintDeleteOrphanedReferences =
-      legacyOrphans.lintOrphanedMarkers === "delete";
-    delete legacyOrphans.lintOrphanedMarkers;
   }
 }

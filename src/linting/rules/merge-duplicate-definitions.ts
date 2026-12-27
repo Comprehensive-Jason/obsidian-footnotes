@@ -1,5 +1,6 @@
 import { rulePasses } from "../rule-gate";
 import { needsBlankLineUnder } from "../../parsing/definition-layout";
+import { uniqueNames } from "../../parsing/footnote-grammar";
 import { normalizeEol, removeLineRanges } from "../../parsing/line-edits";
 import { Definition, readNote } from "../../parsing/note-reading";
 import { rewriteDocument } from "../rewrite-document";
@@ -55,15 +56,7 @@ export function duplicateFootnoteDefinitionNames(
         const folded = entry.name.toLowerCase();
         counts.set(folded, (counts.get(folded) ?? 0) + 1);
     }
-    const names: string[] = [];
-    const seen = new Set<string>();
-    for (const entry of found) {
-        const folded = entry.name.toLowerCase();
-        if ((counts.get(folded) ?? 0) < 2 || seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(entry.name);
-    }
-    return names;
+    return uniqueNames(found.map((entry) => entry.name).filter((name) => (counts.get(name.toLowerCase()) ?? 0) >= 2));
 }
 
 /**

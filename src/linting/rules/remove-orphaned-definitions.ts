@@ -1,4 +1,5 @@
 import { rulePasses } from "../rule-gate";
+import { uniqueNames } from "../../parsing/footnote-grammar";
 import { BlockquotePrefix } from "../../parsing/label-shapes";
 import { definitionCuts, normalizeEol, removeLineRangesKeeping, restoreEol } from "../../parsing/line-edits";
 import { Definition, NoteReading, readNote } from "../../parsing/note-reading";
@@ -221,15 +222,7 @@ export function orphanedFootnoteDefinitionNames(
     for (const refs of referenceScan.blockRefs) {
         for (const name of refs) referenced.add(name);
     }
-    const names: string[] = [];
-    const seen = new Set<string>();
-    for (const block of referenceScan.blocks) {
-        const folded = block.name.toLowerCase();
-        if (referenced.has(folded) || seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(block.name);
-    }
-    return names;
+    return uniqueNames(referenceScan.blocks.map((block) => block.name).filter((name) => !referenced.has(name.toLowerCase())));
 }
 
 /**
@@ -250,15 +243,8 @@ export function orphanedDefinitionBlocks(lines: string[]): Definition[] {
  * promises more than the rule then deletes, which loses nothing.
  */
 export function definitionsTakenAlong(lines: string[], orphans: readonly string[]): string[] {
-    const seen = new Set(orphans.map((name) => name.toLowerCase()));
-    const names: string[] = [];
-    for (const block of orphanedDefinitionBlocks(lines)) {
-        const folded = block.name.toLowerCase();
-        if (seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(block.name);
-    }
-    return names;
+    const named = new Set(orphans.map((name) => name.toLowerCase()));
+    return uniqueNames(orphanedDefinitionBlocks(lines).map((block) => block.name).filter((name) => !named.has(name.toLowerCase())));
 }
 
 /** Whether taking `dead` out of a note, leaving `out`, may go ahead. */

@@ -1,5 +1,6 @@
 import { judgeEdit, NoteRange } from "../../editor/result-gate";
 import { rulePasses } from "../rule-gate";
+import { uniqueNames } from "../../parsing/footnote-grammar";
 import { normalizeEol, removeLineRanges } from "../../parsing/line-edits";
 import { Definition, readNote } from "../../parsing/note-reading";
 import { needsBlankLineUnder } from "../../parsing/definition-layout";
@@ -278,11 +279,7 @@ export function definitionsHoldingTheMoveBack(markdown: string, sectionHeading =
         const misread = named ? blocks.filter((block) => block.name.toLowerCase() === named) : [];
         holding = misread.length > 0 ? misread : blocks;
     }
-    const names: string[] = [];
-    for (const block of holding) {
-        if (!names.some((name) => name.toLowerCase() === block.name.toLowerCase())) names.push(block.name);
-    }
-    return names;
+    return uniqueNames(holding.map((block) => block.name));
 }
 
 /**

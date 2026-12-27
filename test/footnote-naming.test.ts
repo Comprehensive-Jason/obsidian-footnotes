@@ -67,15 +67,11 @@ describe("the Preferred footnote naming style setting", () => {
         expect(plugin.settings.footnoteNaming).toBe("keep");
     });
 
-    it("migrates the old Renumber named footnotes toggle and the old converter dropdown, and drops their keys", async () => {
+    it("migrates the old Renumber named footnotes toggle, and drops its key", async () => {
         const renumbering = pluginWithSavedData({ settingsVersion: 2, renumberNamedFootnotes: true });
         await renumbering.loadSettings();
         expect(renumbering.settings.footnoteNaming).toBe("numbered");
         expect("renumberNamedFootnotes" in renumbering.settings).toBe(false);
-        const naming = pluginWithSavedData({ settingsVersion: 2, renumberNamedFootnotes: false, convertedFootnoteNames: "named" });
-        await naming.loadSettings();
-        expect(naming.settings.footnoteNaming).toBe("named");
-        expect("convertedFootnoteNames" in naming.settings).toBe(false);
         const neither = pluginWithSavedData({ settingsVersion: 2, renumberNamedFootnotes: false });
         await neither.loadSettings();
         expect(neither.settings.footnoteNaming).toBe("keep");

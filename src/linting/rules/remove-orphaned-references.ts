@@ -1,4 +1,5 @@
 import { rulePasses } from "../rule-gate";
+import { uniqueNames } from "../../parsing/footnote-grammar";
 import { NoteReading, readNote } from "../../parsing/note-reading";
 import { definitionLabelWithName, labelShapedLines } from "../../parsing/label-shapes";
 import { imageStartsOn, spacesGoWithFootnoteBefore, wordEndBefore } from "../../parsing/landing";
@@ -93,16 +94,7 @@ export function lazyDefinitionLabelNames(lines: string[]): string[] {
  * spec-lazy-label-wide-item-alert).
  */
 function labelNames(lines: string[], underlined: boolean): string[] {
-    const names: string[] = [];
-    const seen = new Set<string>();
-    for (const label of labelShapedLines(lines)) {
-        if (label.underlined !== underlined) continue;
-        const folded = label.name.toLowerCase();
-        if (seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(label.name);
-    }
-    return names;
+    return uniqueNames(labelShapedLines(lines).filter((label) => label.underlined === underlined).map((label) => label.name));
 }
 
 /**
@@ -118,15 +110,7 @@ export function commentedDefinitionNames(markdown: string): string[] {
 
 /** The names commentedDefinitionNames gives, for a note already split into lines. */
 function commentedLabelNames(lines: string[]): string[] {
-    const names: string[] = [];
-    const seen = new Set<string>();
-    for (const { name } of commentedLabelLines(lines)) {
-        const folded = name.toLowerCase();
-        if (seen.has(folded)) continue;
-        seen.add(folded);
-        names.push(name);
-    }
-    return names;
+    return uniqueNames(commentedLabelLines(lines).map(({ name }) => name));
 }
 
 /**
@@ -239,19 +223,8 @@ export function orphanedFootnoteReferenceNames(
     const misplacedLabels = misplacedLabelNamesFolded(lines);
     const orphanSafeFolded = orphanSafePrefix.toLowerCase();
 
-    const names: string[] = [];
-    const seen = new Set<string>();
-    for (let i = 0; i < lines.length; i++) {
-        for (const { name } of reading.referencesOn(i)) {
-            if (!isOrphan(name, definitions, misplacedLabels, orphanSafeFolded)) continue;
-            const folded = name.toLowerCase();
-            if (!seen.has(folded)) {
-                seen.add(folded);
-                names.push(name);
-            }
-        }
-    }
-    return names;
+    const names = lines.flatMap((_, i) => reading.referencesOn(i).map(({ name }) => name));
+    return uniqueNames(names.filter((name) => isOrphan(name, definitions, misplacedLabels, orphanSafeFolded)));
 }
 
 /**
@@ -305,15 +278,7 @@ export function removeOrphanedFootnoteReferences(markdown: string, orphanSafePre
     // that speaks in names. The whole set is tried first, since that is
     // the common case and costs one judgment.
     const all = lines.map((line, i) => cutReferences(line, orphansOn(i), reading, i));
-    const orphanNames: string[] = [];
-    for (let i = 0; i < lines.length; i++) {
-        for (const { name } of reading.referencesOn(i)) {
-            const folded = name.toLowerCase();
-            if (isOrphan(name, definitions, misplacedLabels, orphanSafeFolded) && !orphanNames.includes(folded)) {
-                orphanNames.push(folded);
-            }
-        }
-    }
+    const orphanNames = orphanedFootnoteReferenceNames(text, orphanSafePrefix, { lines }).map((name) => name.toLowerCase());
     if (rulePasses(lines, all, { removed: orphanNames })) return restoreEol(all.join("\n"), eol);
 
     let current = lines;

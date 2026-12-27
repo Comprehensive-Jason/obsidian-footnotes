@@ -1,6 +1,6 @@
 import { holdBack, rulePasses } from "../rule-gate";
 import { validPrefix } from "../../parsing/footnote-prefix";
-import { nameForBody } from "../../parsing/footnote-grammar";
+import { nameForBody, uniqueNames } from "../../parsing/footnote-grammar";
 import { definitionLabelIn } from "../../parsing/label-shapes";
 import { Definition, NoteReading } from "../../parsing/note-reading";
 import { movedDefinitions, rewriteDocument } from "../rewrite-document";
@@ -111,18 +111,9 @@ export interface ReindexOptions {
  * 2026-09-16: the slot went unused and the real footnotes started at 2).
  */
 function referenceAppearanceOrder(reading: NoteReading, lineCount: number): string[] {
-    const order: string[] = [];
-    const seen = new Set<string>();
-    for (let i = 0; i < lineCount; i++) {
-        for (const { name } of reading.referencesOn(i)) {
-            const id = name.toLowerCase();
-            if (!seen.has(id)) {
-                seen.add(id);
-                order.push(id);
-            }
-        }
-    }
-    return order;
+    const names: string[] = [];
+    for (let i = 0; i < lineCount; i++) names.push(...reading.referencesOn(i).map(({ name }) => name));
+    return uniqueNames(names).map((name) => name.toLowerCase());
 }
 
 /**

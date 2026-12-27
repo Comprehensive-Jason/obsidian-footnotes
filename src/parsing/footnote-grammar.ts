@@ -97,6 +97,19 @@ export function quotedDefinitionLabel(name: string): string {
     return `"[^${name}]:"`;
 }
 
+/**
+ * Each of `names` once, in the order given and spelled as first written.
+ * Upper and lower case are the same name, as they are to Obsidian.
+ */
+export function uniqueNames(names: Iterable<string>): string[] {
+    const first = new Map<string, string>();
+    for (const name of names) {
+        const folded = name.toLowerCase();
+        if (!first.has(folded)) first.set(folded, name);
+    }
+    return [...first.values()];
+}
+
 export function isValidFootnoteName(name: string): boolean {
     return name.length > 0 && !/[\s`]/.test(name);
 }
