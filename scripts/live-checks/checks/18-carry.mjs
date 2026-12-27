@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { sleep } from "../driver.mjs";
+import { popOut } from "./02-popup.mjs";
 
 export const theme = "Copy, cut, and paste";
 const paragraph = "A paragraph with a shared footnote[^shared] and another use of it[^shared], one with its own footnote[^own], and a chained one[^chain].";
@@ -26,7 +27,34 @@ async function pasteAt(t, spot) {
     await sleep(250);
 }
 
+/** Pops the note out into its own window, selects the sentence there, and presses the shortcut. */
+async function fromPopOut(t, combo) {
+    await t.note(source);
+    await popOut(t);
+    await t.select(own);
+    await t.key(combo);
+    await sleep(250);
+    const note = await t.text();
+    t.page = t.main;
+    assert.equal(await t.clipboardText(), `${own}\n\n[^own]: used once`);
+    return note;
+}
+
 export const checks = [
+    {
+        name: "a copy in a pop-out window takes the definitions along",
+        settings: {},
+        async run(t) {
+            assert.equal(await fromPopOut(t, "Mod+C"), source);
+        },
+    },
+    {
+        name: "a cut in a pop-out window takes the definitions along and leaves none behind",
+        settings: {},
+        async run(t) {
+            assert.equal(await fromPopOut(t, "Mod+X"), source.replace(own, "").replace("[^own]: used once\n", ""));
+        },
+    },
     {
         name: "into another note: text and definitions land, it renders, and one undo removes both",
         settings: {},

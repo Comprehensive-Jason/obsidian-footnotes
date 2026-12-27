@@ -60,6 +60,6 @@ describe("Lint on footnote creation after Convert normal footnotes to inline foo
         const d = doc(["---", "footnote-prefix: 2", "---", "a[^1] b[^2]", "", "[^1]: one", "[^2]: first", "    second"]);
         await convertNormalToInlineCommand(fakePlugin({ ...DEFAULT_SETTINGS, lintOnFootnoteCreation: true, enableFootnotePrefix: true }, d));
         expect(d.lines).toEqual(["---", "footnote-prefix: 2", "---", "a^[one] b[^2]", "", "[^2]: first", "    second"]);
-        expect(messages().some((message) => message.startsWith("Linting canceled: this note's footnote-prefix (\"2\") is invalid."))).toBe(true);
+        expect(messages().filter((message) => message.startsWith("Linting canceled: this note's footnote-prefix (\"2\") is invalid."))).toHaveLength(1);
     });
 });

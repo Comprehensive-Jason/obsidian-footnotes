@@ -70,6 +70,8 @@ export interface NoteReading {
     readonly protectedSpans: FootnoteFacts["protectedSpans"];
     /** Every link, reference link, image, and wikilink, in the order the note reads them (see insideLink). */
     readonly links: FootnoteFacts["links"];
+    /** Columns just past the closing marks of bold, italics, strikethrough, and highlight. */
+    formattingEndsOn(line: number): readonly number[];
     /** Every inline footnote "^[...]", one held inside another and one that runs over a line break included, as the parser found them (the result gate counts them). */
     readonly inlineNotes: readonly InlineNote[];
     /**
@@ -553,6 +555,12 @@ function readingOf(facts: FootnoteFacts, lines: readonly string[], text: string)
         }
         return referencesByLine[line] ?? [];
     };
+    const formattingEnds = new Map<number, number[]>();
+    for (const { line, column } of facts.formattingEnds) {
+        const ends = formattingEnds.get(line);
+        if (ends) ends.push(column);
+        else formattingEnds.set(line, [column]);
+    }
     let labelsByLine: ReferenceOccurrence[][] | null = null;
     let inlineNotesByLine: InlineNoteSpan[][] | null = null;
 
@@ -562,6 +570,7 @@ function readingOf(facts: FootnoteFacts, lines: readonly string[], text: string)
         references: facts.references,
         protectedSpans: facts.protectedSpans,
         links: facts.links,
+        formattingEndsOn: (line) => formattingEnds.get(line) ?? [],
         inlineNotes: facts.inlineNotes,
         linkLabels: new Set(facts.linkDefinitions.map((definition) => definition.label)),
         labelLines: Object.freeze(labels.map((label) => label !== null)) as boolean[],

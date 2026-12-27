@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { resetNotices } from "../helpers/notices";
+import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import type FootnotePlugin from "../../src/main";
@@ -95,5 +95,19 @@ describe("a press at the end of a line ending in a block id", () => {
     it.each(Keys)("control: the %s key with the caret on 'water' lands in front of the id", async (_name, key, reference) => {
         const doc = await press(key, "Oysters filter water".length);
         expect(doc.lines[0]).toBe(`Oysters filter water.${reference} ^water1`);
+    });
+});
+
+describe("a block id on its own line", () => {
+    it.each(Keys)("the %s key leaves the whole note alone and explains why", async (_name, key) => {
+        for (const prefix of ["", "  ", "> ", "> > "]) {
+            resetNotices();
+            const id = prefix + "^list1";
+            const lines = [prefix + "- a", prefix + "- b", prefix, id];
+            const doc = fakeEditor([...lines], { cursor: { line: 3, ch: id.length }, edits: true, wholeDoc: true, words: true });
+            await key(fakePlugin(Settings, doc));
+            expect(doc.lines).toEqual(lines);
+            expect(messages()).toEqual([expect.stringContaining("block ID")]);
+        }
     });
 });

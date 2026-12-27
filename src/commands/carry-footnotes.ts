@@ -237,6 +237,9 @@ function carriedBlocks(lines: string[], from: EditorPosition, to: EditorPosition
     // neither; the holder is the one whose label comes first (hunt
     // 2026-10-06 cycle 5, cluster X6, pin bug-carry-equal-extent-definitions).
     const outermost = carried.filter((block) => !carried.some((other) => other !== block && holds(other, block)));
+    // Only duplicate names can force a change of order. With one definition
+    // per name, keep the order of first citation without comparing every pair.
+    if (blocksOf.size === reading.definitions.length) return { blocks: outermost, missing };
     return { blocks: copiesInNoteOrder(outermost, reading.definitions), missing };
 }
 

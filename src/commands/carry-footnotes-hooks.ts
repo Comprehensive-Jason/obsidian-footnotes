@@ -12,7 +12,7 @@ import { mainEditorTextHolds, nestedSubEditorOwnsFocus } from "../editor/table-c
 import { rememberNote } from "../editor/same-note";
 import { replaceMinimal, writeChanges } from "../editor/write-back";
 import { noticeLintAlerts } from "../linting/lint-alerts";
-import { lintAfterFootnoteCreation, lintBlockedByPrefix, lintRulesAllDisabled, withEmptySectionHeadingRemoved } from "../linting/linter";
+import { lintAfterFootnoteCreation, withEmptySectionHeadingRemoved } from "../linting/linter";
 import { quotedReference } from "../parsing/footnote-grammar";
 import { normalizeEol, restoreEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
@@ -150,6 +150,9 @@ function eventInEditorText(doc: Editor, event: Event): boolean {
     if (nestedSubEditorOwnsFocus(doc)) return false;
     const page = content.ownerDocument;
     const target = event.target ?? page.activeElement;
+    // an event from another window's page is never about this editor
+    const eventPage = (target as Partial<Node> | null)?.ownerDocument;
+    if (eventPage && eventPage !== page) return false;
     if (target && content.contains(target as Node)) return true;
     if (target && isTypingField(target)) return false;
     // the tests' stand-in pages have no selection to ask
@@ -794,27 +797,10 @@ function pasteIntent(after: string[], replaced: NoteRange, landed: NoteRange, ap
  * After a paste that landed footnotes: the lint on footnote creation, as
  * after every press that creates a footnote, or its alerts when that
  * trigger is off.
- *
- * A footnote-prefix the plugin cannot use cancels the lint, and the lint
- * then says nothing, because a press under such a prefix has already
- * refused and said why. A paste does not need the prefix and lands anyway,
- * so nothing had said anything: the paste gives the reason the lint was
- * canceled, as a save does (ADR 0002, the lint is never silent; hunt
- * 2026-10-02, pin bug-paste-invalid-prefix-lint-silent).
  */
 function lintAfterPaste(plugin: FootnotePlugin, doc: Editor, note: () => string): void {
-    if (lintAfterFootnoteCreation(plugin, doc, false) !== null) return;
-    if (!plugin.settings.lintOnFootnoteCreation) {
-        // no lint ran, so the orphan alerts speak even while their delete
-        // toggles are on: a paste over the only reference to a footnote
-        // leaves its definition behind, and nothing else would say so
-        // (found while fixing, 2026-10-06, pin bug-paste-orphan-unreported)
-        noticeLintAlerts(plugin, note(), false);
-        return;
-    }
-    if (lintRulesAllDisabled(plugin)) return;
-    const blocked = lintBlockedByPrefix(note(), plugin.settings.enableFootnotePrefix);
-    if (blocked) showNotice(blocked, 8000);
+    if (plugin.settings.lintOnFootnoteCreation) lintAfterFootnoteCreation(plugin, doc, false);
+    else noticeLintAlerts(plugin, note(), false);
 }
 
 /**
@@ -998,12 +984,33 @@ function wrapCommand(plugin: FootnotePlugin, command: EditorCommand | undefined,
 
 /** Install the three hooks. Copy bubbles (after the editor's own), cut captures (before it), paste is Obsidian's event. */
 export function installCarryFootnoteHooks(plugin: FootnotePlugin): void {
-    plugin.registerDomEvent(document, "copy", (event) => {
-        handleCopy(plugin, event);
+    // Each pop-out has its own page. Several tabs can share that page,
+    // and some may already be open when the plugin loads (issue #59). While
+    // Obsidian starts, the plugin loads before there is any workspace to
+    // look through, so the main window's page is listened to at once and
+    // the pop-outs' once the workspace is ready.
+    const pages = new Set<Document>();
+    const copy = (event: ClipboardEvent) => { handleCopy(plugin, event); };
+    const cut = (event: ClipboardEvent) => { handleCut(plugin, event); };
+    function listen(page: Document) {
+        if (pages.has(page)) return;
+        pages.add(page);
+        page.addEventListener("copy", copy);
+        page.addEventListener("cut", cut, { capture: true });
+    }
+    function stop(page: Document) {
+        pages.delete(page);
+        page.removeEventListener("copy", copy);
+        page.removeEventListener("cut", cut, { capture: true });
+    }
+    const workspace = plugin.app.workspace;
+    listen(document);
+    workspace.onLayoutReady(() => {
+        workspace.iterateAllLeaves((leaf) => { listen(leaf.getContainer().doc); });
     });
-    plugin.registerDomEvent(document, "cut", (event) => {
-        handleCut(plugin, event);
-    }, { capture: true });
+    plugin.registerEvent(workspace.on("window-open", (container) => { listen(container.doc); }));
+    plugin.registerEvent(workspace.on("window-close", (container) => { stop(container.doc); }));
+    plugin.register(() => { pages.forEach(stop); });
     plugin.registerEvent(
         plugin.app.workspace.on("editor-paste", (evt, editor) => {
             if (evt.defaultPrevented) return;

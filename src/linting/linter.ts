@@ -875,10 +875,11 @@ export function creationLintOf(plugin: FootnotePlugin, edited: Editor, markdown:
             noticeLintAlerts(plugin, markdown, false);
         });
     }
-    // Say nothing when a bad prefix blocks the lint. The insert that just
-    // happened has already told the user about it (a paste, which needs no
-    // prefix, says it itself: lintAfterPaste).
-    if (lintBlockedByPrefix(markdown, plugin.settings.enableFootnotePrefix)) return noLint();
+    // A press that needs a valid prefix already stopped before creating
+    // anything. Completing a typed reference, pasting, and converting to
+    // inline can still get here, so explain the canceled lint once (ADR 0002).
+    const prefixProblem = lintBlockedByPrefix(markdown, plugin.settings.enableFootnotePrefix);
+    if (prefixProblem) return noLint(() => showNotice(prefixProblem, 8000));
     // Nothing a press or a paste does reads the section heading setting,
     // so nothing has said that the lint cannot use it: the reason is
     // shown, as a save shows it, rather than leaving the lint silent (ADR

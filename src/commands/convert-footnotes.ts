@@ -12,7 +12,7 @@ import { runOutsideTableCell } from "../editor/table-cursor";
 import { lineKey } from "../editor/document-diff";
 import { replaceMinimal } from "../editor/write-back";
 import { noticeLintAlerts } from "../linting/lint-alerts";
-import { creationLintOf, lintBlockedByPrefix, lintRulesAllDisabled, withEmptySectionHeadingRemoved } from "../linting/linter";
+import { creationLintOf, withEmptySectionHeadingRemoved } from "../linting/linter";
 import { commentedLabelLines } from "../linting/rules/remove-orphaned-references";
 import { computeNextFootnoteNumber, definitionLabel, nameForBody, quotedReference } from "../parsing/footnote-grammar";
 import { activeFootnotePrefix, footnotePrefixFromEditor } from "../parsing/footnote-prefix";
@@ -655,16 +655,7 @@ export async function convertNormalToInlineCommand(plugin: FootnotePlugin) {
                 skipped.length > 0 ? 8000 : undefined,
             );
             lint.speak();
-            if (!plugin.settings.lintOnFootnoteCreation) {
-                noticeLintAlerts(plugin, markdown, false);
-                return;
-            }
-            // This conversion never reads the note's prefix, so nothing has
-            // said yet that a bad prefix stopped the lint. It says so here, as
-            // a paste does (lintAfterPaste in carry-footnotes-hooks.ts).
-            if (lintRulesAllDisabled(plugin)) return;
-            const blocked = lintBlockedByPrefix(markdown, plugin.settings.enableFootnotePrefix);
-            if (blocked) showNotice(blocked, 8000);
+            if (!plugin.settings.lintOnFootnoteCreation) noticeLintAlerts(plugin, markdown, false);
         });
     }, "Move the cursor into the note's text to convert its footnotes.");
 }

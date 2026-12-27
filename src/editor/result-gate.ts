@@ -38,7 +38,7 @@ import { lineKey, unmatchedRuns } from "./document-diff";
 import { tableRowCellSpans } from "./table-cursor";
 import { escapedAt } from "../parsing/footnote-grammar";
 import { labelShapedLines, lazyDefinitionLabelLines } from "../parsing/label-shapes";
-import { drawnLinkShapes, spacesGoWithFootnoteBefore } from "../parsing/landing";
+import { drawnLinkShapes, imageStartsOn, spacesGoWithFootnoteBefore } from "../parsing/landing";
 import { Definition, NoteReading, readNote } from "../parsing/note-reading";
 import { quoteDepth, quoteMarkersEnd, sameBlocks } from "../parsing/quote-markers";
 
@@ -1263,7 +1263,7 @@ function wordsOn(side: Side, i: number): string {
         // punctuation or a closer follows the last of them
         let last = at;
         for (let next = k + 1; next < spans.length && spans[next].start <= last; next++) last = Math.max(last, spans[next].end);
-        if (spacesGoWithFootnoteBefore(line, last)) text = text.replace(/[ \t]+$/, "");
+        if (spacesGoWithFootnoteBefore(line, last, imageStartsOn(side.reading, i))) text = text.replace(/[ \t]+$/, "");
         out += text;
     }
     return (out + line.slice(at)).replace(/\s+/g, " ").trim();

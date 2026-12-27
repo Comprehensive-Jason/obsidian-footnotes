@@ -12,12 +12,7 @@
     "_dryRun_comment": "the first, unmutated run of the suite under Stryker's instrumentation took 17 to 18 minutes on the laptop with Vitest 5 (2026-11-10), past the default limit of 5, so it gets 30",
     "dryRunTimeoutMinutes": 30,
     "mutate": [
-        "src/parsing/landing.ts",
-        "src/parsing/line-edits.ts",
-        "src/parsing/label-shapes.ts",
-        "src/parsing/cell-reading.ts",
-        "src/parsing/footnote-grammar.ts",
-        "src/parsing/footnote-prefix.ts",
+        "src/parsing/**/*.ts",
         "src/editor/doc-context.ts",
         "src/editor/cursor-motion.ts",
         "src/editor/insertion-liveness.ts",

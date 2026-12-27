@@ -218,7 +218,7 @@ export const ClosingMarkChars = "\"'’”)]}」』）】〕》〉*_~=｣］｝�
  * the link notice. "[see p. 5]." under "after" still lands after the
  * period, where the reference is live.
  */
-export function referenceLandingAfter(text: string, end: number, placement: FootnotePlacement = "after", images?: ReadonlySet<number>, footnotes: LineFootnotes = NoFootnotes): number {
+export function referenceLandingAfter(text: string, end: number, placement: FootnotePlacement = "after", images?: ReadonlySet<number>, footnotes: LineFootnotes = NoFootnotes, formattingEnds: readonly number[] = []): number {
     if (placement === "none") return end;
     // the last "]" the walk stepped over as a closing mark, or -1
     let bracketClose = -1;
@@ -267,7 +267,7 @@ export function referenceLandingAfter(text: string, end: number, placement: Foot
             if (
                 runEnd >= text.length ||
                 !ClosingMarkChars.includes(text[runEnd]) ||
-                markRunEnd(text, runEnd) === -1
+                markRunEnd(text, runEnd, formattingEnds) === -1
             ) {
                 if (c === "." && finalDotOwner(text, at, footnotes) === "word") {
                     at++;
@@ -278,7 +278,7 @@ export function referenceLandingAfter(text: string, end: number, placement: Foot
             at = runEnd;
             continue;
         }
-        const next = markRunEnd(text, at);
+        const next = markRunEnd(text, at, formattingEnds);
         if (next === -1) return landed(at);
         if (c === "]") bracketClose = at;
         at = next;
@@ -308,8 +308,8 @@ function closesBracketedText(text: string, close: number): boolean {
  * and taking the space from "[see [^1]](http://x)" changed the link, so the
  * deletion was refused (hunt 2026-11-06, cycle 10).
  */
-export function spacesGoWithFootnoteBefore(text: string, at: number): boolean {
-    if (punctuationAt(text, at)) return true;
+export function spacesGoWithFootnoteBefore(text: string, at: number, images: ReadonlySet<number>): boolean {
+    if (punctuationAt(text, at, images)) return true;
     return at < text.length && ClosingMarkChars.includes(text[at]) && !"*_~=]".includes(text[at]) && markRunEnd(text, at) !== -1;
 }
 
@@ -353,12 +353,15 @@ const CjkSentencePunctuationChars = "。，、；：！？｡､";
  * whatever follows it, and so is Chinese and Japanese punctuation
  * (CjkSentencePunctuationChars).
  */
-function markRunEnd(text: string, at: number): number {
+function markRunEnd(text: string, at: number, formattingEnds: readonly number[] = []): number {
     const c = text[at];
     if (OnlyClosingChars.includes(c) || CjkSentencePunctuationChars.includes(c)) return at + 1;
     let runEnd = at + 1;
     if ("*_~=".includes(c)) {
         while (runEnd < text.length && text[runEnd] === c) runEnd++;
+        // A word can touch a real closer, as in "un**believ**able".
+        // Trust the note reading before guessing from the next letter (hunt L4).
+        if (formattingEnds.includes(runEnd)) return runEnd;
     }
     return isWordCharAt(text, runEnd) ? -1 : runEnd;
 }
