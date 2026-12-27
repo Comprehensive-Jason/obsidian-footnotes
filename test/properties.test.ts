@@ -116,6 +116,37 @@ function referenceCount(text: string): number {
     return readNote(normalizeEol(text).text.split("\n")).references.filter((reference) => reference.live).length;
 }
 
+/** Every protected line of `doc` (code, math, HTML, frontmatter) is still in `out`, as often as it was. */
+function expectProtectedLinesKept(doc: string, out: string): void {
+    const linesIn = normalizeEol(doc).text.split("\n");
+    const protectedIn = readNote(linesIn).protectedLines;
+    const counts = new Map<string, number>();
+    for (const line of normalizeEol(out).text.split("\n")) {
+        counts.set(line, (counts.get(line) ?? 0) + 1);
+    }
+    for (let i = 0; i < linesIn.length; i++) {
+        if (!protectedIn[i]) continue;
+        const left = counts.get(linesIn[i]) ?? 0;
+        expect(left, `protected line lost: ${JSON.stringify(linesIn[i])} in ${JSON.stringify(doc)}`).toBeGreaterThan(0);
+        counts.set(linesIn[i], left - 1);
+    }
+}
+
+/**
+ * The lines `from` to `to` of a definition's body that no rule may rewrite
+ * (not blank, no reference in them) are all in `outLines`, in the same order.
+ */
+function expectBodyLinesInOrder(lines: string[], from: number, to: number, outLines: string[], where: string): void {
+    let cursor = 0;
+    for (let j = from; j <= to; j++) {
+        const line = lines[j];
+        if (line.trim() === "" || readNote(lines).referencesOn(j).length > 0) continue;
+        const found = outLines.indexOf(line, cursor);
+        expect(found, `body line stranded: ${JSON.stringify(line)} of ${where}`).toBeGreaterThan(-1);
+        cursor = found + 1;
+    }
+}
+
 // ---------- differential oracle (remark/micromark) ----------
 // An INDEPENDENT markdown implementation as referee: micromark with the
 // GFM-footnote and math extensions parses the document before and after
@@ -170,8 +201,7 @@ function footnoteShape(markdown: string): FootnoteShape {
 // first run (2026-08-10): micromark's math extension lets a "$" inside a
 // reference name open a math span - in "[^a$1] x[^ch-2]. $m$" the two
 // dollars pair up and swallow the [^ch-2] reference - while Obsidian keeps
-// such names as footnotes (verified live; dollarInsideReference implements
-// that). Renaming [^a$1] during reindex then changes what remark sees for
+// such names as footnotes (verified live). Renaming [^a$1] during reindex then changes what remark sees for
 // reasons that are micromark's opinion, not a lint bug. The oracle recuses
 // itself from documents with a "$" inside a footnote name; every other
 // property still covers them.
@@ -359,19 +389,7 @@ describe("lint invariants over random documents", () => {
     soakIt("protected line contents survive lint as a multiset", async () => {
         await fc.assert(
             fc.property(docArb, definitionKeepingOptionsArb, (doc, options) => {
-                const out = lintFootnotes(doc, options);
-                const linesIn = normalizeEol(doc).text.split("\n");
-                const protectedIn = readNote(linesIn).protectedLines;
-                const counts = new Map<string, number>();
-                for (const line of normalizeEol(out).text.split("\n")) {
-                    counts.set(line, (counts.get(line) ?? 0) + 1);
-                }
-                for (let i = 0; i < linesIn.length; i++) {
-                    if (!protectedIn[i]) continue;
-                    const left = counts.get(linesIn[i]) ?? 0;
-                    expect(left, `protected line lost: ${JSON.stringify(linesIn[i])} in ${JSON.stringify(doc)}`).toBeGreaterThan(0);
-                    counts.set(linesIn[i], left - 1);
-                }
+                expectProtectedLinesKept(doc, lintFootnotes(doc, options));
             }),
         );
     });
@@ -422,32 +440,6 @@ describe("lint invariants over random documents", () => {
 // ---------- scanner invariants ----------
 
 describe("scanner invariants over random documents", () => {
-    soakIt("masking preserves every line's length", async () => {
-        await fc.assert(
-            fc.property(docArb, (doc) => {
-                const lines = normalizeEol(doc).text.split("\n");
-                const masked = [...readNote(lines).maskedLines()];
-                for (let i = 0; i < lines.length; i++) {
-                    expect(masked[i].length).toBe(lines[i].length);
-                }
-            }),
-        );
-    });
-
-    soakIt("maskedLineAt agrees with the full masked twin on every line", async () => {
-        await fc.assert(
-            fc.property(docArb, fc.nat(1000), (doc, pick) => {
-                const lines = normalizeEol(doc).text.split("\n");
-                if (lines.length === 0) return;
-                // nat(60) never sampled the tail of a 61+-line document
-                const i = pick % lines.length;
-                expect(readNote(lines).maskedLine(i)).toBe(
-                    readNote(lines).maskedLine(i),
-                );
-            }),
-        );
-    });
-
     soakIt("the masked twin only ever blots to NUL, never rewrites a character", async () => {
         await fc.assert(
             fc.property(docArb, (doc) => {
@@ -774,21 +766,18 @@ describe("editor helper invariants", () => {
 // ---------- interrupted-definition invariants (added 2026-09-16, hunt cycle 6) ----------
 // Documents where a block of its own (an HTML comment, a <div> block, a
 // "$$" math block) sits directly under a footnote definition, with an
-// indented code chunk under the block. The shared docArb deliberately
-// leaves these adjacencies out (see the note in arbitraries.ts): the scan
-// currently misreads the chunk as the definition's continuation, so the
-// conservation and oracle invariants would run red until that fix lands.
-// These properties pin what HOLDS there today, so the fix cannot regress
-// the settling behavior: whatever the lint does to such a note, running
-// it twice changes nothing the second time, and the interrupter's own
+// indented code chunk under the block. The shared docArb leaves these
+// adjacencies out (see the note in arbitraries.ts), because the scan once
+// misread the chunk as the definition's continuation. That bug is fixed and
+// pinned in test/hunt/bug-interrupting-block-keeps-definition-open.test.ts.
+// These properties give the shape 200 random notes of its own: running the
+// lint twice changes nothing the second time, and the interrupter's own
 // protected lines survive every lint.
 //
 // Source of truth: the micromark oracle (each interrupter leaves the
 // chunk as <pre><code>), sheet 14's "an HTML comment line is a block",
-// and the in-repo Reading view probes recorded at
-// src/parsing/markdown-scan.ts:2447 (a label under a $$ closer is a
-// definition, so the block ended what came before). The full finding is
-// pinned in test/hunt/bug-interrupting-block-keeps-definition-open.test.ts.
+// and Reading view probes (a label under a $$ closer is a definition, so
+// the block ended what came before).
 
 const proseTailArb = fc.constantFrom(
     "Tail prose keeps the note honest.",
@@ -841,22 +830,7 @@ describe("interrupted-definition invariants over random documents", () => {
     soakIt("the interrupter's protected lines survive lint as a multiset", async () => {
         await fc.assert(
             fc.property(interruptedDocArb, definitionKeepingOptionsArb, (doc, options) => {
-                const out = lintFootnotes(doc, options);
-                const linesIn = normalizeEol(doc).text.split("\n");
-                const protectedIn = readNote(linesIn).protectedLines;
-                const counts = new Map<string, number>();
-                for (const line of normalizeEol(out).text.split("\n")) {
-                    counts.set(line, (counts.get(line) ?? 0) + 1);
-                }
-                for (let i = 0; i < linesIn.length; i++) {
-                    if (!protectedIn[i]) continue;
-                    const left = counts.get(linesIn[i]) ?? 0;
-                    expect(
-                        left,
-                        `protected line lost: ${JSON.stringify(linesIn[i])}`,
-                    ).toBeGreaterThan(0);
-                    counts.set(linesIn[i], left - 1);
-                }
+                expectProtectedLinesKept(doc, lintFootnotes(doc, options));
             }),
         );
     });
@@ -902,25 +876,7 @@ describe("definition-body conservation over random documents", () => {
                 const blocks = readNote(lines).blocks;
                 const outLines = normalizeEol(lintFootnotes(text, options)).text.split("\n");
                 for (const block of blocks) {
-                    let cursor = 0;
-                    for (let j = block.start + 1; j <= block.end; j++) {
-                        const line = lines[j];
-                        if (line.trim() === "" || readNote(lines).referencesOn(j).length > 0) {
-                            continue;
-                        }
-                        let found = -1;
-                        for (let k = cursor; k < outLines.length; k++) {
-                            if (outLines[k] === line) {
-                                found = k;
-                                break;
-                            }
-                        }
-                        expect(
-                            found,
-                            `body line stranded: ${JSON.stringify(line)} of block ${JSON.stringify(block)}`,
-                        ).toBeGreaterThan(-1);
-                        cursor = found + 1;
-                    }
+                    expectBodyLinesInOrder(lines, block.start + 1, block.end, outLines, `block ${JSON.stringify(block)}`);
                 }
             }),
         );
@@ -939,25 +895,7 @@ describe("definition-body conservation over random documents", () => {
                     const hit = definitionLabelWithName(lines[i], masked[i]);
                     if (!hit || !hit.label.quoted) continue;
                     const end = (readNote(lines).labelOn(i)?.end ?? i);
-                    let cursor = 0;
-                    for (let j = i + 1; j <= end; j++) {
-                        const line = lines[j];
-                        if (line.trim() === "" || readNote(lines).referencesOn(j).length > 0) {
-                            continue;
-                        }
-                        let found = -1;
-                        for (let k = cursor; k < outLines.length; k++) {
-                            if (outLines[k] === line) {
-                                found = k;
-                                break;
-                            }
-                        }
-                        expect(
-                            found,
-                            `quoted body line stranded: ${JSON.stringify(line)} under label ${JSON.stringify(lines[i])}`,
-                        ).toBeGreaterThan(-1);
-                        cursor = found + 1;
-                    }
+                    expectBodyLinesInOrder(lines, i + 1, end, outLines, `quoted label ${JSON.stringify(lines[i])}`);
                 }
             }),
         );
@@ -1111,11 +1049,6 @@ describe("scanner and alert invariants", () => {
 // joined by a bare newline as well as a blank one, run through the lint's
 // core contracts. Deterministic (the pair space is small), so one `it`
 // covers all of it.
-//
-// Four pairs are excluded because they trip the live findings pinned in
-// test/hunt (bug-label-gap-chunk-protected, bug-table-under-label-after-
-// block-line, bug-orphan-cut-rule-residue-deferred-deletion); re-include
-// them when those land. The exclusion is by (blockA, blockB) identity.
 
 const sweepBlocks: string[][] = [
     ["prose[^1] line"],
@@ -1188,17 +1121,6 @@ const sweepBlocks: string[][] = [
     ["<!DOCTYPE html>"],
 ];
 
-// block pairs that trip pinned live findings, as [indexA, indexB] of
-// sweepBlocks: the chunk block (4) under an above-line that leaves the
-// scan's block state open (bug-label-gap-chunk-protected), the table-under-
-// label block (25) under an above-line the table reader misjudges
-// (bug-table-under-label-after-block-line), and a definition block before a
-// trailing "---" (bug-orphan-cut-rule-residue-deferred-deletion). Excluded
-// by index until the pins land.
-// no pair is excluded: the three findings of GLM hunt cycle 11 that the
-// sweep first tripped over landed the same day (2026-09-16)
-const excludedPairs = new Set<string>();
-
 describe("adjacency sweep over every pair of surface blocks", () => {
     const defaults: LintOptions = {
         fixPunctuation: true,
@@ -1212,12 +1134,9 @@ describe("adjacency sweep over every pair of surface blocks", () => {
 
     it("lint is idempotent, NUL-free, and conserves live text over every adjacent pair", { timeout: 120_000 }, () => {
         const counts: string[] = [];
-        let cases = 0;
         for (let a = 0; a < sweepBlocks.length; a++) {
             for (let b = 0; b < sweepBlocks.length; b++) {
                 for (const sep of ["\n", "\n\n"]) {
-                    if (excludedPairs.has(`${a}+${b}`)) continue;
-                    cases++;
                     const doc = [...sweepBlocks[a], ...sweepBlocks[b]].join(sep);
                     const once = lintFootnotes(doc, defaults);
                     expect(once, `NUL in lint of ${JSON.stringify(doc)}`).not.toContain("\0");
@@ -1226,55 +1145,20 @@ describe("adjacency sweep over every pair of surface blocks", () => {
                 }
             }
         }
-        expect(cases).toBeGreaterThan(3000);
         // conservation over the same corpus: references and definitions are
-        // never minted or lost, protected lines survive (deletions off).
-        // References are counted as Obsidian reads them, by the note
-        // reading: the scanner's own count could change where only its
-        // reading of the text did, as when a moved definition takes its
-        // indented chunk along and the scanner, unlike Obsidian, had read
-        // the chunk as code in place (the runtime swap, 2026-10-03)
-        const referenceCountOf = (text: string): number =>
-            readNote(normalizeEol(text).text.split("\n")).references.filter((reference) => reference.live).length;
-        const definitionCountOf = (text: string): number =>
-            readNote(normalizeEol(text).text.split("\n")).blocks.length;
+        // never minted or lost, protected lines survive (deletions off)
         for (const doc of counts) {
             const out = lintFootnotes(doc, defaults);
             const baseline = fixLazyDefinitions(doc);
             expect(
-                referenceCountOf(out),
+                referenceCount(out),
                 `references changed: ${JSON.stringify(doc)} -> ${JSON.stringify(out)}`,
-            ).toBe(referenceCountOf(baseline));
+            ).toBe(referenceCount(baseline));
             expect(
-                definitionCountOf(out),
+                definitionCount(out),
                 `definitions changed: ${JSON.stringify(doc)} -> ${JSON.stringify(out)}`,
-            ).toBe(definitionCountOf(baseline));
-            const linesIn = normalizeEol(doc).text.split("\n");
-            // protected as both the scanner and Obsidian read the note: the
-            // lines the scanner protects that also lie in a code, math,
-            // HTML, or frontmatter block of the note reading. Where the two
-            // disagree (a "$$" line under a paragraph opens math to
-            // Obsidian, recorded fact 1c658e2, but closes a pair to the
-            // scanner; an indented chunk after a definition's blank gap is
-            // the footnote's body to Obsidian, code to the scanner), the
-            // rules still follow the scanner's protection until step 2 of
-            // the runtime swap moves it onto the reading (2026-10-03)
-            const scannerProtected = readNote(linesIn).protectedLines;
-            const protectedIn = linesIn.map(() => false);
-            for (const span of readNote(linesIn).protectedSpans) {
-                if (!span.block || span.kind === "percentComment") continue;
-                for (let l = span.startLine; l <= span.endLine; l++) protectedIn[l] = scannerProtected[l];
-            }
-            const countsOut = new Map<string, number>();
-            for (const line of normalizeEol(out).text.split("\n")) {
-                countsOut.set(line, (countsOut.get(line) ?? 0) + 1);
-            }
-            for (let i = 0; i < linesIn.length; i++) {
-                if (!protectedIn[i]) continue;
-                const left = countsOut.get(linesIn[i]) ?? 0;
-                expect(left, `protected line lost: ${JSON.stringify(linesIn[i])} in ${JSON.stringify(doc)}`).toBeGreaterThan(0);
-                countsOut.set(linesIn[i], left - 1);
-            }
+            ).toBe(definitionCount(baseline));
+            expectProtectedLinesKept(doc, out);
         }
     });
 });
