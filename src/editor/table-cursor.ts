@@ -44,14 +44,14 @@ export interface TableCellEditor {
  * Callers therefore wait, write somewhere else, or skip.
  */
 export function nestedSubEditorOwnsFocus(editor: Editor): boolean {
+    return focusedInside(editor) !== null;
+}
+
+/** The element inside the main editor that has the focus, or null when the main editor itself, or something outside it, has it. */
+function focusedInside(editor: Editor): Element | null {
     const cm = (editor as EditorWithCm).cm;
     const active = cm?.contentDOM.ownerDocument.activeElement;
-    return !!(
-        cm &&
-        active &&
-        active !== cm.contentDOM &&
-        cm.contentDOM.contains(active)
-    );
+    return cm && active && active !== cm.contentDOM && cm.contentDOM.contains(active) ? active : null;
 }
 
 /**
@@ -160,11 +160,8 @@ export function cellSelection(cell: TableCellEditor): { from: number; to: number
 export function activeTableCellEditor(editor: Editor): TableCellEditor | null {
     const cm = (editor as EditorWithCm).cm;
     if (!cm) return null;
-    const active = cm.contentDOM.ownerDocument.activeElement;
-    if (!active || active === cm.contentDOM || !cm.contentDOM.contains(active)) {
-        return null;
-    }
-    if (!active.closest("td, th")) return null;
+    const active = focusedInside(editor);
+    if (!active?.closest("td, th")) return null;
     const EditorViewClass = cm.constructor as unknown as {
         findFromDOM?: (el: HTMLElement) => TableCellEditor | null;
     };
@@ -217,11 +214,8 @@ export function resolveTableCellCursor(editor: Editor): EditorPosition | null {
     if (!cm || !cm.posAtDOM) return null;
 
     // this only matters while an editor nested inside the main one has focus
-    const doc = cm.contentDOM.ownerDocument;
-    const active = doc.activeElement;
-    if (!active || active === cm.contentDOM || !cm.contentDOM.contains(active)) {
-        return null;
-    }
+    const active = focusedInside(editor);
+    if (!active) return null;
 
     const td = active.closest("td, th");
     const table = active.closest("table");

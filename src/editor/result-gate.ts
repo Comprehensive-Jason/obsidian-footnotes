@@ -556,23 +556,14 @@ function owned(side: Side, line: number, ch: number): boolean {
     return side.ownDefinitionLine[line] || inRanges(side.ranges, line, ch);
 }
 
-function sideOf(
-    reading: NoteReading,
-    lines: readonly string[],
-    usersText: readonly NoteRange[],
-    ranges: readonly NoteRange[],
-    ownNames: ReadonlySet<string>,
-    map: (name: string) => string,
-    dropped: ReadonlySet<string>,
-    footnotesMoved: boolean,
-    mapsNames: boolean,
-): Side {
+/** One side of the edit, with the lines of the definitions named in `ownNames` marked as the action's. */
+function sideOf({ ownNames, ...side }: Omit<Side, "starts" | "ownDefinitionLine" | "windows"> & { ownNames: ReadonlySet<string> }): Side {
     const ownDefinitionLine: boolean[] = [];
-    for (const definition of reading.definitions) {
+    for (const definition of side.reading.definitions) {
         if (!ownNames.has(fold(definition.name))) continue;
         for (let line = definition.start; line <= definition.end; line++) ownDefinitionLine[line] = true;
     }
-    return { lines, reading, starts: [], ranges, ownDefinitionLine, map, dropped, footnotesMoved, usersText, mapsNames, windows: [{ from: 0, to: lines.length }] };
+    return { ...side, starts: [], ownDefinitionLine, windows: [{ from: 0, to: side.lines.length }] };
 }
 
 /**
@@ -1031,18 +1022,17 @@ function nestingPairs(side: Side, skipped: (line: number, ch: number) => boolean
  * action meaning `intent`: pass, or refuse with the reason (see the top of
  * this file for the six checks, in the order they are run here: what the
  * action meant to create, nesting, protected text, links, block shape, and
- * the untouched footnotes). `beforeReading` and `afterReading` are the
- * readings of the two notes, when the caller already has them: reading a
- * long note again, even from the reading's memory, costs a pass over its
- * text.
+ * the untouched footnotes). `beforeReading` is the reading
+ * of the note before, when the caller already has it: reading a long note
+ * again, even from the reading's memory, costs a pass over its text.
  */
 export function judgeEdit(
     beforeLines: readonly string[],
     afterLines: readonly string[],
     intent: EditIntent,
     beforeReading: NoteReading = readNote(beforeLines),
-    afterReading: NoteReading = readNote(afterLines),
 ): GateVerdict {
+    const afterReading = readNote(afterLines);
     const renamed = new Map<string, string>();
     for (const [from, to] of intent.renamed ?? []) if (fold(from) !== fold(to)) renamed.set(fold(from), fold(to));
     const removed = new Set((intent.removed ?? []).map(fold));
@@ -1089,37 +1079,37 @@ export function judgeEdit(
     // a footnote turned from normal into inline or back changes how the
     // lines that cite it are written, so definitions are then compared
     // without their footnotes too
-    const moved = (intent.footnotesMoved ?? false) || inlined.size > 0 || (intent.inlineRemoved ?? 0) > 0;
+    const footnotesMoved = (intent.footnotesMoved ?? false) || inlined.size > 0 || (intent.inlineRemoved ?? 0) > 0;
     const mapsNames = renamed.size > 0 || removed.size > 0 || inlined.size > 0;
-    const oldSide = sideOf(
-        beforeReading,
-        beforeLines,
-        intent.removedText ?? [],
-        intent.removedText ?? [],
-        new Set([...removed, ...rewritten]),
-        before,
-        new Set([...removed, ...inlined]),
-        moved,
+    const oldSide = sideOf({
+        reading: beforeReading,
+        lines: beforeLines,
+        usersText: intent.removedText ?? [],
+        ranges: intent.removedText ?? [],
+        ownNames: new Set([...removed, ...rewritten]),
+        map: before,
+        dropped: new Set([...removed, ...inlined]),
+        footnotesMoved,
         mapsNames,
-    );
+    });
     // an inline footnote whose text comes from outside the note (the paste
     // key's clipboard) holds text of its own, so that text is the action's
     const written: NoteRange[] = created.flatMap((footnote) =>
         footnote.kind === "inline" && footnote.fromOutside === true ? footnote.at.map((at) => ({ from: at, to: { line: at.line, ch: at.ch + footnote.text.length } })) : [],
     );
-    const newSide = sideOf(
-        afterReading,
-        afterLines,
-        intent.insertedText ?? [],
-        [...(intent.insertedText ?? []), ...written],
+    const newSide = sideOf({
+        reading: afterReading,
+        lines: afterLines,
+        usersText: intent.insertedText ?? [],
+        ranges: [...(intent.insertedText ?? []), ...written],
         // what a removed footnote's definition held is the action's on both
         // sides: a copy the action keeps holds it in both
-        new Set([...rewritten, ...removedAfter]),
-        (name) => name,
-        new Set([...removedAfter, ...inlined]),
-        moved,
+        ownNames: new Set([...rewritten, ...removedAfter]),
+        map: (name) => name,
+        dropped: new Set([...removedAfter, ...inlined]),
+        footnotesMoved,
         mapsNames,
-    );
+    });
 
     editWindows(oldSide, newSide, renamed, created);
 

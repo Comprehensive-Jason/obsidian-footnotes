@@ -29,21 +29,8 @@ import { NoteReading } from "../parsing/note-reading";
  * until the insertion is safe.
  */
 export function safeInsertionCh(lineText: string, ch: number): number {
-    for (;;) {
-        if (escapedAt(lineText, ch)) {
-            ch--;
-            continue;
-        }
-        if (
-            ch > 0 &&
-            lineText[ch - 1] === "^" &&
-            !escapedAt(lineText, ch - 1)
-        ) {
-            ch--;
-            continue;
-        }
-        return ch;
-    }
+    while (escapedAt(lineText, ch) || (ch > 0 && lineText[ch - 1] === "^" && !escapedAt(lineText, ch - 1))) ch--;
+    return ch;
 }
 
 // Shared by simulateChanges and simulatedAnchor: how many characters into
