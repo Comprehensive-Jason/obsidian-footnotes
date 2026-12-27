@@ -26,10 +26,7 @@ import { readNote } from "../../src/parsing/note-reading";
 
 const scanOf = (doc: string) => {
     const lines = doc.split("\n");
-    const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    const starts = readNote(lines).labelLines;
-    return { lines, reading, masked, starts };
+    return { lines, starts: readNote(lines).labelLines };
 };
 
 describe("a setext underline directly under a definition label", () => {

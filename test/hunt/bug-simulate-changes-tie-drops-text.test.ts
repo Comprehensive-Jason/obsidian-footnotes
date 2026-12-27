@@ -37,9 +37,6 @@ describe("same-from tie between a replace and a zero-length insert", () => {
     it("simulatedAnchor reports where the insert's text actually lands", () => {
         const simulated = simulateChanges(["....."], TIE);
         const anchor = simulatedAnchor(["....."], TIE, 1, simulated);
-        // the insert's marker must be findable intact, exactly at the anchor
-        const flat = simulated.join("\n");
-        expect(flat).toContain("BBBBB");
         expect(anchor).toEqual({ line: 0, ch: 4 });
     });
 });

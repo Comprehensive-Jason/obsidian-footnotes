@@ -65,7 +65,6 @@ describe("spec question: a paste that carries footnotes, with the caret inside a
         const event = clipboardEvent("c[^7]\n\n[^7]: seven");
         handlePaste(fakePlugin(on, dest), event as never, dest);
         // Before the ruling line 2 became "[^1]: one c[^7]".
-        expect(dest.lines[2]).not.toContain("[^7]");
         expect(dest.lines).toEqual(["a[^1]", "", "[^1]: one "]);
         expect(event.defaultPrevented).toBe(true);
         expect(noticed(PasteNestedNotice)).toBe(true);
@@ -75,7 +74,6 @@ describe("spec question: a paste that carries footnotes, with the caret inside a
         const dest = editor(["a^[inline ] b"], { line: 0, ch: 10 });
         handlePaste(fakePlugin(on, dest), clipboardEvent("c[^7]\n\n[^7]: seven") as never, dest);
         // Before the ruling line 0 became "a^[inline c[^7]] b".
-        expect(dest.lines[0]).not.toMatch(/\^\[inline c\[\^7\]/);
         expect(dest.lines).toEqual(["a^[inline ] b"]);
         expect(noticed(PasteNestedNotice)).toBe(true);
     });

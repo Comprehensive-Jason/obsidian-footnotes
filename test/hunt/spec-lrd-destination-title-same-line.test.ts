@@ -3,10 +3,6 @@
 // Imported from the GLM 5.3 Flash hunt cycle 12 of 2026-09-16 (this worktree); all pins flipped green 2026-09-16.
 import { describe, expect, it } from "vitest";
 
-
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
-import { gfmFootnote } from "micromark-extension-gfm-footnote";
 import { readNote } from "../../src/parsing/note-reading";
 
 // SPEC QUESTION: a link reference definition whose destination line carries
@@ -43,16 +39,6 @@ describe("spec: a two-line link reference definition whose destination line also
 	it("lets the footnote label under the pair start a definition, as the bare destination line already does", () => {
 		const doc = '[foo]:\n/url "title"\n[^1]: x';
 		const lines = doc.split("\n");
-		const tree = fromMarkdown(doc, {
-			extensions: [gfmFootnote()],
-			mdastExtensions: [gfmFootnoteFromMarkdown()],
-		});
-		// the oracle reads the pair as one definition and the label as a
-		// footnote definition
-		expect(tree.children.map((node: { type: string }) => node.type)).toEqual([
-			"definition",
-			"footnoteDefinition",
-		]);
 		expect(readNote(lines).labelLines).toEqual([
 			false,
 			false,

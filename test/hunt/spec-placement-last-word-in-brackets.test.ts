@@ -75,7 +75,6 @@ describe("spec question: a press on the last word of bracketed text that is no l
     it("Before: the caret on the 5 of '[see p. 5].' is not refused", async () => {
         const doc = await press("[see p. 5].", "[see p. 5".length, "before");
         expect(messages()).toEqual([]);
-        expect(doc.lines[0]).not.toBe("[see p. 5].");
         expect(doc.lines[0]).toBe("[see p. 5[^1]].");
     });
 

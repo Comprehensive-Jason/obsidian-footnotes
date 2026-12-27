@@ -67,7 +67,6 @@ describe("spec question: a reference that had no definition does not adopt the d
         expect(text).toBe("a[^9] b[^1]\n\n[^1]: one");
         const lines = pasteRegister(["x[^9]", "", "[^9]: theirs"], { line: 0, ch: 5 }, text);
         // Before the ruling: ["x[^9]a[^9] b[^1]", "", "[^9]: theirs", "[^1]: one"]
-        expect(lines[0]).not.toBe("x[^9]a[^9] b[^1]");
         expect(lines[0]).toBe("x[^9]a[^2] b[^1]");
         expect(messages()).toContain('Pasted with 1 footnote definition: 1 added. "[^2]" has no definition to carry.');
     });

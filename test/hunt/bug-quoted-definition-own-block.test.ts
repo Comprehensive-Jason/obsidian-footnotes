@@ -55,7 +55,7 @@ describe("a block of its own directly under a quoted definition's label", () => 
             const lines = ["> [^2]: body", line, "", "text[^1]", "", "[^1]: d"];
             const starts = readNote(lines).labelLines;
             expect(starts[0]).toBe(true);
-            expect((readNote(lines).labelOn(0)?.end ?? 0)).toBe(0);
+            expect(readNote(lines).labelOn(0)?.end).toBe(0);
         });
     }
 

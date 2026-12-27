@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-
 import { lintFootnotes } from "../../src/linting/linter";
 import { readNote } from "../../src/parsing/note-reading";
 
@@ -31,8 +30,8 @@ import { readNote } from "../../src/parsing/note-reading";
 function facts(doc: string) {
     const lines = doc.split("\n");
     const reading = readNote(lines);
-    const blocks = readNote(lines).blocks;
-    const live = lines.flatMap((_, i) => readNote(lines).referencesOn(i).map((o) => `${i}:${o.name}`));
+    const blocks = reading.blocks;
+    const live = lines.flatMap((_, i) => reading.referencesOn(i).map((o) => `${i}:${o.name}`));
     return { reading, blocks, live };
 }
 

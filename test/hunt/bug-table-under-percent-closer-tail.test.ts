@@ -1,7 +1,6 @@
 // Imported from the GLM 5.3 Flash cycle 3 hunt of 2026-09-16 (OpenCode worktree); 3 of 5 tests carry it.fails: 0 were red there and marked on import, the rest the hunter marked itself.
 import { describe, expect, it } from "vitest";
 
-
 import { lazyDefinitionLabelNames } from "../../src/linting/rules/remove-orphaned-references";
 import { readNote } from "../../src/parsing/note-reading";
 
@@ -43,9 +42,7 @@ import { readNote } from "../../src/parsing/note-reading";
 
 const scanOf = (doc: string) => {
     const lines = doc.split("\n");
-    const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    return { lines, reading, masked, starts: readNote(lines).labelLines };
+    return { lines, starts: readNote(lines).labelLines };
 };
 
 describe("a table run under a %% block closer's tail line", () => {

@@ -32,10 +32,7 @@ import { lazyDefinitionLabelNames } from "../../src/linting/rules/remove-orphane
 
 const ctx = (doc: string) => {
     const lines = doc.split("\n");
-    const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    const starts = readNote(lines).labelLines;
-    return { lines, reading, masked, starts };
+    return { lines, starts: readNote(lines).labelLines };
 };
 
 describe("pipe runs under a definition label: the rows of a table agree on the leading pipe", () => {
@@ -84,9 +81,9 @@ describe("pipe runs under a definition label: the rows of a table agree on the l
 
     it("inside a quote the same rule ends or carries on the quoted definition", () => {
         const table = ctx("> [^1]: body\n> a | b\n> --- | ---\n\ntext[^1]");
-        expect((readNote(table.lines).labelOn(0)?.end ?? 0)).toBe(0);
+        expect(readNote(table.lines).labelOn(0)?.end).toBe(0);
         const text = ctx("> [^1]: body\n> a | b\n> | --- | --- |\n\ntext[^1]");
-        expect((readNote(text.lines).labelOn(0)?.end ?? 0)).toBe(2);
+        expect(readNote(text.lines).labelOn(0)?.end).toBe(2);
     });
 
     it("control: the fully piped table under a label stays a table of its own", () => {

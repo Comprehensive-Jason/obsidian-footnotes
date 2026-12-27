@@ -1,3 +1,4 @@
+import { defContents } from "./definition-contents";
 import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -5,7 +6,6 @@ import { resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { handleCopy, handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
-import { parseObsidianNote, MarkdownNode } from "../../src/parsing/obsidian-markdown";
 
 // BUG (wrong output, rare): a definition at the start of an ordered list
 // item loses a second paragraph indented far in when it is carried.
@@ -59,31 +59,6 @@ function pasteInto(text: string, dest: string[], at: Pos): string[] {
     const taken = handlePaste(fakePlugin(on, doc), clipboardEvent(text) as never, doc);
     if (!taken) doc.transaction({ changes: [{ from: at, to: at, text }] });
     return doc.lines;
-}
-
-/** A footnote definition's content as the reader's tree holds it: every leaf's depth, type, and value, so code and paragraph differ. */
-function content(node: MarkdownNode): string[] {
-    const out: string[] = [];
-    const walk = (n: MarkdownNode, depth: number) => {
-        if (n.type === "footnoteReference") out.push(`${depth}:ref:${n.label}`);
-        else if (n.value !== undefined) out.push(`${depth}:${n.type}:${n.value.replace(/\s+/g, " ").trim()}`);
-        else if (n.type !== "paragraph" && n.type !== "text") out.push(`${depth}:${n.type}${n.ordered ? ".o" : ""}`);
-        for (const c of n.children ?? []) walk(c, depth + 1);
-    };
-    for (const c of node.children ?? []) walk(c, 0);
-    return out;
-}
-
-/** Every footnote definition in the note by lower-cased name (the last one wins, as Obsidian draws it), with its content. */
-function defContents(lines: string[]): Record<string, string[]> {
-    const { tree } = parseObsidianNote(lines.join("\n"));
-    const out: Record<string, string[]> = {};
-    const walk = (n: MarkdownNode) => {
-        if (n.type === "footnoteDefinition" && n.label) out[n.label.toLowerCase()] = content(n);
-        for (const c of n.children ?? []) walk(c);
-    };
-    walk(tree);
-    return out;
 }
 
 describe("an ordered item's continuation column", () => {

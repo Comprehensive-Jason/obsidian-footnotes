@@ -41,20 +41,7 @@ import { readNote } from "../../src/parsing/note-reading";
 // Settings involved: `Delete orphaned definitions` (the eating), Reindex
 // and `Renumber named footnotes` (the skipped reference).
 
-const ctxOf = (doc: string) => {
-    const lines = doc.split("\n");
-    const reading = readNote(lines);
-    const masked = [...readNote(lines).maskedLines()];
-    const starts = readNote(lines).labelLines;
-    return { lines, reading, masked, starts };
-};
-
-const namesOn = (doc: string, line: number): string[] => {
-    const { lines } = ctxOf(doc);
-    return readNote(lines).referencesOn(line).map(
-        (occurrence) => occurrence.name,
-    );
-};
+const namesOn = (doc: string, line: number) => readNote(doc.split("\n")).referencesOn(line).map((occurrence) => occurrence.name);
 
 const deleteOrphans: LintOptions = {
     fixPunctuation: false,
@@ -98,7 +85,7 @@ describe("an image on the line poisons the reference-shape index", () => {
         // NOT treated as literal text, so the phantom comment blots the
         // reference's tail and runs on to the next line
         const doc = "body [^c<!--d] ![i](u) tail\n--> end\n\n[^c<!--d]: def";
-        const { reading } = ctxOf(doc);
+        const reading = readNote(doc.split("\n"));
         expect(namesOn(doc, 0)).toEqual(["c<!--d"]);
         // the phantom comment must not swallow the following line either
         expect(reading.protectedLines[1]).toBe(false);

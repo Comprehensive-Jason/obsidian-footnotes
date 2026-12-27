@@ -66,7 +66,6 @@ describe("paste at the end of a note with no definitions yet", () => {
 
     it("two trailing blank lines, caret on the middle one: the pasted body is kept, outside the definition", () => {
         const out = paste(["intro", "", ""], { line: 1, ch: 0 }, text);
-        expect(out.join("\n")).toContain("a[^1] b");
         expect(out.some((l) => l.startsWith("[^1]: one") && l !== "[^1]: one")).toBe(false);
         expect(out.filter((l) => l.includes("a[^1] b"))).toEqual(["a[^1] b"]);
     });

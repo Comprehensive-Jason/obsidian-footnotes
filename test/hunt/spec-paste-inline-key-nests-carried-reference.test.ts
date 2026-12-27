@@ -4,7 +4,6 @@ import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
 import { noticed, resetNotices } from "../helpers/notices";
 import { pasteInlineFootnote } from "../../src/commands/insert-or-navigate-footnotes";
-import { readNote } from "../../src/parsing/note-reading";
 import { MultiCaretNestedNotice, NestedFootnoteNotice } from "../helpers/toasts";
 
 // spec question: should "Paste as inline footnote" refuse, or strip the
@@ -43,15 +42,6 @@ function stubClipboard(text: string) {
     vi.stubGlobal("navigator", { clipboard: { readText: () => Promise.resolve(text) } });
 }
 
-// The names of the references that sit inside an inline footnote's
-// brackets, on any line: the note reading lists them as not live, since
-// Obsidian reads them as the inline footnote's text (rule E3).
-function nestedReferences(lines: string[]): string[] {
-    return readNote(lines)
-        .references.filter((reference) => !reference.live)
-        .map((reference) => reference.name);
-}
-
 const base = {
     carryFootnotesOnCopy: true,
     enablePopupEditor: false,
@@ -72,7 +62,6 @@ describe("spec question: the paste-as-inline key with a reference in the clipboa
         stubClipboard("a[^1] b\n\n[^1]: one");
         const doc = fakeEditor(["x"], { wholeDoc: true, edits: true, cursor: { line: 0, ch: 1 } });
         await pasteInlineFootnote(fakePlugin({ ...base }, doc));
-        expect(nestedReferences(doc.lines)).toEqual([]);
         expect(doc.lines).toEqual(["x"]);
         expect(noticed(NestedFootnoteNotice)).toBe(true);
     });
@@ -81,7 +70,6 @@ describe("spec question: the paste-as-inline key with a reference in the clipboa
         stubClipboard("a[^1] b\n\n[^1]: one");
         const doc = fakeEditor(["x y"], { wholeDoc: true, edits: true, carets: [{ line: 0, ch: 1 }, { line: 0, ch: 3 }] });
         await pasteInlineFootnote(fakePlugin({ ...base }, doc));
-        expect(nestedReferences(doc.lines)).toEqual([]);
         expect(doc.lines).toEqual(["x y"]);
         expect(noticed(MultiCaretNestedNotice)).toBe(true);
     });

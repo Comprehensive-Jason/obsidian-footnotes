@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readNote } from "../../src/parsing/note-reading";
 
-
 // BUG (wrong output, low): a label at column 0 directly under an HTML
 // block inside a blockquote is read as a definition, though Reading view
 // swallows it into the HTML block.
@@ -26,7 +25,7 @@ describe("a label at column 0 directly under a quoted HTML block", () => {
     it("is swallowed, not a definition", () => {
         const lines = "text[^1]\n\n> <div>\n> more html\n[^1]: def".split("\n");
         const reading = readNote(lines);
-        const starts = readNote(lines).labelLines;
+        const starts = reading.labelLines;
         expect(starts[4]).toBe(false);
         expect(reading.protectedLines[4]).toBe(true);
     });
