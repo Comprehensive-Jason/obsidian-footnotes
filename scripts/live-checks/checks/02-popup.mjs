@@ -115,7 +115,6 @@ export const checks = [
         name: "Vim: the Esc that leaves insert mode keeps the popup, the next one closes it",
         settings,
         async run(t) {
-            if (t.mobile) return;
             await t.page.eval(() => app.vault.setConfig("vimMode", true));
             await t.note(sentence);
             await sleep(300);

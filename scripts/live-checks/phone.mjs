@@ -280,17 +280,6 @@ export class Phone extends Driver {
         await sleep(400);
     }
 
-    /** The middle of the first element that shows, scrolled into sight. */
-    place(selector, text = null) {
-        return this.page.until(`${selector}${text ? ` "${text}"` : ""} on screen`, (selector, text) => {
-            const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length > 0 && (text === null || e.textContent.trim() === text));
-            if (!el) return null;
-            el.scrollIntoView({ block: "nearest", inline: "nearest" });
-            const box = el.getBoundingClientRect();
-            return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-        }, [selector, text]);
-    }
-
     async tapOn(selector, text = null) {
         // a dialog slides up with the keyboard, and a tap sent to where its
         // button was a moment ago misses, so wait until it holds still. A busy

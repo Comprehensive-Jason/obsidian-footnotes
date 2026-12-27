@@ -3,11 +3,11 @@
 // Reading view, read the toast. The checks in checks/ are written with these.
 
 import assert from "node:assert/strict";
-import { listPages, Page } from "./cdp.mjs";
-import { HOTKEYS } from "./obsidian-app.mjs";
+import { listPages, Page, sleep } from "./cdp.mjs";
+import { HOTKEYS, PLUGIN_ID } from "./obsidian-app.mjs";
 
-export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const PLUGIN_ID = "obsidian-footnotes";
+// the checks import it from here
+export { sleep };
 
 // The defaults of a fresh install (DEFAULT_SETTINGS in src/settings.ts) are
 // read from the running plugin once, before any check changes one.
@@ -43,11 +43,10 @@ function installHelpers(noticeClass) {
 }
 
 export class Driver {
-    constructor({ page, port, mobile = false, openLink = null }) {
+    constructor({ page, port, openLink = null }) {
         this.page = page;
         this.main = page;
         this.port = port;
-        this.mobile = mobile;
         this.openLink = openLink;
         this.shots = [];
         this.measures = [];
@@ -112,7 +111,6 @@ export class Driver {
             const keep = leaves.find((leaf) => leaf.getRoot() === app.workspace.rootSplit);
             for (const leaf of leaves) if (leaf !== keep) leaf.detach();
             window.__live.leaf = keep ?? app.workspace.getLeaf("tab");
-            window.__live.notices.length = 0;
         }, PLUGIN_ID, { ...defaults, ...settings });
         await this.page.until("the last check's dialogs to close", () => !document.querySelector(".modal-container, .prompt, .menu, .footnote-shortcut-popup"));
         await this.page.eval(() => { window.__live.notices.length = 0; });
@@ -320,15 +318,19 @@ export class Driver {
         await sleep(100);
     }
 
-    /** The middle of the first element that matches, in the page's own pixels. */
-    async clickOn(selector, text = null) {
-        const point = await this.page.until(`${selector}${text ? ` "${text}"` : ""} to click`, (selector, text) => {
+    /** The middle of the first element that shows, scrolled into sight. */
+    place(selector, text = null) {
+        return this.page.until(`${selector}${text ? ` "${text}"` : ""} on screen`, (selector, text) => {
             const el = [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length > 0 && (text === null || e.textContent.trim() === text));
             if (!el) return null;
             el.scrollIntoView({ block: "nearest" });
             const box = el.getBoundingClientRect();
             return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
         }, [selector, text]);
+    }
+
+    async clickOn(selector, text = null) {
+        const point = await this.place(selector, text);
         await this.page.click(point.x, point.y);
         await sleep(100);
     }
@@ -510,7 +512,7 @@ export class Driver {
 
     /** Every later step happens in the window that just opened. */
     async followNewWindow() {
-        const known = new Set([...(this.knownTargets ?? []), this.mainTarget]);
+        const known = new Set(this.knownTargets);
         const deadline = Date.now() + 6000;
         while (Date.now() < deadline) {
             const target = (await listPages(this.port)).find((page) => !known.has(page.id) && page.type === "page");
@@ -533,10 +535,10 @@ export class Driver {
     /** Opens the plugin's settings, which Obsidian puts in a window of their own, and returns that window. */
     async openSettings() {
         await this.rememberWindows();
-        await this.page.eval(() => {
+        await this.page.eval((id) => {
             app.setting.open();
-            app.setting.openTabById("obsidian-footnotes");
-        });
+            app.setting.openTabById(id);
+        }, PLUGIN_ID);
         const ownWindow = await this.page.until("the settings", () => app.setting.modalEl?.isConnected && (app.setting.modalEl.ownerDocument === document ? "here" : "elsewhere"));
         const page = ownWindow === "here" ? this.page : await this.followNewWindow();
         await page.until("the plugin's settings", () => [...document.querySelectorAll(".setting-item-name")].some((el) => el.textContent === "Placement relative to punctuation"));

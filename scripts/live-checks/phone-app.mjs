@@ -9,11 +9,10 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import process from "node:process";
-import { listPages, Page } from "./cdp.mjs";
+import { listPages, Page, sleep } from "./cdp.mjs";
 import { buildVault, PLUGIN_ID } from "./obsidian-app.mjs";
 
 const run = promisify(execFile);
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const SDK = process.env.ANDROID_HOME ?? join(homedir(), "Android", "Sdk");
 export const VAULT = "/storage/emulated/0/Documents/Live checks";
 const KEYBOARD = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME";

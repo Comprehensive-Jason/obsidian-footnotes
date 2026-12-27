@@ -8,9 +8,8 @@ import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { listPages, Page } from "./cdp.mjs";
+import { listPages, Page, sleep } from "./cdp.mjs";
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const PLUGIN_ID = "obsidian-footnotes";
 
 // The longest any copy may live, in seconds. The Linux "timeout" command
@@ -51,11 +50,14 @@ export function buildVault(folder, pluginFiles) {
     mkdirSync(plugin, { recursive: true });
     for (const name of ["main.js", "manifest.json", "styles.css"]) copyFileSync(join(pluginFiles, name), join(plugin, name));
     writeFileSync(join(folder, ".obsidian", "community-plugins.json"), JSON.stringify([PLUGIN_ID]));
-    const hotkey = (key) => [{ modifiers: ["Alt"], key }];
+    const hotkey = (keys) => {
+        const [modifier, key] = keys.split("+");
+        return [{ modifiers: [modifier], key }];
+    };
     writeFileSync(join(folder, ".obsidian", "hotkeys.json"), JSON.stringify({
-        [`${PLUGIN_ID}:insert-autonumbered-footnote`]: hotkey("1"),
-        [`${PLUGIN_ID}:insert-named-footnote`]: hotkey("2"),
-        [`${PLUGIN_ID}:insert-inline-footnote`]: hotkey("3"),
+        [`${PLUGIN_ID}:insert-autonumbered-footnote`]: hotkey(HOTKEYS.numbered),
+        [`${PLUGIN_ID}:insert-named-footnote`]: hotkey(HOTKEYS.named),
+        [`${PLUGIN_ID}:insert-inline-footnote`]: hotkey(HOTKEYS.inline),
     }));
     // a plain teal rectangle, for the checks that embed an image
     writeFileSync(join(folder, "some vault image.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAHgAAAAwCAIAAABVDSmEAAAAW0lEQVR42u3QMQ0AAAgDsElB8ETjgoM0qYJmWg5EgWjRiBYt2oJo0YgWLdqCaNGIFi0a0aIRLVo0okUjWrRoRItGtGjRiBaNaNGiES0a0aJFI1o0okWLRvSH6AVJNG2WFuCHCgAAAABJRU5ErkJggg==", "base64"));

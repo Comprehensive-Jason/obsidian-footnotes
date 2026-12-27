@@ -395,7 +395,7 @@ export const checks = [
             const list = "- First point\n- Second point\n- Third point\n\nEnd of the list.\n";
             await open(t, { toolbar: [`${PLUGIN}insert-autonumbered-footnote`], text: list });
             await t.selectByHand("Second point");
-            await t.toolbar("Numbered footnote (insert / navigate)");
+            await t.toolbar(numbered);
             await t.expectText("- First point\n- [^1]\n- Third point\n\nEnd of the list.\n\n[^1]: Second point");
         },
     },
@@ -407,7 +407,7 @@ export const checks = [
                 await t.theme(look);
                 await open(t, { toolbar: [`${PLUGIN}insert-autonumbered-footnote`] });
                 await t.caret("reference[^me|nu]");
-                await t.toolbar("Numbered footnote (insert / navigate)");
+                await t.toolbar(numbered);
                 assert.equal(await t.popup(), "the definition to rename");
                 await sleep(300);
                 const line = await popupLine(t);
@@ -415,7 +415,7 @@ export const checks = [
                 assert.equal(line.sizes[0], line.sizes[1], "label and text should be the same size");
                 assert.ok(line.apart < 4 && line.sideBySide, `label and text should share a line: ${JSON.stringify(line)}`);
                 await t.shot(`The popup in ${look || "the default theme"}.`);
-                await t.toolbar("Numbered footnote (insert / navigate)");
+                await t.toolbar(numbered);
                 await t.popupGone();
             }
         },
@@ -459,7 +459,7 @@ export const checks = [
             });
             await open(t, { toolbar: [`${PLUGIN}insert-autonumbered-footnote`], text: "A line to press on.\n\nAnother.\n" });
             await t.caret("press on.|");
-            const name = "Numbered footnote (insert / navigate)";
+            const name = numbered;
             const button = await t.toolbarHasList() ? null : await t.place(`.mobile-toolbar-option[aria-label$='${name}']`);
             const press = () => button ? t.adb.shell(`input tap ${Math.round(button.x * t.scale)} ${Math.round(button.y * t.scale)}`) : t.toolbar(name);
             for (const word of ["first", "second", "third"]) {
@@ -565,14 +565,14 @@ export const checks = [
             await t.shot("The plugin's icons on the toolbar, second half.");
             if (list) await t.tapOn(".mobile-toolbar-option[aria-label='Commands']");
             await t.caret("reference[^me|nu]");
-            await t.toolbar("Numbered footnote (insert / navigate)");
+            await t.toolbar(numbered);
             await t.popup();
             await t.adb.shell("input text X");
             await t.page.until("the typed letter", () => window.__live.popupText().includes("X"));
             await t.toolbar("Undo");
             await t.page.until("the undo", () => !window.__live.popupText()?.includes("X"));
             assert.ok(await t.page.eval(() => !!window.__live.popup()), "the popup should stay open");
-            await t.toolbar("Numbered footnote (insert / navigate)");
+            await t.toolbar(numbered);
             await t.popupGone();
         },
     },
