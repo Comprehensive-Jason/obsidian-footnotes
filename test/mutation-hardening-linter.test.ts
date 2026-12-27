@@ -14,13 +14,11 @@ import {
     LintOptions,
 } from "../src/linting/linter";
 
-// Mutation hardening for the linter's unit-reachable surface (Stryker
-// re-baseline 2026-08-12: linter.ts scored 58%). The pure pipeline, the
-// settings→options mappings, and - through a transaction-APPLYING fake
-// editor - the whole lint-on-footnote-creation path: its guards, its
-// minimal-diff writer, its notices, and the empty-definition relanding.
-// The live-Obsidian-only survivors (popup busy state, the save wrapper, the
-// vim adapter) are deliberately not chased here.
+// The linter without a live Obsidian: the order of its rules, how settings
+// become options, and, through a fake editor that applies its edits, the
+// whole lint on footnote creation. Written from mutation testing
+// (2026-08-12), which changes the source on purpose and lists each change
+// that no test noticed.
 
 // ---------- fakes ----------
 
@@ -152,9 +150,6 @@ beforeEach(() => {
 // ---------- the settings → options mappings ----------
 
 describe("lintOptionsFromSettings", () => {
-    // L36-42 BlockStatement/ObjectLiteral (reindexOptionsFromSettings gutted)
-    // and the whole options literal: the nested reindex policy must be
-    // present and carry the setting's value, not undefined.
     it("maps a default settings object option for option", () => {
         expect(lintOptionsFromSettings(pluginFor(null), "H", "body")).toEqual({
             sectionHeading: "H",
@@ -258,10 +253,8 @@ describe("lintFootnotes composition", () => {
         ).toBe("body text");
     });
 
-    // L155 LogicalOperator/BooleanLiteral on `options.moveDefinitionsToBottom
-    // ?? true`: deleting the reference blanks its line, and only the
-    // re-settle collapses that blank run - without it the pass is not its own
-    // fixed point.
+    // Deleting the reference empties its line. Without a second tidy the next
+    // lint would find something to do.
     it("re-settles the layout after a reference deletion", () => {
         expect(
             lintFootnotes("para[^1].\n\n[^9]\n\n[^1]: one", {
@@ -270,9 +263,7 @@ describe("lintFootnotes composition", () => {
         ).toBe("para.[^1]\n\n[^1]: one");
     });
 
-    // L155 ConditionalExpression (-> true) and LogicalOperator (&& -> ||):
-    // both let the re-settle run while moving is switched OFF, which would
-    // haul the mid-document definition to the bottom behind the user's back.
+    // The tidy would move the definition to the bottom, which the user turned off.
     it("never re-settles while moving definitions is off", () => {
         expect(
             lintFootnotes("a[^7] b[^3] end\n\n[^3]: three\n\ntail", {
@@ -282,10 +273,7 @@ describe("lintFootnotes composition", () => {
         ).toBe("a b[^1] end\n\n[^1]: three\n\ntail");
     });
 
-    // L190 ConditionalExpression (`result === text` -> false): a lint that
-    // changed nothing must hand back the ORIGINAL bytes. Restoring EOL onto
-    // this mixed-ending note would rewrite its lone LF into CRLF and report a
-    // phantom lint.
+    // Rewriting this note's mixed line endings would report a lint that changed nothing.
     it("returns a byte-identical no-op, mixed line endings and all", () => {
         expect(lintFootnotes("plain\r\nmixed\nline")).toBe("plain\r\nmixed\nline");
     });
@@ -310,9 +298,6 @@ describe("lintRulesAllDisabled", () => {
         expect(lintRulesAllDisabled(pluginFor(null, ALL_OFF))).toBe(true);
     });
 
-    // L228's ConditionalExpression (-> true) and LogicalOperator (&& -> ||)
-    // both blind the check to the leading conjuncts; each single-rule case
-    // below has to come back false.
     const singles: Settings[] = [
         { lintFixPunctuation: true },
         { lintFixLazyDefinitions: true },
@@ -375,15 +360,12 @@ describe("lintBlockedByPrefix", () => {
 describe("lintAfterFootnoteCreation guards", () => {
     const DIRTY = "Alpha[^1], bravo\n\n[^1]: one";
 
-    // L417: the trigger's own setting.
     it("does nothing while the trigger is off", () => {
         const doc = creationLint(DIRTY, { lintOnFootnoteCreation: false });
         expect(doc.value).toBe(DIRTY);
         expect(noticeCalls).toEqual([]);
     });
 
-    // L421 ConditionalExpression (-> false): without the guard the reading
-    // of the (absent) view's mode throws.
     it("survives having no active markdown view", () => {
         expect(() =>
             { lintAfterFootnoteCreation(pluginFor(null), fakeEditor(DIRTY), false); },
@@ -391,8 +373,7 @@ describe("lintAfterFootnoteCreation guards", () => {
         expect(noticeCalls).toEqual([]);
     });
 
-    // L421 LogicalOperator (|| -> &&): a deferred view HAS a view object but
-    // no editor, so only the disjunction catches it.
+    // A tab that has not loaded yet has a view object but no editor.
     it("survives a deferred view that has no editor yet", () => {
         expect(() =>
             { lintAfterFootnoteCreation(
@@ -404,10 +385,8 @@ describe("lintAfterFootnoteCreation guards", () => {
         expect(noticeCalls).toEqual([]);
     });
 
-    // L430 ConditionalExpression (-> false) and LogicalOperator (|| -> &&):
-    // focus inside a nested sub-editor (here one with no td/th ancestor, so
-    // activeTableCellEditor is null and only nestedSubEditorOwnsFocus is
-    // true) must stop the lint - the && mutant needs BOTH to be true.
+    // The focused element is in no table cell, so only the general check for
+    // a nested editor can see it.
     it("stays out while a nested sub-editor owns focus", () => {
         const nested = { closest: () => null };
         const contentDOM = {
@@ -444,9 +423,7 @@ describe("lintAfterFootnoteCreation guards", () => {
         expect(messages()).toEqual([lintBlockedByPrefix(blocked)]);
     });
 
-    // L438 ConditionalExpression (-> false) and its BlockStatement: a clean
-    // note takes the alerts-only exit - no edit, and above all no toast (the
-    // creation trigger is quiet by design).
+    // The lint on creation is quiet by design.
     it("edits nothing and says nothing on an already-clean note", () => {
         const clean = "Alpha.[^1]\n\n[^1]: one";
         const doc = creationLint(clean);
@@ -455,7 +432,6 @@ describe("lintAfterFootnoteCreation guards", () => {
         expect(noticeCalls).toEqual([]);
     });
 
-    // L443 StringLiteral.
     it("announces an actual cleanup with the exact notice", () => {
         creationLint(DIRTY);
         expect(messages()).toEqual(["Footnotes linted."]);
@@ -467,15 +443,11 @@ describe("lintAfterFootnoteCreation guards", () => {
 describe("configuredSectionHeading", () => {
     const MESSY = "Alpha[^1], bravo\n\nTail\n\n[^1]: one";
 
-    // L29 BlockStatement (an emptied body hands the pipeline `undefined`,
-    // which `?? ""` swallows into no heading at all).
     it("passes the configured heading through while the setting is on", () => {
         const doc = creationLint(MESSY, { enableFootnoteSectionHeading: true });
         expect(doc.value).toBe("Alpha,[^1] bravo\n\nTail\n\n# Footnotes\n\n[^1]: one");
     });
 
-    // L32 StringLiteral: with the setting off the heading must be EMPTY, not
-    // some other string that would be written into the note.
     it("passes no heading at all while the setting is off", () => {
         const doc = creationLint(MESSY, {
             enableFootnoteSectionHeading: false,
@@ -541,10 +513,8 @@ describe("replaceMinimal writes the smallest possible changes", () => {
 // ---------- uniqueEmptyDefinitionName + the reland ----------
 
 describe("relanding the cursor on the new empty definition", () => {
-    // The whole cluster (L373 regex, L381-395 walk, L445/L447 gates) is
-    // observable only through where the caret ends up: the lint runs first
-    // and may have renumbered the footnote, so the reland re-finds the note's
-    // ONE empty definition by shape.
+    // The lint may have renumbered the footnote, so the caret finds the note's
+    // one empty definition by its shape.
     it("lands at the end of the note's single empty definition", () => {
         const doc = creationLint("Alpha[^note], bravo\n\n[^note]: ", {}, true);
         expect(doc.value).toBe("Alpha,[^note] bravo\n\n[^note]: ");
