@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -35,27 +36,6 @@ import { carryRegister, handleCopy, handlePaste, resetCarryRegister } from "../.
 // A carried definition: its name and its lines, as carriedDefinitions
 // hands them over.
 const one = (name: string, ...lines: string[]) => ({ name, lines });
-
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 type Pos = { line: number; ch: number };
 

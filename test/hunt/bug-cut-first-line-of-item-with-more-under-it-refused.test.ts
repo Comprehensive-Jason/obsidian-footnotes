@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 // BUG (wrong output): cutting the first line of a list item that has more
 // under it (a sub-item, a second paragraph) is refused when the line cites
 // a footnote.
@@ -55,24 +56,6 @@ import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnote
 //
 // Origin: pre-existing (red at 34d5377 and at 3a47f7a).
 
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 type Pos = { line: number; ch: number };
 const settings = {
     carryFootnotesOnCopy: true,

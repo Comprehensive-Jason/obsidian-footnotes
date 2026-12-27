@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -31,27 +32,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // Source of truth: planCarriedPaste's docstring, "a name the destination
 // does not use (as a definition or a reference) is kept; a name the
 // destination uses for a different body is renamed".
-
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 // A fake editor holding `lines`, with the selection running from `from`
 // to `to`.

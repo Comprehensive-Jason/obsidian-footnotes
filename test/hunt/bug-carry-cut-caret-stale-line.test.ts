@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -32,26 +33,6 @@ import { handleCut, resetCarryRegister } from "../../src/commands/carry-footnote
 // caret on, so the cut's emptied line stays, with the caret on it. Before,
 // the note was left as its first line alone and the caret was moved into
 // it.
-
-/** A stand-in for the browser's clipboard event: it records what the hook writes and whether the hook took the event over. */
-function clipboardEvent() {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: () => "",
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 /** A fake editor holding `lines`, with the selection running from `from` to `to`. */
 function editor(lines: string[], from: { line: number; ch: number }, to: { line: number; ch: number }) {

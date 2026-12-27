@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -50,33 +51,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // register then holds an empty or shortened body and carries the line as
 // a definition, and the paste appends it at the bottom.
 
-interface FakeClipboardEvent {
-    clipboardData: { getData(type: string): string; setData(type: string, value: string): void; types: string[] };
-    preventDefault(): void;
-    stopPropagation(): void;
-    defaultPrevented: boolean;
-    written: Record<string, string>;
-}
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = ""): FakeClipboardEvent {
-    const event: FakeClipboardEvent = {
-        written: {},
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 const settings = { carryFootnotesOnCopy: true, enableRemoveBlankLastLines: false, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
 
 /** A line and a character in it. */

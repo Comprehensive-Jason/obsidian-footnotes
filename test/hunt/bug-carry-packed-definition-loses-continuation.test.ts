@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor, FakeEditor } from "../helpers/fake-editor";
@@ -56,25 +57,6 @@ import { readNote } from "../../src/parsing/note-reading";
 // "container" is what holds a line: the note itself, a quote, a list item,
 // or a footnote's definition.)
 
-/** A stand-in for the browser's clipboard event: what was written, and whether the editor's own action was stopped. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 type Pos = { line: number; ch: number };
 /** A plugin with carrying on, whose active note is `doc` at `path`. */
 function pluginIn(doc: FakeEditor, path = "note.md"): FootnotePlugin {

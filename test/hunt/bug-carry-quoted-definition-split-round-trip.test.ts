@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -37,27 +38,6 @@ import { carriedInputHandler, handleCopy, resetCarryRegister } from "../../src/c
 // too). The pin first expected the quote markers kept, "> [^1]: quoted";
 // the copy now carries "[^1]: quoted", and the round trip and the phone
 // route are checked on that.
-
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 // A fake editor holding `lines`, with the selection running from `from`
 // to `to` (the same place when nothing is selected).

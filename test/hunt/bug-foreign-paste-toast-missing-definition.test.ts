@@ -1,9 +1,8 @@
+import { pasteTrimmingBlankLines as paste } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { fakeEditor } from "../helpers/fake-editor";
-import { fakePlugin } from "../helpers/fake-plugin";
 import { messages, resetNotices } from "../helpers/notices";
-import { handlePaste, resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
+import { resetCarryRegister } from "../../src/commands/carry-footnotes-hooks";
 
 // BUG (annoyance): a clipboard from another app that cites a footnote it
 // carries no definition for does not say so in the paste's toast.
@@ -30,36 +29,6 @@ import { handlePaste, resetCarryRegister } from "../../src/commands/carry-footno
 // match), sets `missing` to an empty list instead of reading the pasted
 // text for the references it cites without carrying a definition, so
 // landCarriedText has no names to add to the toast.
-
-/** A stand-in for the browser's clipboard event: it reads `text` and records what the plugin writes back. */
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
-const settings = { carryFootnotesOnCopy: true, enableRemoveBlankLastLines: true, enableFootnoteSectionHeading: false, footnoteSectionHeading: "# Footnotes", removeEmptySectionHeading: false, lintOnFootnoteCreation: false };
-type Pos = { line: number; ch: number };
-
-/** Pastes `clip` into a note holding `lines` with the caret at `at`; returns the note and whether the plugin took the paste over. */
-function paste(lines: string[], at: Pos, clip: string) {
-    const doc = fakeEditor(lines, { wholeDoc: true, edits: true, cursor: at, selection: { anchor: at, head: at } });
-    const event = clipboardEvent(clip);
-    handlePaste(fakePlugin(settings, doc), event as never, doc);
-    return { lines: doc.lines.slice(), taken: event.defaultPrevented };
-}
 
 beforeEach(() => {
     resetNotices();

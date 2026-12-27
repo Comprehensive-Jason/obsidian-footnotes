@@ -1,3 +1,4 @@
+import { clipboardEvent } from "./clipboard";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MarkdownView } from "obsidian";
 import type { EditorPosition } from "obsidian";
@@ -46,27 +47,6 @@ import { PasteNestedNotice } from "../helpers/toasts";
 // main-editor case is pre-existing; the popup case is new since cec4352,
 // from 1c6a871, which plans a paste in the popup against the whole note
 // (before it, the popup's paste saw no definition to merge into).
-
-// A stand-in for the browser's clipboard event: it reads `text` and
-// records what the plugin writes back.
-function clipboardEvent(text = "") {
-    const event = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (type: string) => (type === "text/plain" ? text : ""),
-            setData: (type: string, value: string) => {
-                event.written[type] = value;
-            },
-        },
-        preventDefault() {
-            event.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return event;
-}
 
 // A fake editor holding `lines`, with the selection running from `from`
 // to `to` (the same place when nothing is selected).

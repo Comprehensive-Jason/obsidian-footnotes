@@ -1,3 +1,4 @@
+import { clipboardEvent as clip } from "./clipboard";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeEditor } from "../helpers/fake-editor";
@@ -37,26 +38,6 @@ import { handleCopy, handlePaste, resetCarryRegister } from "../../src/commands/
 
 /** A line and a character in it. */
 type Pos = { line: number; ch: number };
-
-/** A stand-in for the browser's clipboard event: it reads `text`, and records what the hook writes and whether the hook took the event over. */
-function clip(text = "") {
-    const e = {
-        written: {} as Record<string, string>,
-        defaultPrevented: false,
-        clipboardData: {
-            types: ["text/plain"],
-            getData: (t: string) => (t === "text/plain" ? text : ""),
-            setData: (t: string, v: string) => {
-                e.written[t] = v;
-            },
-        },
-        preventDefault() {
-            e.defaultPrevented = true;
-        },
-        stopPropagation() {},
-    };
-    return e;
-}
 
 /** A fake editor holding `lines`, with the selection running from `from` to `to` (a bare caret when `to` is left out). */
 const ed = (lines: string[], from: Pos, to: Pos = from) =>
