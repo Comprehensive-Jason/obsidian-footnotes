@@ -220,7 +220,12 @@ function rememberPiece(
     if (!view || typeof last !== "string") return () => {};
     // Only when the main editor really shows the popup's text. If it does
     // not, Obsidian has to bring that text in from the file.
-    if (!showsPiece(view.editor.getValue(), name, piece)) return () => {};
+    const shown = view.editor.getValue();
+    if (!showsPiece(shown, name, piece)) return () => {};
+    // Without unsaved typing Obsidian does not compare anything: it shows the
+    // file as it is. That has to go on unless the main editor shows just that
+    // already, since it may lack a sync tool's change.
+    if (!view.dirty && shown !== normalizeEol(note).text) return () => {};
     const remembered = last === onDisk ? note : withPopupPiece(last, name, piece);
     if (remembered === null) return () => {};
     view.lastSavedData = remembered;

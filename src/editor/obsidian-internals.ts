@@ -143,6 +143,8 @@ export function propertiesWidgetOwnsFocus(mdView: {
 export interface SavedNoteView {
     editor: Pick<Editor, "getValue">;
     lastSavedData?: string | null;
+    /** The tab holds typing it has not saved yet. */
+    dirty?: boolean;
 }
 
 /** The editable markdown embed that Obsidian's embed registry hands back. */

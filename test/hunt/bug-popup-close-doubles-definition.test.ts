@@ -35,14 +35,19 @@ function addition(base: string, next: string): { at: number; text: string } {
 }
 
 /** A note open in a tab, with the popup's embed on its footnote and `text` typed in the popup. */
-function closingPopup(opts: { text?: string; shown?: string; onDisk?: string; failing?: boolean } = {}) {
+function closingPopup(opts: { text?: string; shown?: string; onDisk?: string; lastSaved?: string; typedInNote?: boolean; failing?: boolean } = {}) {
     const file = Object.assign(new TFile(), { path: "note.md" });
     const typedNote = before + (opts.text ?? "the definition");
     let disk = opts.onDisk ?? before;
     let shown = opts.shown ?? typedNote;
     let tabFile = file;
     let whileWriting = () => {};
-    const view = { editor: { getValue: () => shown }, lastSavedData: before as string | null };
+    // `dirty` is Obsidian's own flag for typing in the tab that it has not saved
+    const view = {
+        editor: { getValue: () => shown },
+        lastSavedData: (opts.lastSaved ?? before) as string | null,
+        dirty: opts.typedInNote ?? true,
+    };
     const vault = {
         getAbstractFileByPath: () => file,
         process: (_: TFile, change: (data: string) => string) => {
@@ -77,11 +82,13 @@ function closingPopup(opts: { text?: string; shown?: string; onDisk?: string; fa
                 view.lastSavedData = text;
             };
         },
-        /** The tab reads the changed file while it holds unsaved typing. */
+        /** The tab reads the changed file: it shows that, or merges it with unsaved typing. */
         tabReloads() {
             const base = view.lastSavedData ?? "";
             view.lastSavedData = disk;
-            if (base === disk || shown === disk) return;
+            if (base === disk) return;
+            if (!view.dirty) shown = disk;
+            if (shown === disk) return;
             const added = addition(base, disk);
             // text added in front of the same place moves the other addition along
             const mine = shown.indexOf(base.slice(added.at, added.at + 10), added.at);
@@ -123,6 +130,27 @@ describe("typing in the note just as the popup closes", () => {
         const popup = closingPopup({ shown: before });
         await popup.popupSaves();
         expect(popup.view.lastSavedData).toBe(before);
+    });
+
+    // The popup's typing can put the text around the footnote back in the main
+    // editor as the popup last read it, without a sync tool's change that the
+    // tab had taken in. Nothing is unsaved then, so reading the file again
+    // puts it right (review of pull request 86, 2026-12-27).
+    it("lets a tab without unsaved typing read the file again when it shows an older note", async () => {
+        const synced = `Added.\n${before}`;
+        const popup = closingPopup({ onDisk: synced, lastSaved: synced, typedInNote: false });
+        await popup.popupSaves();
+        popup.tabReloads();
+        expect(popup.shown()).toBe(`Added.\n${joined}`);
+    });
+
+    it("leaves the definition there once when the typing starts just after the write", async () => {
+        const popup = closingPopup({ typedInNote: false });
+        await popup.popupSaves();
+        popup.view.dirty = true;
+        popup.tabReloads();
+        expect(popup.shown()).toBe(joined);
+        expect(popup.view.lastSavedData).toBe(joined);
     });
 
     it("takes the text out of the remembered note again when the write fails, so the tab still saves it", async () => {
