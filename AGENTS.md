@@ -43,4 +43,4 @@ Stock GitHub labels reused where they carry the meaning (`question`, `help wante
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` at the repo root plus `docs/adr/`, both created lazily by `/domain-modeling` when terms or decisions actually get resolved. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` at the repo root plus `docs/adr/`, both extended by `/domain-modeling` when terms or decisions actually get resolved. See `docs/agents/domain.md`.

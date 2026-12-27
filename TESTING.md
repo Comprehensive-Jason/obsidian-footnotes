@@ -60,7 +60,9 @@ The suite has five kinds of files:
   conservation, plus a **differential oracle**
   that parses each document with micromark (GFM footnotes + math) before
   and after linting and requires identical footnote structure. Failures
-  shrink to a minimal counterexample automatically. The document generator
+  shrink to a minimal counterexample automatically. The oracle skips
+  documents with a `$` in a footnote name, where micromark's math extension
+  disagrees with Obsidian. The document generator
   lives in `test/arbitraries.ts`, shared by every test file that needs random notes.
 - **Command-press properties** (`test/command-properties.test.ts`) — the
   same generator drives the four real creation commands (autonum, named,
@@ -117,11 +119,8 @@ Standing rules:
 - `npm run lint`: ESLint over `src/` and `test/` with the official
   Obsidian plugin guidelines plus typescript-eslint's
   `strict-type-checked` preset (type-aware). Fix findings with typed
-  code, not disable comments. Two rules are off for `test/` only (see
-  the comment in `eslint.config.mjs`): `no-extraneous-class` (test
-  doubles legitimately mirror external class shapes) and
-  `no-global-this` (tests run under node, where the guideline's
-  `window` global doesn't exist).
+  code, not disable comments. The rules that are off for `test/` only
+  are listed in `eslint.config.mjs`, each with its reason.
 - `npm run knip`: dead exports, unused files, unused/unlisted
   dependencies. The repo is kept at **zero findings** — if knip flags new
   code, either wire it in (see rule-examples.test.ts for the pattern) or
@@ -140,7 +139,9 @@ Stryker mutates the pure-logic modules — all of `src/parsing/` and
 `stryker.config.json`; plugin bootstrap, settings UI, and the popup are
 smoke-test territory) — and reruns the covering tests per mutant
 (`coverageAnalysis: perTest`). A surviving mutant is a logic change no
-test noticed — either add a test or accept it knowingly.
+test noticed — either add a test or accept it knowingly. A Survived verdict
+on a freshly added test may come from how coverage was attributed, so apply
+the mutant by hand to check.
 
 - **Local only, by design** — it is a pre-release audit, not CI.
 - Results cache in `reports/stryker-incremental.json` (gitignored), so
@@ -317,11 +318,11 @@ itself. A metadata-only `fuzz` (no `--render`) of 3000 notes takes about
 ## When to run what
 
 - While developing pure logic: `npm test` (watch mode).
-- Before committing: `npm run lint` — and `npm run knip` if you added or
-  removed exports.
+- Before committing: the bar in `AGENTS.md`: tests, tsc, eslint, knip, and
+  build green.
 - Before committing anything that touches editor behavior: `npm run
   test:smoke`.
-- Bumping the version: `npm version 0.2.1-beta.1` writes manifest-beta.json alone (a BRAT beta); `npm version 0.2.1` writes manifest.json, versions.json, and manifest-beta.json together, because older BRAT builds install whatever version manifest-beta.json names on the default branch, so the beta manifest must never lag a stable release (the release workflow refuses a stable tag while it does).
+- Bumping the version: see "Release and beta flow" in `docs/agents/dev-setup.md`.
 - Before a release: all of the above, a property soak (`FC_NUM_RUNS`),
   `npm run mutation`, both live-check runs with a look through their
   pictures, and the manual sheet (`manual-tests/0 - How to use.md`, mirrored
