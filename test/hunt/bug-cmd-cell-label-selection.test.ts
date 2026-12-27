@@ -1,9 +1,9 @@
+import { fakeCell } from "./fake-cell";
 // Imported from the KIMI sweep of 2026-09-13 (T3 Code worktree); 1 of 1 tests were red there and carry it.fails.
 import { describe, expect, it } from "vitest";
 
 import FootnotePlugin from "../../src/main";
 import { selectionPressHandled } from "../../src/commands/selection-footnote";
-import { TableCellEditor } from "../../src/editor/table-cursor";
 import { noticed, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
 import { fakePlugin as sharedFakePlugin } from "../helpers/fake-plugin";
@@ -25,25 +25,6 @@ import { NestedFootnoteNotice } from "../helpers/toasts";
 // the label exclusion never fires. The selection claim judges the cell's own
 // text, where it IS at column 0. The main-editor twin (a selection over a
 // lazy label line's reference) is pinned in bug-cmd-lazy-label-selection.
-
-interface DispatchSpec {
-    changes?: { from: number; to?: number; insert: string };
-    selection?: { anchor: number };
-}
-
-function fakeCell(text: string, anchor: number, head: number) {
-    const dispatched: DispatchSpec[] = [];
-    const cell: TableCellEditor = {
-        state: {
-            doc: { toString: () => text },
-            selection: { main: { anchor, head } },
-        },
-        dispatch(spec: DispatchSpec) {
-            dispatched.push(spec);
-        },
-    };
-    return { cell, dispatched };
-}
 
 describe("a cell selection over a label-shaped cell text's live reference", () => {
     it("refuses with the nested-footnote notice instead of converting", () => {

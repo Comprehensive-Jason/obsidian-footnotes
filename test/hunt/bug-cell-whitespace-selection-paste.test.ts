@@ -1,3 +1,4 @@
+import { fakeCell } from "./fake-cell";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { noticed, resetNotices } from "../helpers/notices";
@@ -8,7 +9,6 @@ import {
     SelectionCommandNotice,
     selectionPressHandled,
 } from "../../src/commands/selection-footnote";
-import { TableCellEditor } from "../../src/editor/table-cursor";
 
 // BUG (review A5, Jason confirmed live 2026-09-08): the paste key's
 // selection redirect fired at different points in the two branches of
@@ -19,20 +19,6 @@ import { TableCellEditor } from "../../src/editor/table-cursor";
 // table cell fell through and pasted the clipboard. Same gesture, one
 // answer: the cell branch now redirects as soon as it knows a selection
 // exists, exactly like the main branch.
-
-function fakeCell(text: string, anchor: number, head: number) {
-    const dispatched: unknown[] = [];
-    const cell: TableCellEditor = {
-        state: {
-            doc: { toString: () => text },
-            selection: { main: { head, anchor } },
-        },
-        dispatch: (spec) => {
-            dispatched.push(spec);
-        },
-    };
-    return { cell, dispatched };
-}
 
 describe("a whitespace-only cell selection plus the paste key", () => {
     beforeEach(resetNotices);

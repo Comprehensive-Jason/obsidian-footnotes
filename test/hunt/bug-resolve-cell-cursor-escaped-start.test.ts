@@ -1,7 +1,5 @@
-import type { Editor } from "obsidian";
+import { resolve } from "./table-press";
 import { describe, expect, it } from "vitest";
-
-import { resolveTableCellCursor, type TableCellEditor } from "../../src/editor/table-cursor";
 
 // BUG: a caret at the very start of a table cell whose text BEGINS with an
 // escaped pipe resolves one column too far, landing between the backslash
@@ -26,52 +24,6 @@ import { resolveTableCellCursor, type TableCellEditor } from "../../src/editor/t
 // and cellCaret's own docstring, "Every cell path reads its caret through
 // here" (Jason's report, sheet 06, 2026-09-11), which resolveTableCellCursor
 // does not honour because it reads cellView.state.selection.main.head raw.
-
-// The fake DOM the resolver walks: one table with a header row and one body
-// row, with focus inside the body row's cell. Copied from the pin above.
-function resolve(
-    lineText: string,
-    cellText: string,
-    head: number,
-    cellIndex = 0,
-): ReturnType<typeof resolveTableCellCursor> {
-    const bodyRow = {};
-    const table = { rows: [{}, bodyRow] as unknown[] };
-    const td = { cellIndex };
-    const active = {
-        closest(selector: string) {
-            if (selector === "td, th") return td;
-            if (selector === "table") return table;
-            if (selector === "tr") return bodyRow;
-            return null;
-        },
-    };
-    const cellView: TableCellEditor = {
-        state: {
-            doc: { toString: () => cellText },
-            selection: { main: { head, anchor: head } },
-        },
-        dispatch() {},
-    };
-    class MainView {
-        static findFromDOM() {
-            return cellView;
-        }
-
-        contentDOM = {
-            ownerDocument: { activeElement: active },
-            contains: () => true,
-        };
-        posAtDOM = () => 100;
-    }
-    const editor = {
-        cm: new MainView(),
-        offsetToPos: () => ({ line: 5, ch: 0 }),
-        lastLine: () => 20,
-        getLine: () => lineText,
-    } as unknown as Editor;
-    return resolveTableCellCursor(editor);
-}
 
 describe("a cell whose text begins with an escaped pipe", () => {
     // The row "| \| | b |". The first cell's source text is " \| " and the

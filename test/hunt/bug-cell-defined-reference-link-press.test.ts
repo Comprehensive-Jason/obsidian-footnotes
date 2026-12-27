@@ -1,8 +1,8 @@
+import { fakeCell } from "./fake-cell";
 import { InsideLinkNotice } from "../helpers/toasts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../../src/commands/create-footnote";
-import type { TableCellEditor } from "../../src/editor/table-cursor";
 import type { FootnotePlacement } from "../../src/parsing/landing";
 import { messages, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
@@ -49,17 +49,6 @@ const Settings = (footnotePlacement: FootnotePlacement) => ({
     enableRemoveBlankLastLines: true,
     lintOnFootnoteCreation: false,
 });
-
-function fakeCell(text: string, head: number) {
-    const dispatched: { changes?: { from: number; to?: number; insert: string } }[] = [];
-    const cell: TableCellEditor = {
-        state: { doc: { toString: () => text }, selection: { main: { head, anchor: head } } },
-        dispatch: (spec) => {
-            dispatched.push(spec);
-        },
-    };
-    return { cell, dispatched };
-}
 
 beforeEach(resetNotices);
 

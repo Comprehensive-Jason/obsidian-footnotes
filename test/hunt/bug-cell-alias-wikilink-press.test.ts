@@ -1,7 +1,7 @@
+import { fakeCell } from "./fake-cell";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { insertInTableCell } from "../../src/commands/create-footnote";
-import type { TableCellEditor } from "../../src/editor/table-cursor";
 import { cellLinkLikeEndAt } from "../../src/parsing/landing";
 import { resetNotices } from "../helpers/notices";
 import { fakePlugin } from "../helpers/fake-plugin";
@@ -38,17 +38,6 @@ import { fakePlugin } from "../helpers/fake-plugin";
 // (readCell in src/parsing/cell-reading.ts), and every position is mapped
 // between the two forms.
 
-function cell(text: string, head: number) {
-    const dispatched: { changes?: { from: number; to?: number; insert: string } }[] = [];
-    const editor: TableCellEditor = {
-        state: { doc: { toString: () => text }, selection: { main: { head, anchor: head } } },
-        dispatch: (spec) => {
-            dispatched.push(spec);
-        },
-    };
-    return { editor, dispatched };
-}
-
 const Plugin = () => fakePlugin({ insertAtEndOfWord: true, footnotePlacement: "after" });
 
 beforeEach(resetNotices);
@@ -62,7 +51,7 @@ describe("a wikilink with an alias inside a table cell's editor", () => {
 
     it("the numbered press lands after the wikilink, not inside its alias", () => {
         const shown = "see [[Page|alias text]] now";
-        const { editor, dispatched } = cell(shown, shown.indexOf("alias") + 2);
+        const { cell: editor, dispatched } = fakeCell(shown, shown.indexOf("alias") + 2);
         insertInTableCell(editor, Plugin(), "[^1]", 4);
         // Before the fix: inserted at the end of "alias", inside the wikilink.
         expect(dispatched[0]?.changes?.from).toBe("see [[Page|alias text]]".length);
@@ -70,7 +59,7 @@ describe("a wikilink with an alias inside a table cell's editor", () => {
 
     it("an embed with a size: the press lands after it", () => {
         const shown = "![[img.png|200]] caption";
-        const { editor, dispatched } = cell(shown, 4);
+        const { cell: editor, dispatched } = fakeCell(shown, 4);
         insertInTableCell(editor, Plugin(), "[^1]", 4);
         expect(dispatched[0]?.changes?.from).toBe("![[img.png|200]]".length);
     });

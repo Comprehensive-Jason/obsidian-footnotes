@@ -1,3 +1,4 @@
+import { fakeCell } from "./fake-cell";
 import { selectionPlugin as fakePlugin } from "./command-plugin";
 import { EditorPosition } from "obsidian";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -8,7 +9,6 @@ import { noticed, resetNotices } from "../helpers/notices";
 import { insertAutonumFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { selectionPressHandled } from "../../src/commands/selection-footnote";
 import { docContext } from "../../src/editor/doc-context";
-import { TableCellEditor } from "../../src/editor/table-cursor";
 import { NestedFootnoteNotice } from "../helpers/toasts";
 
 // BUG: converting a selection that holds a LAZY label nests a live
@@ -70,24 +70,6 @@ function fakeEditor(
 
 function fakeCellEditor(lines: string[], ch: number): FakeEditor {
     return sharedFakeEditor(lines, { cursor: { line: 0, ch }, edits: true, wholeDoc: true });
-}
-
-/** a cell sub-editor holding `text`, with `anchor`..`head` selected */
-function fakeCell(text: string, anchor: number, head: number) {
-    const dispatched: {
-        changes?: { from: number; to?: number; insert: string };
-        selection?: { anchor: number };
-    }[] = [];
-    const cell: TableCellEditor = {
-        state: {
-            doc: { toString: () => text },
-            selection: { main: { head, anchor } },
-        },
-        dispatch: (spec) => {
-            dispatched.push(spec);
-        },
-    };
-    return { cell, dispatched };
 }
 
 const LINES = [
