@@ -1,6 +1,6 @@
 import type { TFile, Vault } from "obsidian";
 
-import type { MarkdownEmbed } from "../editor/obsidian-internals";
+import type { MarkdownEmbed, ReloadingView } from "../editor/obsidian-internals";
 import { normalizeEol, restoreEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
 
@@ -182,42 +182,63 @@ function definitionText(note: string, name: string): { text: string; start: numb
     return { text: note.slice(start, bounds.end), start, end: bounds.end };
 }
 
-/** Whether footnote `name` reads the same in `note` and `other`. */
-export function sameDefinition(note: string, other: string, name: string): boolean {
-    const text = definitionText(normalizeEol(note).text, name)?.text;
-    return text !== undefined && text === definitionText(normalizeEol(other).text, name)?.text;
+/** `merged` with footnote `name`'s text as `shown` and `onDisk` both have it. Unchanged when those two differ, or when one of the three lacks the footnote. */
+function withAgreedDefinition(merged: string, shown: string, onDisk: string, name: string): string {
+    const agreed = definitionText(normalizeEol(shown).text, name)?.text;
+    if (agreed === undefined || definitionText(normalizeEol(onDisk).text, name)?.text !== agreed) return merged;
+    const { text, eol } = normalizeEol(merged);
+    const found = definitionText(text, name);
+    if (found === null || found.text === agreed) return merged;
+    return restoreEol(text.slice(0, found.start) + agreed + text.slice(found.end), eol);
 }
 
 /**
- * `current`, the main editor's text, with footnote `name`'s text there once
- * again after Obsidian put it in twice. Null when that is not what happened.
+ * Keep Obsidian's merge from putting footnote `name`'s text into the note
+ * twice, until the function this gives back is called.
  *
  * Obsidian 1.16 saves the popup as it loses the focus, and the note's tab
  * then reads the changed file. When the user has typed something in the note
- * by then, Obsidian compares the note as the tab last read it, the main
- * editor, and the file, and puts in what is new on either side. The popup's
- * text is new on both, since the main editor shows it while it is typed, so
- * it went in twice: "the definitionthe definition" (the smoke test "typing
- * right after the popup closes", 2026-12-27). Obsidian's comparing also
- * brings in what a sync tool changed, so it is left to do its work, and only
- * its result is put right.
+ * by then, Obsidian merges: it compares the note as the tab last read it,
+ * the main editor, and the file, and puts in what is new on either side. The
+ * popup's text is new on both, since the main editor shows it while it is
+ * typed, so it went in twice: "the definitionthe definition" (the smoke test
+ * "typing right after the popup closes", 2026-12-27).
  *
- * `atClose` is the main editor's text as the popup closed, and `saved` the
- * file as the tab read it since. The footnote has to read the same in those
- * two, and what `current` has on top of it has to be a repeat of its own
- * text. Anything else is somebody's edit and stays.
+ * The merged note passes through the tab's setData before it is shown. When
+ * the main editor and the file have the same text for the footnote at that
+ * moment, the merged note gets that text too. Everything else in the merge
+ * stays, a sync tool's change included, and so does whatever is typed later.
+ *
+ * Two earlier versions lost text in review. One changed what the tab
+ * remembers of its file, and one looked for repeated text afterwards, which
+ * can't tell a repeat from a keystroke.
  */
-export function withoutDoubledDefinition(current: string, saved: string, atClose: string, name: string): string | null {
-    const own = definitionText(atClose, name);
-    const now = definitionText(current, name);
-    if (own === null || now === null || !sameDefinition(saved, atClose, name)) return null;
-    const extra = now.text.length - own.text.length;
-    if (extra <= 0) return null;
-    let same = 0;
-    while (same < own.text.length && own.text[same] === now.text[same]) same++;
-    const added = now.text.slice(same, same + extra);
-    if (now.text.slice(same + extra) !== own.text.slice(same) || !own.text.includes(added)) return null;
-    return current.slice(0, now.start) + own.text + current.slice(now.end);
+export function keepDefinitionOnce(view: ReloadingView, file: TFile, name: string): () => void {
+    const original = view.setData;
+    if (typeof original !== "function") return () => {};
+    const ownBefore = Object.prototype.hasOwnProperty.call(view, "setData");
+    let active = true;
+    const guarded = (data: string, clear: boolean) => {
+        const onDisk = view.lastSavedData;
+        let shown = data;
+        // the file as it is was not merged with anything
+        if (active && !clear && view.file === file && typeof onDisk === "string" && data !== onDisk) {
+            try {
+                shown = withAgreedDefinition(data, view.getViewData(), onDisk, name);
+            } catch {
+                // private API: Obsidian's own merge is then shown as it is
+            }
+        }
+        original.call(view, shown, clear);
+    };
+    view.setData = guarded;
+    return () => {
+        active = false;
+        // another plugin may have put its own on top, which has to stay
+        if (view.setData !== guarded) return;
+        if (ownBefore) view.setData = original;
+        else delete view.setData;
+    };
 }
 
 /** What confineEmbedWrites hands back to the popup. */

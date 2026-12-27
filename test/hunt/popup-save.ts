@@ -28,8 +28,6 @@ export async function popupRound(opts: {
     caret: EditorPosition;
     name: string;
     popupText: string;
-    /** set when the popup saves its text by itself as it closes: the file as the note's tab reads it after that */
-    savedAtClose?: string;
     /** what lands in the main editor after the popup closed, before the save-back reads the note */
     edit: (editor: ReturnType<typeof valueEditor>) => void;
 }): Promise<string> {
@@ -152,13 +150,12 @@ export async function popupRound(opts: {
     if (!shown) throw new Error("no embed was built");
     // the user writes the definition in the popup
     shown.popupText = opts.popupText;
-    shown.dirty = opts.savedAtClose === undefined;
+    shown.dirty = true;
     // Close while the embed is saving. The popup must wait before writing.
     expect(toggleCloseFootnotePopup()).toBe(true);
     for (let i = 0; i < 5; i++) await Promise.resolve();
     expect(editor.getValue()).toBe(opts.note.join("\n"));
     opts.edit(editor);
-    if (opts.savedAtClose !== undefined) Object.assign(mdView, { lastSavedData: opts.savedAtClose });
     shown.saving = false;
     await settleFootnotePopupWithFeedback();
     return editor.getValue();
