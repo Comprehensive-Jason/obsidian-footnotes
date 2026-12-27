@@ -38,9 +38,11 @@ describe("formatting between letters", () => {
 
 /** The lines after a press where "|" marks the caret. */
 async function press(marked: string, footnotePlacement: "after" | "before"): Promise<string> {
-    const lines = marked.replace("|", "").split("\n");
-    const line = marked.slice(0, marked.indexOf("|")).split("\n").length - 1;
-    const doc = fakeEditor([...lines], { cursor: { line, ch: marked.split("\n")[line].indexOf("|") }, edits: true, wholeDoc: true, words: true });
+    const caret = marked.indexOf("|");
+    const before = marked.slice(0, caret).split("\n");
+    const lines = (marked.slice(0, caret) + marked.slice(caret + 1)).split("\n");
+    const cursor = { line: before.length - 1, ch: before[before.length - 1].length };
+    const doc = fakeEditor([...lines], { cursor, edits: true, wholeDoc: true, words: true });
     await insertAutonumFootnote(fakePlugin({ insertAtEndOfWord: true, footnotePlacement }, doc));
     return doc.lines.slice(0, lines.length).join("\n");
 }
