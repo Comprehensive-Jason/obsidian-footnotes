@@ -23,7 +23,7 @@ import { valueEditor } from "./popup";
 
 /** Opens a popup on `shown` (the caret at its "|"), has the embed read `text`, and tells what the editor then shows and whether undo still works. */
 function reread(shown: string, text: string, broken: Partial<ReturnType<typeof valueEditor>> = {}) {
-    const editor = valueEditor(shown.replace("|", ""));
+    const editor = valueEditor(shown.replaceAll("|", ""));
     editor.setCursor(editor.offsetToPos(shown.indexOf("|")));
     let keepsUndo = true;
     const embed: MarkdownEmbed = {
@@ -71,7 +71,7 @@ describe("a popup that reads its note again", () => {
         ["another flag after the caret", "From |\u{1F1FA}\u{1F1F8}", "|\u{1F1EA}\u{1F1F8}"],
         ["a skin tone for the thumb before the caret", "Yes \u{1F44D}|", "Yes \u{1F44D}\u{1F3FD}|"],
     ])("puts the caret back, with no undo past the change: %s", (_, shown, expected) => {
-        expect(reread(shown, expected.replace("|", ""))).toEqual({ shows: expected, keepsUndo: false });
+        expect(reread(shown, expected.replaceAll("|", ""))).toEqual({ shows: expected, keepsUndo: false });
     });
 
     it("counts Windows line breaks as the editor does", () => {
