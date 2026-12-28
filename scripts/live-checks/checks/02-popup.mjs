@@ -235,6 +235,67 @@ export const checks = [
         },
     },
     {
+        name: "an empty last line in the popup stays when a sync tool changes the note, and typing goes on there",
+        settings,
+        async run(t) {
+            const path = await t.note("Oysters filter water[^1] all day.\n\n[^1]: First point.\n");
+            await t.caret("Oysters filter water[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.key("Enter");
+            // past the embed's own save, after which it reads the note again when it changes
+            await sleep(3000);
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added on my phone.\n\n${await app.vault.adapter.read(path)}`), path);
+            await sleep(1500);
+            await t.type("Second point.");
+            await t.key("Escape");
+            await t.popupGone();
+            assert.match(await t.onDisk(path), /^Added on my phone\.\n\nOysters filter water\[\^1\] all day\.\n\n\[\^1\]: First point\.\n(\t| {4})Second point\.\n$/);
+        },
+    },
+    {
+        name: "the same in a quoted footnote with Windows line endings",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n> [^1]: one\n");
+            await t.page.eval((path) => app.vault.adapter.write(path, "This note[^1] has one, from Windows.\r\n\r\n> [^1]: one\r\n"), path);
+            await t.page.until("the Windows line endings", () => app.workspace.activeLeaf.view.data.includes("\r\n"));
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.key("Enter");
+            await sleep(3000);
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added elsewhere.\r\n\r\n${await app.vault.adapter.read(path)}`), path);
+            await sleep(1500);
+            await t.type("two");
+            await t.key("Escape");
+            await t.popupGone();
+            assert.match(await t.onDisk(path), /^Added elsewhere\.\r\n\r\nThis note\[\^1\] has one, from Windows\.\r\n\r\n> \[\^1\]: one\r\n(\t| {4})two\r\n$/);
+        },
+    },
+    {
+        name: "an empty last line that a sync tool takes out of the footnote goes from the popup too",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: one\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.key("Enter");
+            await sleep(3000);
+            await t.page.eval((path) => app.vault.adapter.write(path, "This note[^1] has one.\n\n[^1]: one\n"), path);
+            await sleep(1500);
+            assert.equal(await t.page.eval(() => window.__live.popupText()), "one");
+            await t.type(" two");
+            await t.key("Escape");
+            await t.popupGone();
+            assert.equal(await t.onDisk(path), "This note[^1] has one.\n\n[^1]: one two\n");
+        },
+    },
+    {
         name: "undo in the popup never brings back the text from before a sync tool changed it",
         settings,
         async run(t) {
