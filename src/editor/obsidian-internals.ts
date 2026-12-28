@@ -214,6 +214,13 @@ export interface MarkdownEmbed {
     loadFile(): Promise<void>;
     showEditor(): void;
     /**
+     * Show `text`. With `afresh` its editor starts over, with the caret at
+     * the start and no undo history; without, only what differs changes.
+     * The embed asks for the first each time it has read the file (read in
+     * Obsidian 1.16.2's own code, 2026-12-27).
+     */
+    set?(text: string, afresh?: boolean): void;
+    /**
      * Save right now. (`requestSave` is the same thing on a delay.)
      *
      * Both arguments are REQUIRED. Obsidian's save(t, n) hands t straight

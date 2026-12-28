@@ -433,6 +433,26 @@ export function confineEmbedWrites(
             }
         };
     }
+    // When the note changes from outside and nothing in the popup is unsaved,
+    // the embed reads the note again and starts its editor afresh. That put
+    // the caret at the start, so the next words typed landed in front of the
+    // old ones (2026-12-27, pin bug-popup-reread-moves-caret). Now only what
+    // differs in the text changes, as in the note's own tab, and the caret
+    // stays where it was. Obsidian's words for a missing footnote are the
+    // exception: undo must not bring those into the note.
+    if (typeof embed.set === "function") {
+        const set = embed.set.bind(embed);
+        let showsFootnote = true;
+        embed.set = (text, afresh) => {
+            if (!afresh) {
+                set(text, afresh);
+                return;
+            }
+            const showedFootnote = showsFootnote;
+            showsFootnote = !embed.subpathNotFound;
+            set(text, !(embed.editMode && showedFootnote && showsFootnote));
+        };
+    }
     // True while the file does not have the popup's footnote. The embed is
     // told so, and then neither saves nor touches the main editor. Its save
     // still marks the text as saved, though, and an embed with nothing
