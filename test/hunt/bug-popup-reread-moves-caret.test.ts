@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Vault } from "obsidian";
+import type { Vault } from "obsidian";
 
 import { confineEmbedWrites } from "../../src/commands/popup-embed-writes";
 import type { MarkdownEmbed } from "../../src/editor/obsidian-internals";
@@ -32,7 +32,9 @@ function openPopup() {
             shown.push({ text, afresh: afresh === true });
         },
     };
-    confineEmbedWrites(embed, new Vault(), "1");
+    // rereading never goes to the vault
+    const vault: unknown = {};
+    confineEmbedWrites(embed, vault as Vault, "1");
     const reread = (text: string | null) => {
         embed.subpathNotFound = text === null;
         embed.set?.(text ?? missing, true);
