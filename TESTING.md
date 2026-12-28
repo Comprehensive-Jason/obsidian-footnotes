@@ -232,6 +232,10 @@ how many undos bring the note back. `checks/` holds one file per theme.
   plugin. The checks pin the newest public release, so a few fail on older
   ones (on 1.15.1: the order of the right-click menu, and Obsidian's own
   delete).
+- **On an insider build:** set `FOOTNOTES_LIVE_OBSIDIAN` to the full path of
+  its app file, or for the phone `OBSIDIAN_APK` to its APK. A failure there is
+  early warning of what the next public release changes; the public release
+  stays the one the checks must pass on.
 
 Writing a check: use the functions in `driver.mjs` (and `phone.mjs`), which
 read like the sheet did. Assert what can be read from the screen, and take a

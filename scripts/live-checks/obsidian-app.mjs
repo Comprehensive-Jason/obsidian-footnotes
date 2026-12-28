@@ -29,12 +29,15 @@ export const HOTKEYS = {
  * The newest app file Obsidian's updater has downloaded, if there is one.
  * FOOTNOTES_LIVE_OBSIDIAN=1.15.1 picks that version's file instead, to tell
  * a change in Obsidian from a change in the plugin (2026-12-24, when 1.16.2
- * went public).
+ * went public). It also takes the full path of an app file, for an insider
+ * build: those stay out of the folder below, so that a plain run is always
+ * on the public release (2026-12-28).
  */
 function newestAppFile() {
+    const wanted = process.env.FOOTNOTES_LIVE_OBSIDIAN;
+    if (wanted?.endsWith(".asar")) return wanted;
     const folder = join(homedir(), ".config", "obsidian");
     if (!existsSync(folder)) return null;
-    const wanted = process.env.FOOTNOTES_LIVE_OBSIDIAN;
     const versions = readdirSync(folder)
         .filter((name) => /^obsidian-[\d.]+\.asar$/.test(name))
         .filter((name) => wanted === undefined || name === `obsidian-${wanted}.asar`)
