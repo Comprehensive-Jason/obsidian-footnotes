@@ -356,6 +356,29 @@ function editorNow(embed: MarkdownEmbed) {
     }
 }
 
+/**
+ * Whether the file still holds all of `shown`, the text in the popup's
+ * editor, now that `embed` has read the file again and takes only `read` for
+ * the footnote's text.
+ *
+ * Obsidian ends a footnote at its last line with words. An empty last line,
+ * which Enter leaves in the popup, goes with the text after the footnote
+ * (Em() in Obsidian 1.16.2's own code, 2026-12-27). So when `read` is only
+ * the start of `shown`, the rest may stand in the file right behind it. It
+ * counts only when it stands there to the letter, up to the end of a line:
+ * then nobody changed it. The embed then gets it back as the popup's part,
+ * because the next save would otherwise write it a second time.
+ */
+function fileHoldsShown(embed: MarkdownEmbed, shown: string, read: string): boolean {
+    if (shown === read) return true;
+    const { after } = embed;
+    if (typeof after !== "string" || !shown.startsWith(read)) return false;
+    const rest = restoreEol(indented(embed, shown.slice(read.length)), normalizeEol(after).eol);
+    if (!after.startsWith(rest) || !/^(\r?\n|$)/.test(after.slice(rest.length))) return false;
+    embed.after = after.slice(rest.length);
+    return true;
+}
+
 /** What confineEmbedWrites hands back to the popup. */
 export interface ConfinedEmbed {
     /** Obsidian has read the file again, and it now holds `onDisk`. */
@@ -468,18 +491,23 @@ export function confineEmbedWrites(
     // the embed reads the note again and starts its editor afresh. That put
     // the caret at the start, so the next words typed landed in front of the
     // old ones (2026-12-27, pin bug-popup-reread-moves-caret). Now an editor
-    // that shows the footnote's text already is left as it is. When the text
-    // itself changed, the editor still starts afresh, because undo would
-    // otherwise bring the old text back over the change from outside, and
-    // the caret is put back where it was.
+    // whose text the file still holds is left as it is, with the empty last
+    // line that the embed leaves out (fileHoldsShown). When the text itself
+    // changed, the editor still starts afresh, because undo would otherwise
+    // bring the old text back over the change from outside, and the caret is
+    // put back where it was.
     if (typeof embed.set === "function") {
         const set = embed.set.bind(embed);
         embed.set = (text, afresh) => {
             // the editor holds plain line breaks, whatever the note has
             const next = normalizeEol(text).text;
             const was = afresh ? editorNow(embed) : null;
-            set(text, was?.shown === next ? false : afresh);
-            if (was === null || was.shown === next) return;
+            if (was !== null && fileHoldsShown(embed, was.shown, next)) {
+                set(was.shown, false);
+                return;
+            }
+            set(text, afresh);
+            if (was === null) return;
             try {
                 const at = was.editor.offsetToPos?.(carriedOffset(was.shown, next, was.caret));
                 if (at) was.editor.setCursor?.(at);
