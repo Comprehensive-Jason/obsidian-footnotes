@@ -371,12 +371,18 @@ function editorNow(embed: MarkdownEmbed) {
  */
 function fileHoldsShown(embed: MarkdownEmbed, shown: string, read: string): boolean {
     if (shown === read) return true;
-    const { after } = embed;
-    if (typeof after !== "string" || !shown.startsWith(read)) return false;
-    const rest = restoreEol(indented(embed, shown.slice(read.length)), normalizeEol(after).eol);
-    if (!after.startsWith(rest) || !/^(\r?\n|$)/.test(after.slice(rest.length))) return false;
-    embed.after = after.slice(rest.length);
-    return true;
+    try {
+        const { after, indent } = embed;
+        // without the indentation, the blank line under any footnote would count as the popup's
+        if (typeof after !== "string" || !indent || !shown.startsWith(read)) return false;
+        const rest = restoreEol(indented(embed, shown.slice(read.length)), after.startsWith("\r\n") ? "\r\n" : "\n");
+        if (!after.startsWith(rest) || !/^(\r?\n|$)/.test(after.slice(rest.length))) return false;
+        embed.after = after.slice(rest.length);
+        return true;
+    } catch {
+        // private API: the new text goes into the popup as Obsidian has it
+        return false;
+    }
 }
 
 /** What confineEmbedWrites hands back to the popup. */

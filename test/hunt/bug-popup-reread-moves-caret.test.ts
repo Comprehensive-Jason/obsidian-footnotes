@@ -47,14 +47,15 @@ function reread(shown: string, text: string, broken: Partial<ReturnType<typeof v
             editor.setCursor({ line: 0, ch: 0 });
             keepsUndo = false;
         },
-        ...embedHas,
     };
+    // not spread in, which would read a property that fails
+    Object.defineProperties(embed, Object.getOwnPropertyDescriptors(embedHas));
     // reading again never goes to the vault
     const vault: unknown = {};
     confineEmbedWrites(embed, vault as Vault, "1");
     embed.set?.(text, true);
     const at = editor.posToOffset(editor.getCursor());
-    return { shows: `${editor.getValue().slice(0, at)}|${editor.getValue().slice(at)}`, keepsUndo, after: embed.after };
+    return { shows: `${editor.getValue().slice(0, at)}|${editor.getValue().slice(at)}`, keepsUndo, get after() { return embed.after; } };
 }
 
 describe("a popup that reads its note again", () => {
@@ -99,6 +100,7 @@ describe("a popup that reads its note again", () => {
         ["an empty last line that ends the file", "one\n|", "one", "\t", "\n\t", ""],
         ["an empty last line indented with spaces", "one\n|", "one", "    ", "\n    \n", "\n"],
         ["an empty last line with Windows line endings", "one\ntwo\n|", "one\r\ntwo", "\t", "\r\n\t\r\n", "\r\n"],
+        ["an empty last line above a part with Windows line endings", "one\n|", "one", "\t", "\n\t\n\r\nMore.\r\n", "\n\r\nMore.\r\n"],
         ["nothing but an empty line", "\n|", "", "\t", "\n\t\n", "\n"],
         ["an empty last line under an emoji of several parts", "Yes \u{1F44D}\u{1F3FD}\n|", "Yes \u{1F44D}\u{1F3FD}", "\t", "\n\t\n", "\n"],
         ["a last line with only the mark of a quote", "one\n> two\n> |", "one\n> two", "\t", "\n\t> \n", "\n"],
@@ -115,6 +117,20 @@ describe("a popup that reads its note again", () => {
         ["the words above the empty line changed", "one 1\n|", "one 2|", "\n\t\n"],
     ])("shows the file's text, with no undo past the change, when %s", (_, shown, expected, after) => {
         expect(reread(shown, expected.replaceAll("|", ""), {}, { indent: "\t", after })).toEqual({ shows: expected, keepsUndo: false, after });
+    });
+
+    // Without the indentation, the blank line under any footnote would look
+    // like the popup's own empty last line.
+    it("shows the file's text when Obsidian does not tell the indentation or the text after the footnote", () => {
+        expect(reread("one\n|", "one", {}, { after: "\n\nMore.\n" })).toEqual({ shows: "one|", keepsUndo: false, after: "\n\nMore.\n" });
+        expect(reread("one\n|", "one", {}, { indent: "\t" })).toEqual({ shows: "one|", keepsUndo: false });
+        const fails = {
+            indent: "\t",
+            get after(): string {
+                throw new Error("not in this Obsidian");
+            },
+        };
+        expect(reread("one\n|", "one", {}, fails)).toMatchObject({ shows: "one|", keepsUndo: false });
     });
 
     // The text must be shown even when the caret can't be read or put back:
