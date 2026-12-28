@@ -233,7 +233,9 @@ how many undos bring the note back. `checks/` holds one file per theme.
   ones (on 1.15.1: the order of the right-click menu, and Obsidian's own
   delete).
 - **On an insider build:** set `FOOTNOTES_LIVE_OBSIDIAN` to the full path of
-  its app file, or for the phone `OBSIDIAN_APK` to its APK. A failure there is
+  its app file, or for the phone `OBSIDIAN_APK` to its APK. Keep that app file
+  outside `~/.config/obsidian/`: a plain run takes the newest one in there, so
+  it would test the insider build too. A failure on an insider build is
   early warning of what the next public release changes; the public release
   stays the one the checks must pass on.
 
