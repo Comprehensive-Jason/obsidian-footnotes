@@ -144,7 +144,8 @@ export function propertiesWidgetOwnsFocus(mdView: {
  * 2026-12-27). It first sets `lastSavedData`, the note as the tab last read
  * or saved it, to the file. Then it calls setData with what to show: the
  * file as it is, or, when the tab has unsaved typing, the file merged with
- * that. `clear` is true only when the tab opens a note.
+ * that. `clear` is true only when the tab opens a note. An edit reaches
+ * setData as well, in every tab with the note, without a new `lastSavedData`.
  */
 export interface ReloadingView {
     lastSavedData?: string | null;

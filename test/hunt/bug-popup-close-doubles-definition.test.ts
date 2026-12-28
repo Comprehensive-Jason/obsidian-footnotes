@@ -39,6 +39,10 @@ class Tab implements ReloadingView {
     setData(data: string, _clear: boolean) {
         this.shown = data;
     }
+    /** An edit, in this tab or in another one with the note, goes to every tab with it. */
+    hearsOfTyping(note: string) {
+        this.setData(note, false);
+    }
     reads(file: string) {
         const last = this.lastSavedData;
         this.lastSavedData = file;
@@ -49,11 +53,11 @@ class Tab implements ReloadingView {
 }
 
 /** The popup on a footnote whose text is empty in the file, over a tab showing `shown`. */
-function popupOver(shown: string, opts: { before?: string; after?: string; onDisk?: string } = {}) {
+function popupOver(shown: string, opts: { before?: string; after?: string; onDisk?: string; tab?: Tab } = {}) {
     const { before = label, after = "" } = opts;
     const file = Object.assign(new TFile(), { path: "note.md" });
     const disk = { text: opts.onDisk ?? before + after, failing: false };
-    const tab = new Tab(before + after, shown);
+    const tab = opts.tab ?? new Tab(before + after, shown);
     const inTab = { note: true };
     const vault = {
         getAbstractFileByPath: () => file,
@@ -129,6 +133,14 @@ describe("typing in the note just as the popup closes", () => {
         expect(popup.tab.shown).toBe(`${typed}n`);
     });
 
+    it("keeps it when Obsidian passes the typing on before the tab reads the file", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        popup.tab.hearsOfTyping(typed);
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(typed);
+    });
+
     it("keeps it through two saves that the tab reads as one, and as two", async () => {
         for (const readsBoth of [false, true]) {
             const popup = popupOver(typed.replace("the definition", "the"));
@@ -183,6 +195,31 @@ describe("Obsidian's own reload goes on", () => {
         expect(popup.tab.shown).toBe(merged);
     });
 
+    it("when a sync tool puts the file back and forth", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        const saved = popup.disk.text;
+        popup.tab.reads(saved);
+        popup.tab.reads(label);
+        popup.tab.reads(saved);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("when a second pane is typed in, after the tab has read the popup's save", async () => {
+        const saved = `${label}the definition`;
+        for (const shown of [typed, saved]) {
+            const popup = popupOver(shown);
+            await popup.saves("the definition");
+            // a tab that shows the file already takes it in without setData
+            popup.tab.reads(popup.disk.text);
+            expect(popup.tab.shown).toBe(shown);
+            for (const note of [`${shown}, page 1`, `${shown}, page 12`]) {
+                popup.tab.hearsOfTyping(note);
+                expect(popup.tab.shown).toBe(note);
+            }
+        }
+    });
+
     it("when the tab has gone to another note", async () => {
         const popup = popupOver(typed);
         await popup.saves("the definition");
@@ -199,6 +236,21 @@ describe("Obsidian's own reload goes on", () => {
         expect(Object.keys(popup.tab)).not.toContain("setData");
         popup.tab.reads(popup.disk.text);
         expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("once two seconds have passed since the later of two popups on one tab", async () => {
+        const first = popupOver(typed);
+        await first.saves("the definition");
+        vi.advanceTimersByTime(1500);
+        first.tab.reads(first.disk.text);
+        const second = popupOver("", { before: `${label}the definition\n[^2]: `, tab: first.tab });
+        first.tab.lastSavedData = second.disk.text;
+        first.tab.shown = `${typed}\n[^2]: more`;
+        await second.saves("more");
+        vi.advanceTimersByTime(1500);
+        expect(Object.keys(first.tab)).toContain("setData");
+        vi.advanceTimersByTime(500);
+        expect(Object.keys(first.tab)).not.toContain("setData");
     });
 
     it("when another plugin has put its own setData on top, which stays", async () => {
