@@ -338,7 +338,22 @@ function carriedOffset(before: string, after: string, offset: number): number {
     if (offset <= head) return offset;
     let tail = 0;
     while (tail < shorter - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-    return after.length - Math.min(tail, before.length - offset);
+    const carried = after.length - Math.min(tail, before.length - offset);
+    // two emoji can end in the same half of a character: not in between the halves
+    return /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(after.slice(carried - 1, carried + 1)) ? carried + 1 : carried;
+}
+
+/** What the popup's editor shows and where its caret is, or null when that can't be told: reading it must never keep new text out of the popup. */
+function editorNow(embed: MarkdownEmbed) {
+    try {
+        const editor = embed.editMode?.editor;
+        const shown = editor?.getValue?.();
+        const at = editor?.getCursor?.();
+        const caret = at && editor?.posToOffset?.(at);
+        return editor && shown !== undefined && caret !== undefined ? { editor, shown, caret } : null;
+    } catch {
+        return null;
+    }
 }
 
 /** What confineEmbedWrites hands back to the popup. */
@@ -460,18 +475,17 @@ export function confineEmbedWrites(
     if (typeof embed.set === "function") {
         const set = embed.set.bind(embed);
         embed.set = (text, afresh) => {
-            const editor = afresh ? embed.editMode?.editor : undefined;
-            const shown = editor?.getValue?.();
-            if (shown === text) {
-                set(text, false);
-                return;
+            // the editor holds plain line breaks, whatever the note has
+            const next = normalizeEol(text).text;
+            const was = afresh ? editorNow(embed) : null;
+            set(text, was?.shown === next ? false : afresh);
+            if (was === null || was.shown === next) return;
+            try {
+                const at = was.editor.offsetToPos?.(carriedOffset(was.shown, next, was.caret));
+                if (at) was.editor.setCursor?.(at);
+            } catch {
+                // private API: the text is in, and only the caret is at the start
             }
-            const at = editor?.getCursor?.();
-            const caret = at && editor?.posToOffset?.(at);
-            set(text, afresh);
-            if (shown === undefined || caret === undefined) return;
-            const now = editor?.offsetToPos?.(carriedOffset(shown, text, caret));
-            if (now) editor?.setCursor?.(now);
         };
     }
     // True while the file does not have the popup's footnote. The embed is

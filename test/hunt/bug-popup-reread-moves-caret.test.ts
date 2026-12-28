@@ -22,20 +22,22 @@ import { valueEditor } from "./popup";
 // changes only what differs.
 
 /** Opens a popup on `shown` (the caret at its "|"), has the embed read `text`, and tells what the editor then shows and whether undo still works. */
-function reread(shown: string, text: string) {
+function reread(shown: string, text: string, broken: Partial<ReturnType<typeof valueEditor>> = {}) {
     const editor = valueEditor(shown.replace("|", ""));
     editor.setCursor(editor.offsetToPos(shown.indexOf("|")));
     let keepsUndo = true;
     const embed: MarkdownEmbed = {
         editable: true,
-        editMode: { editor },
+        editMode: { editor: { ...editor, ...broken } },
         load() {},
         unload() {},
         loadFile: async () => {},
         showEditor() {},
         set: (next, afresh) => {
-            if (!afresh && next === editor.getValue()) return;
-            editor.setValue(next);
+            // the editor holds plain line breaks, whatever the note has
+            const lines = next.replace(/\r\n/g, "\n");
+            if (!afresh && lines === editor.getValue()) return;
+            editor.setValue(lines);
             if (!afresh) return;
             editor.setCursor({ line: 0, ch: 0 });
             keepsUndo = false;
@@ -64,7 +66,23 @@ describe("a popup that reads its note again", () => {
         ["an empty last line that Obsidian drops", "one\n|", "one|"],
         ["a text with nothing in common", "abc|", "xyz|"],
         ["an empty text", "abc|", "|"],
+        // the two emoji end in the same half of a character
+        ["another emoji after the caret", "A|\u{1F914}", "B\u{1F514}|"],
     ])("puts the caret back, with no undo past the change: %s", (_, shown, expected) => {
         expect(reread(shown, expected.replace("|", ""))).toEqual({ shows: expected, keepsUndo: false });
+    });
+
+    it("counts Windows line breaks as the editor does", () => {
+        expect(reread("one\n|\u{1F600}", "one\r\n\u{1F600}")).toEqual({ shows: "one\n|\u{1F600}", keepsUndo: true });
+        expect(reread("one\ntwo| three", "ONE\r\ntwo three").shows).toBe("ONE\ntwo| three");
+    });
+
+    // The text must be shown even when the caret can't be read or put back:
+    // a popup left with the old text would save it over the new.
+    it.each(["getValue", "getCursor", "posToOffset", "offsetToPos", "setCursor"] as const)("shows the new text when the editor's %s fails", (method) => {
+        const fails = () => {
+            throw new Error("not in this Obsidian");
+        };
+        expect(reread("Year 2025|", "Year 2026", { [method]: fails })).toEqual({ shows: "|Year 2026", keepsUndo: false });
     });
 });
