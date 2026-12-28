@@ -149,6 +149,8 @@ export function propertiesWidgetOwnsFocus(mdView: {
  */
 export interface ReloadingView {
     lastSavedData?: string | null;
+    /** the tab has typing in it that is not in the file yet */
+    dirty?: boolean;
     getViewData(): string;
     setData?: (data: string, clear: boolean) => void;
 }

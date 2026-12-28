@@ -3,7 +3,7 @@ import { TFile } from "obsidian";
 import type { Vault } from "obsidian";
 
 import type { MarkdownEmbed, ReloadingView } from "../../src/editor/obsidian-internals";
-import { confineEmbedWrites } from "../../src/commands/popup-embed-writes";
+import { confineEmbedWrites, stopWatchingTabs } from "../../src/commands/popup-embed-writes";
 
 // BUG (the user's text is doubled): closing the popup soon after typing in
 // it, with an edit to the note in that same moment, left the definition in
@@ -43,12 +43,13 @@ class Tab implements ReloadingView {
     hearsOfTyping(note: string) {
         this.setData(note, false);
     }
-    reads(file: string) {
+    /** The tab reads the file; `merge` is what Obsidian makes of it and the unsaved typing. */
+    reads(file: string, merge = merged) {
         const last = this.lastSavedData;
         this.lastSavedData = file;
         if (last === file) return;
         if (this.dirty && this.shown === file) return;
-        this.setData(this.dirty && this.shown !== last ? merged : file, false);
+        this.setData(this.dirty && this.shown !== last ? merge : file, false);
     }
 }
 
@@ -141,6 +142,16 @@ describe("typing in the note just as the popup closes", () => {
         expect(popup.tab.shown).toBe(typed);
     });
 
+    // Obsidian's merge can give the file's text and nothing of the typing,
+    // when a long definition was replaced by a short one (review of pull
+    // request 86, with Obsidian's own merge)
+    it("keeps the typing when Obsidian's merge would drop it", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        popup.tab.reads(popup.disk.text, popup.disk.text);
+        expect(popup.tab.shown).toBe(typed);
+    });
+
     it("keeps it through two saves that the tab reads as one, and as two", async () => {
         for (const readsBoth of [false, true]) {
             const popup = popupOver(typed.replace("the definition", "the"));
@@ -161,6 +172,18 @@ describe("Obsidian's own reload goes on", () => {
     it("when a sync tool changed the file before the popup's save", async () => {
         const popup = popupOver(typed, { onDisk: `Added.\n${label}` });
         await popup.saves("the definition");
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    // the popup shows its own copy of the note in the main editor, so a
+    // paragraph that only the tab had read is gone from it by then
+    it("when the tab had read a sync tool's change that the popup had not", async () => {
+        const synced = `${label}\n\nAdded.`;
+        const popup = popupOver(typed, { onDisk: synced });
+        popup.tab.lastSavedData = synced;
+        await popup.saves("the definition");
+        expect(popup.disk.text).toBe(`${label}the definition\n\nAdded.`);
         popup.tab.reads(popup.disk.text);
         expect(popup.tab.shown).toBe(merged);
     });
@@ -251,6 +274,16 @@ describe("Obsidian's own reload goes on", () => {
         expect(Object.keys(first.tab)).toContain("setData");
         vi.advanceTimersByTime(500);
         expect(Object.keys(first.tab)).not.toContain("setData");
+    });
+
+    it("once the plugin is turned off, and the tab has its own setData back", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        stopWatchingTabs();
+        expect(Object.keys(popup.tab)).not.toContain("setData");
+        expect(vi.getTimerCount()).toBe(0);
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
     });
 
     it("when another plugin has put its own setData on top, which stays", async () => {

@@ -199,8 +199,13 @@ interface WatchedTab {
     end: () => void;
 }
 
-/** One entry per tab, which a second popup opened right after the first shares. */
-const watchedTabs = new WeakMap<ReloadingView, WatchedTab>();
+/** One entry per tab, for two seconds after a write. A second popup opened right after the first shares it. */
+const watchedTabs = new Map<ReloadingView, WatchedTab>();
+
+/** Give every tab its own setData back: the plugin is being turned off. */
+export function stopWatchingTabs(): void {
+    for (const tab of watchedTabs.values()) tab.end();
+}
 
 /** Put the plugin's setData on the tab, until `end` is called. */
 function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, original: (data: string, clear: boolean) => void): WatchedTab {
@@ -219,9 +224,10 @@ function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, ori
         // a file from somebody else: the ones written before it no longer tell what changed
         files.splice(0, at === -1 ? files.length : at + 1);
         const shown = view.getViewData();
-        // Obsidian merges only when the tab shows something else than the file
-        const merged = data !== read && shown !== read;
-        original.call(view, at !== -1 && merged ? shown : data, clear);
+        // Obsidian merges only when the tab has unsaved typing. Without it,
+        // or when the tab shows the file already, its answer is the right one.
+        const merges = view.dirty === true && shown !== read;
+        original.call(view, at !== -1 && merges ? shown : data, clear);
     };
     view.setData = watching;
     const tab: WatchedTab = {
@@ -230,6 +236,7 @@ function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, ori
         mainView,
         timer: 0,
         end: () => {
+            window.clearTimeout(tab.timer);
             tab.files.length = 0;
             watchedTabs.delete(view);
             // another plugin may have put its own on top, which has to stay
@@ -257,7 +264,9 @@ function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, ori
  *
  * So the plugin notes each write that changes nothing but the popup's text:
  * the file was just what the tab last read, and the main editor shows the
- * text already. When the tab then reads exactly that file, there is nothing
+ * text already. The file must also be the popup's own copy of the note. The
+ * popup shows that copy in the main editor, and a paragraph that a sync tool
+ * had added since would be missing there. When the tab then reads exactly that file, there is nothing
  * in it for the main editor, which stays as it is instead of getting the
  * merge. Any other file, one that a sync tool changed as well for example,
  * is merged as Obsidian does it.
@@ -363,7 +372,7 @@ export function confineEmbedWrites(
             let writeFailed = () => {};
             try {
                 written = await writePopupPieceToDisk(vault, file, name, own, known, (onDisk, note) => {
-                    writeFailed = beforeOwnWrite(mainView, own, onDisk, note);
+                    if (onDisk === previous) writeFailed = beforeOwnWrite(mainView, own, onDisk, note);
                 });
             } catch (error) {
                 writeFailed();
