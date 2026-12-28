@@ -100,7 +100,10 @@ export function pieceOf(embed: MarkdownEmbed, text: string): PopupPiece | null {
  * is the space the embed saw after the label. When one of `written` stands
  * whole right behind that, a space at its start is the popup's too.
  * Otherwise that space counted as the label's and stayed, and every save
- * added one more (2026-12-27, pin bug-popup-leading-space-doubles).
+ * added one more (2026-12-27, pin bug-popup-leading-space-doubles). The
+ * first of `written` that fits decides, so the text the file is known to
+ * have goes first: the text being saved may be longer, and by chance match
+ * a line under the definition that is not the popup's.
  */
 function definitionSection(text: string, name: string, written: readonly string[], labelSpace: string): { start: number; end: number } | null {
     const lines = text.split("\n");
@@ -115,8 +118,9 @@ function definitionSection(text: string, name: string, written: readonly string[
     const labelEnd = lineStart(block.start) + block.labelEnd;
     const standsAt = (own: string, at: number) => text.startsWith(own, at) && (at + own.length === text.length || text[at + own.length] === "\n");
     const afterSpace = labelEnd + labelSpace.length;
-    const ownSpace = text.startsWith(labelSpace, labelEnd) && written.some((own) => /^\s/.test(own) && standsAt(own, afterSpace));
-    const start = ownSpace ? afterSpace : parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
+    const spaced = text.startsWith(labelSpace, labelEnd) ? written.find((own) => /^\s/.test(own) && standsAt(own, afterSpace)) : undefined;
+    if (spaced !== undefined) return { start: afterSpace, end: Math.max(parsedEnd, afterSpace + spaced.length) };
+    const start = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
     let end = parsedEnd;
     for (const own of written) if (start + own.length > end && standsAt(own, start)) end = start + own.length;
     return { start, end };
@@ -126,7 +130,7 @@ function definitionSection(text: string, name: string, written: readonly string[
 function aroundPiece(note: string, name: string, piece: PopupPiece): { before: string; after: string; eol: "\n" | "\r\n" } | null {
     const { text, eol } = normalizeEol(note);
     const labelSpace = piece.label.slice(piece.label.trimEnd().length);
-    const bounds = definitionSection(text, name, [normalizeEol(piece.section).text, normalizeEol(piece.inFile ?? "").text], labelSpace);
+    const bounds = definitionSection(text, name, [normalizeEol(piece.inFile ?? "").text, normalizeEol(piece.section).text], labelSpace);
     if (bounds === null) return null;
     let before = text.slice(0, bounds.start);
     // the space after the label, put back if something took it

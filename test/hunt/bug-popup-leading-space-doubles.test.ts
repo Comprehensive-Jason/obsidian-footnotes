@@ -35,4 +35,12 @@ describe("popup text that starts with a space", () => {
         await writePopupPieceToDisk(vault, new TFile(), "1", popup);
         expect(disk).toBe(note(after));
     });
+
+    // a line from outside, under a quoted footnote, is no part of it, even
+    // when the popup's next text happens to read the same
+    it.each(["\n", "\r\n"])("leaves a line under the footnote alone (line breaks %j)", (eol) => {
+        const quoted = (text: string) => `Text[^1].\n\n> [^1]: ${text}\n    beta\n\nEnd`.replace(/\n/g, eol);
+        const saved = withPopupPiece(quoted(" alpha"), "1", piece(" alpha\n    beta", " alpha", "> [^1]: "));
+        expect(saved).toBe(quoted(" alpha\n    beta"));
+    });
 });
