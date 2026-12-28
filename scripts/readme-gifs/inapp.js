@@ -369,7 +369,8 @@
             '<svg viewBox="0 0 22 30" width="22" height="30"><path d="M2 2 L2 23 L7.5 18 L11 27 L15 25.5 L11.5 17 L19 17 Z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>';
         setTimeout(() => el.remove(), ms || 2000);
     };
-    G.setClipboard = (text) => require("electron").clipboard.writeText(text);
+    // through "remote", because newer installers keep the clipboard away from the page (1.16.2, 2026-12-28)
+    G.setClipboard = async (text) => await remote.clipboard.writeText(text);
 
     /** The text input of the plugin's open dialog (name, rename, prefix). */
     G.modalInput = () => document.querySelector(".modal input[type='text'], .modal input:not([type])");

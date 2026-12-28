@@ -5,7 +5,7 @@
     await S.run({}, async () => {
         const line = "The deeper zone showed no change from the earlier count";
         await G.setNote("# Field notes\n\n" + line, { line: 2, ch: line.indexOf(" showed") });
-        G.setClipboard("buoy log, station 4, 09:40");
+        await G.setClipboard("buoy log, station 4, 09:40");
         await G.sleep(600);
         G.startRecording("inline", 380);
         await G.sleep(900);

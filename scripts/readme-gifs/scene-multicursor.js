@@ -56,7 +56,7 @@
         await G.sleep(2400);
 
         // 4. clipboard: the same text wrapped at every caret in one press
-        G.setClipboard("buoy log, station 4");
+        await G.setClipboard("buoy log, station 4");
         await fresh(afterFirstClause());
         await G.press(S.PASTE, ["Alt", "Shift", "="], "Clipboard: wrapped at every cursor");
         if (!(await G.waitFor(() => allLinesHave("^[buoy log")))) throw new Error("pasted wrappers did not appear");

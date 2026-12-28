@@ -547,18 +547,22 @@ export class Driver {
     }
 
     // ---------- the clipboard, as another app sees it ----------
+    // Electron is the browser Obsidian is built on. Its newer versions keep
+    // their clipboard away from the page, so these two ask the app's main
+    // process for it, through "remote" (installer 1.16.2, 2026-12-28). Each
+    // call is awaited, because the newer versions answer with a promise.
 
     /** What a plain-text app such as Notepad would receive from a paste. */
     clipboardText() {
-        return this.page.eval(() => require("electron").clipboard.readText());
+        return this.page.eval(async () => await require("electron").remote.clipboard.readText());
     }
 
     /** Copies text from "another app": plain text and nothing else. */
     async copyElsewhere(text) {
-        await this.page.eval((text) => {
-            const { clipboard } = require("electron");
-            clipboard.clear();
-            clipboard.writeText(text);
+        await this.page.eval(async (text) => {
+            const { clipboard } = require("electron").remote;
+            await clipboard.clear();
+            await clipboard.writeText(text);
         }, text);
     }
 
