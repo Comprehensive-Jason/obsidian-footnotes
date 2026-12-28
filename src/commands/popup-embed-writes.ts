@@ -325,6 +325,37 @@ function beforeOwnWrite(mainView: () => ReloadingView | null, piece: PopupPiece,
     };
 }
 
+/**
+ * Where a caret at `offset` in `before` belongs in `after`: its place is
+ * known when all the text in front of it is still there, or all the text
+ * behind it, which is always so for a caret at the end. In any other case
+ * it goes to the start, as Obsidian has it. Working out a place from the
+ * parts that changed put the next words in the middle of others (review of
+ * pull request 88).
+ */
+function carriedOffset(before: string, after: string, offset: number): number {
+    const behind = before.slice(offset);
+    let carried = 0;
+    if (after.startsWith(before.slice(0, offset))) carried = offset;
+    else if (after.endsWith(behind)) carried = after.length - behind.length;
+    // past the whole of a character of several parts, such as a flag or a thumb that got a skin tone
+    const character = new Intl.Segmenter().segment(after).containing(carried);
+    return character && character.index < carried ? character.index + character.segment.length : carried;
+}
+
+/** What the popup's editor shows and where its caret is, or null when that can't be told: reading it must never keep new text out of the popup. */
+function editorNow(embed: MarkdownEmbed) {
+    try {
+        const editor = embed.editMode?.editor;
+        const shown = editor?.getValue?.();
+        const at = editor?.getCursor?.();
+        const caret = at && editor?.posToOffset?.(at);
+        return editor && shown !== undefined && caret !== undefined ? { editor, shown, caret } : null;
+    } catch {
+        return null;
+    }
+}
+
 /** What confineEmbedWrites hands back to the popup. */
 export interface ConfinedEmbed {
     /** Obsidian has read the file again, and it now holds `onDisk`. */
@@ -430,6 +461,30 @@ export function confineEmbedWrites(
                 const dirty = embed.dirty;
                 void embed.save?.(embed.text ?? "", false);
                 embed.dirty = dirty;
+            }
+        };
+    }
+    // When the note changes from outside and nothing in the popup is unsaved,
+    // the embed reads the note again and starts its editor afresh. That put
+    // the caret at the start, so the next words typed landed in front of the
+    // old ones (2026-12-27, pin bug-popup-reread-moves-caret). Now an editor
+    // that shows the footnote's text already is left as it is. When the text
+    // itself changed, the editor still starts afresh, because undo would
+    // otherwise bring the old text back over the change from outside, and
+    // the caret is put back where it was.
+    if (typeof embed.set === "function") {
+        const set = embed.set.bind(embed);
+        embed.set = (text, afresh) => {
+            // the editor holds plain line breaks, whatever the note has
+            const next = normalizeEol(text).text;
+            const was = afresh ? editorNow(embed) : null;
+            set(text, was?.shown === next ? false : afresh);
+            if (was === null || was.shown === next) return;
+            try {
+                const at = was.editor.offsetToPos?.(carriedOffset(was.shown, next, was.caret));
+                if (at) was.editor.setCursor?.(at);
+            } catch {
+                // private API: the text is in, and only the caret is at the start
             }
         };
     }

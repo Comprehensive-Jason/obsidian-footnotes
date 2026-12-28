@@ -215,6 +215,47 @@ export const checks = [
         },
     },
     {
+        name: "a sync tool's change during a pause in the popup leaves the caret where it was",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: this definition\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.type(" typed");
+            // past the embed's own save, after which it reads the note again when it changes
+            await sleep(3000);
+            await t.page.eval(async (path) => app.vault.adapter.write(path, `Added elsewhere.\n\n${await app.vault.adapter.read(path)}`), path);
+            await sleep(1500);
+            await t.type(" after a pause");
+            await t.press("numbered");
+            await t.popupGone();
+            await t.expectText("Added elsewhere.\n\nThis note[^1] has one.\n\n[^1]: this definition typed after a pause\n");
+        },
+    },
+    {
+        name: "undo in the popup never brings back the text from before a sync tool changed it",
+        settings,
+        async run(t) {
+            const path = await t.note("This note[^1] has one.\n\n[^1]: Year 2025\n");
+            await t.caret("This note[^|1]");
+            await t.press("numbered");
+            await t.popup();
+            await t.key("End");
+            await t.page.eval(async (path) => app.vault.adapter.write(path, "This note[^1] has one.\n\n[^1]: Year 2026\n"), path);
+            await t.page.until("the change in the popup", () => window.__live.popup().querySelector(".cm-content").innerText.includes("2026"));
+            // right after it, since the editor undoes edits close in time as one
+            await t.type(", spring");
+            await t.key("Mod+Z");
+            await t.key("Mod+Z");
+            await t.type(".");
+            await t.press("numbered");
+            await t.popupGone();
+            await t.expectText("This note[^1] has one.\n\n[^1]: Year 2026.\n");
+        },
+    },
+    {
         name: "typing on in the popup after a sync tool's change, then going to another note, keeps both",
         settings,
         async run(t) {
