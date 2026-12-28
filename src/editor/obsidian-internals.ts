@@ -207,6 +207,9 @@ export interface MarkdownEmbed {
             getLine?(line: number): string;
             getValue?(): string;
             setCursor?(pos: EditorPosition): void;
+            getCursor?(): EditorPosition;
+            posToOffset?(pos: EditorPosition): number;
+            offsetToPos?(offset: number): EditorPosition;
         };
     };
     load(): void;

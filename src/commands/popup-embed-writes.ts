@@ -325,6 +325,22 @@ function beforeOwnWrite(mainView: () => ReloadingView | null, piece: PopupPiece,
     };
 }
 
+/**
+ * Where a caret at `offset` in `before` belongs in `after`. It keeps its
+ * place in the text the two start with, and otherwise its distance from the
+ * end in the text they end with. A caret in the part that changed goes to
+ * the end of that part.
+ */
+function carriedOffset(before: string, after: string, offset: number): number {
+    const shorter = Math.min(before.length, after.length);
+    let head = 0;
+    while (head < shorter && before[head] === after[head]) head++;
+    if (offset <= head) return offset;
+    let tail = 0;
+    while (tail < shorter - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+    return after.length - Math.min(tail, before.length - offset);
+}
+
 /** What confineEmbedWrites hands back to the popup. */
 export interface ConfinedEmbed {
     /** Obsidian has read the file again, and it now holds `onDisk`. */
@@ -436,21 +452,26 @@ export function confineEmbedWrites(
     // When the note changes from outside and nothing in the popup is unsaved,
     // the embed reads the note again and starts its editor afresh. That put
     // the caret at the start, so the next words typed landed in front of the
-    // old ones (2026-12-27, pin bug-popup-reread-moves-caret). Now only what
-    // differs in the text changes, as in the note's own tab, and the caret
-    // stays where it was. Obsidian's words for a missing footnote are the
-    // exception: undo must not bring those into the note.
+    // old ones (2026-12-27, pin bug-popup-reread-moves-caret). Now an editor
+    // that shows the footnote's text already is left as it is. When the text
+    // itself changed, the editor still starts afresh, because undo would
+    // otherwise bring the old text back over the change from outside, and
+    // the caret is put back where it was.
     if (typeof embed.set === "function") {
         const set = embed.set.bind(embed);
-        let showsFootnote = true;
         embed.set = (text, afresh) => {
-            if (!afresh) {
-                set(text, afresh);
+            const editor = afresh ? embed.editMode?.editor : undefined;
+            const shown = editor?.getValue?.();
+            if (shown === text) {
+                set(text, false);
                 return;
             }
-            const showedFootnote = showsFootnote;
-            showsFootnote = !embed.subpathNotFound;
-            set(text, !(embed.editMode && showedFootnote && showsFootnote));
+            const at = editor?.getCursor?.();
+            const caret = at && editor?.posToOffset?.(at);
+            set(text, afresh);
+            if (shown === undefined || caret === undefined) return;
+            const now = editor?.offsetToPos?.(carriedOffset(shown, text, caret));
+            if (now) editor?.setCursor?.(now);
         };
     }
     // True while the file does not have the popup's footnote. The embed is
