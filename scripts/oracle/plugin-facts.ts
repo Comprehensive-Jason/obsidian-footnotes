@@ -35,7 +35,8 @@ export function pluginFacts(text: string): ReaderFacts {
     const lineKinds = lines.map((_, i) => {
         if (reading.commentLines[i]) return "percent-comment";
         if (!reading.protectedLines[i]) return "";
-        return reading.lineSpans(i).map((kind) => kind.replace(/^\^/, "")).find((kind) => kind !== "percentComment") ?? "protected";
+        const span = reading.protectedSpans.find(({ kind, startLine, endLine }) => kind !== "percentComment" && startLine <= i && i <= endLine);
+        return span?.kind ?? "protected";
     });
     return { definitions, references, lineKinds };
 }
