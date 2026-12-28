@@ -205,56 +205,31 @@ export function stopWatchingTabs(): void {
     for (const tab of watchedTabs.values()) tab.end();
 }
 
-type SetData = (data: string, clear: boolean) => void;
-
-/**
- * Where the plugin's setData keeps the one it stands in for, and whether the
- * tab had that one itself or from its class. The key is the same after the
- * plugin is reloaded, so a setData left behind by the plugin's earlier run is
- * replaced, not wrapped once more.
- */
-const Replaced = Symbol.for("footnote-shortcut:replaced-setData");
-interface WatchingSetData extends SetData {
-    [Replaced]?: { setData: SetData; own: boolean };
-}
-
 /**
  * Watch the tab read its file, until `end` is called. Obsidian sets
  * `lastSavedData` to what it read and shows the note with setData in one go,
  * so a setData in the same moment as one of `files` is the merge. The
  * plugin sees every read this way, also one that needs no setData because
- * the tab shows that text already. Null when Obsidian does not let the tab's
- * `lastSavedData` be watched.
+ * the tab shows that text already.
+ *
+ * Null, with the tab left as it was, when the two are not the plain
+ * properties Obsidian makes them: another plugin is at them, or this
+ * plugin's run from before a reload, which clears up after itself.
  */
-function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, present: WatchingSetData): WatchedTab | null {
-    if (!Object.getOwnPropertyDescriptor(view, "lastSavedData")?.configurable) return null;
-    const replaced = present[Replaced] ?? { setData: present, own: Object.prototype.hasOwnProperty.call(view, "setData") };
+function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, original: (data: string, clear: boolean) => void): WatchedTab | null {
+    const property = Object.getOwnPropertyDescriptor(view, "lastSavedData");
+    if (!property?.configurable || !property.writable) return null;
+    const ownBefore = Object.prototype.hasOwnProperty.call(view, "setData");
     let lastSavedData = view.lastSavedData;
     // true from the tab reading the popup's own write to the end of that moment
     let readsOwnWrite = false;
-
     const get = () => lastSavedData;
-    const set = (read: string | null | undefined) => {
-        if (read === lastSavedData) return;
-        lastSavedData = read;
-        const at = typeof read === "string" && tab.mainView() === view ? tab.files.indexOf(read) : -1;
-        // a file from somebody else: the ones written before it no longer tell what changed
-        tab.files.splice(0, at === -1 ? tab.files.length : at + 1);
-        readsOwnWrite = at !== -1;
-        void Promise.resolve().then(() => {
-            readsOwnWrite = false;
-        });
-    };
-    Object.defineProperty(view, "lastSavedData", { configurable: true, enumerable: true, get, set });
 
-    const watching: WatchingSetData = (data, clear) => {
+    const watching = (data: string, clear: boolean) => {
         // Obsidian merges only when the tab has unsaved typing. Without it, the file is the right thing to show.
         const merge = readsOwnWrite && !clear && view.dirty === true;
-        replaced.setData.call(view, merge ? view.getViewData() : data, clear);
+        original.call(view, merge ? view.getViewData() : data, clear);
     };
-    watching[Replaced] = replaced;
-    view.setData = watching;
-
     const tab: WatchedTab = {
         files: [],
         mainView,
@@ -262,17 +237,39 @@ function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, pre
         end: () => {
             window.clearTimeout(tab.timer);
             watchedTabs.delete(view);
-            readsOwnWrite = false;
-            // the plugin's next run may be watching the tab by now
+            tab.files.length = 0;
+            // another plugin may have put its own on top of either, which has to stay
             if (Object.getOwnPropertyDescriptor(view, "lastSavedData")?.get === get) {
-                Object.defineProperty(view, "lastSavedData", { configurable: true, enumerable: true, writable: true, value: lastSavedData });
+                Object.defineProperty(view, "lastSavedData", { ...property, value: lastSavedData });
             }
-            // another plugin may have put its own on top, which has to stay
             if (view.setData !== watching) return;
-            if (replaced.own) view.setData = replaced.setData;
+            if (ownBefore) view.setData = original;
             else delete view.setData;
         },
     };
+
+    // setData goes first: it is the one that can fail, and then nothing has changed
+    try {
+        view.setData = watching;
+    } catch {
+        return null;
+    }
+    Object.defineProperty(view, "lastSavedData", {
+        configurable: true,
+        enumerable: property.enumerable,
+        get,
+        set: (read: string | null | undefined) => {
+            if (read === lastSavedData) return;
+            lastSavedData = read;
+            const at = typeof read === "string" && tab.mainView() === view ? tab.files.indexOf(read) : -1;
+            // a file from somebody else: the ones written before it no longer tell what changed
+            tab.files.splice(0, at === -1 ? tab.files.length : at + 1);
+            readsOwnWrite = at !== -1;
+            void Promise.resolve().then(() => {
+                readsOwnWrite = false;
+            });
+        },
+    });
     watchedTabs.set(view, tab);
     return tab;
 }

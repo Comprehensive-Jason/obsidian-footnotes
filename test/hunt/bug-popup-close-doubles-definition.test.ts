@@ -316,6 +316,39 @@ describe("Obsidian's own reload goes on", () => {
         expect(Object.getOwnPropertyDescriptor(first.tab, "lastSavedData")).toMatchObject({ value: label, writable: true });
     });
 
+    // a half-placed watch would stop the tab from saving at all (review of
+    // pull request 86)
+    it("when another plugin's setData cannot be replaced, and the tab is left as it was", async () => {
+        const popup = popupOver(typed);
+        const theirs = (data: string) => {
+            popup.tab.shown = data;
+        };
+        Object.defineProperty(popup.tab, "setData", { configurable: true, value: theirs });
+        await popup.saves("the definition");
+        expect(popup.disk.text).toBe(`${label}the definition`);
+        expect(Object.getOwnPropertyDescriptor(popup.tab, "lastSavedData")).toMatchObject({ value: label, writable: true });
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("when something else watches lastSavedData already, which stays", async () => {
+        const popup = popupOver(typed);
+        let theirs: string | null = label;
+        const get = () => theirs;
+        Object.defineProperty(popup.tab, "lastSavedData", {
+            configurable: true,
+            get,
+            set: (value: string | null) => {
+                theirs = value;
+            },
+        });
+        await popup.saves("the definition");
+        vi.advanceTimersByTime(2000);
+        expect(Object.getOwnPropertyDescriptor(popup.tab, "lastSavedData")).toMatchObject({ get });
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
     it("when another plugin has put its own setData on top, which stays", async () => {
         const popup = popupOver(typed);
         await popup.saves("the definition");
