@@ -61,13 +61,15 @@ describe("a popup that reads its note again", () => {
         ["a change after the caret", "Year| 2025", "Year| 2026"],
         ["words added at the caret", "one two|", "one two| three"],
         ["words taken away before the caret", "one two three|", "one three|"],
-        ["the caret inside what changed", "one tw|o three", "one 22| three"],
+        ["changes on both sides, so back to the start", "TODO: |Check 2025.", "|Check 2026."],
         ["a line added above the caret", "one\ntwo|", "one\nnew\ntwo|"],
         ["an empty last line that Obsidian drops", "one\n|", "one|"],
         ["a text with nothing in common", "abc|", "xyz|"],
         ["an empty text", "abc|", "|"],
         // the two emoji end in the same half of a character
-        ["another emoji after the caret", "A|\u{1F914}", "B\u{1F514}|"],
+        ["another emoji after the caret", "A|\u{1F914}", "|B\u{1F514}"],
+        ["another flag after the caret", "From |\u{1F1FA}\u{1F1F8}", "|\u{1F1EA}\u{1F1F8}"],
+        ["a skin tone for the thumb before the caret", "Yes \u{1F44D}|", "Yes \u{1F44D}\u{1F3FD}|"],
     ])("puts the caret back, with no undo past the change: %s", (_, shown, expected) => {
         expect(reread(shown, expected.replace("|", ""))).toEqual({ shows: expected, keepsUndo: false });
     });

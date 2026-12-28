@@ -326,21 +326,21 @@ function beforeOwnWrite(mainView: () => ReloadingView | null, piece: PopupPiece,
 }
 
 /**
- * Where a caret at `offset` in `before` belongs in `after`. It keeps its
- * place in the text the two start with, and otherwise its distance from the
- * end in the text they end with. A caret in the part that changed goes to
- * the end of that part.
+ * Where a caret at `offset` in `before` belongs in `after`: its place is
+ * known when all the text in front of it is still there, or all the text
+ * behind it, which is always so for a caret at the end. In any other case
+ * it goes to the start, as Obsidian has it. Working out a place from the
+ * parts that changed put the next words in the middle of others (review of
+ * pull request 88).
  */
 function carriedOffset(before: string, after: string, offset: number): number {
-    const shorter = Math.min(before.length, after.length);
-    let head = 0;
-    while (head < shorter && before[head] === after[head]) head++;
-    if (offset <= head) return offset;
-    let tail = 0;
-    while (tail < shorter - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-    const carried = after.length - Math.min(tail, before.length - offset);
-    // two emoji can end in the same half of a character: not in between the halves
-    return /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(after.slice(carried - 1, carried + 1)) ? carried + 1 : carried;
+    const behind = before.slice(offset);
+    let carried = 0;
+    if (after.startsWith(before.slice(0, offset))) carried = offset;
+    else if (after.endsWith(behind)) carried = after.length - behind.length;
+    // past the whole of a character of several parts, such as a flag or a thumb that got a skin tone
+    const character = new Intl.Segmenter().segment(after).containing(carried);
+    return character && character.index < carried ? character.index + character.segment.length : carried;
 }
 
 /** What the popup's editor shows and where its caret is, or null when that can't be told: reading it must never keep new text out of the popup. */
