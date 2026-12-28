@@ -191,8 +191,6 @@ const ReadWithinMs = 2000;
 interface WatchedTab {
     /** the files written for the tab that it has not read yet, oldest first */
     files: string[];
-    /** the file as the tab last read or saved it */
-    lastRead: string | null | undefined;
     /** the tab, or null once it shows another note than the popup's */
     mainView: () => ReloadingView | null;
     timer: number;
@@ -207,41 +205,71 @@ export function stopWatchingTabs(): void {
     for (const tab of watchedTabs.values()) tab.end();
 }
 
-/** Put the plugin's setData on the tab, until `end` is called. */
-function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, original: (data: string, clear: boolean) => void): WatchedTab {
-    const ownBefore = Object.prototype.hasOwnProperty.call(view, "setData");
-    const watching = (data: string, clear: boolean) => {
-        const read = view.lastSavedData;
-        const { files } = tab;
-        if (clear || tab.mainView() !== view) files.length = 0;
-        // the tab has read nothing new: this is typing, in this tab or in another one with the note
-        if (read === tab.lastRead) {
-            original.call(view, data, clear);
-            return;
-        }
-        tab.lastRead = read;
-        const at = typeof read === "string" ? files.indexOf(read) : -1;
+type SetData = (data: string, clear: boolean) => void;
+
+/**
+ * Where the plugin's setData keeps the one it stands in for, and whether the
+ * tab had that one itself or from its class. The key is the same after the
+ * plugin is reloaded, so a setData left behind by the plugin's earlier run is
+ * replaced, not wrapped once more.
+ */
+const Replaced = Symbol.for("footnote-shortcut:replaced-setData");
+interface WatchingSetData extends SetData {
+    [Replaced]?: { setData: SetData; own: boolean };
+}
+
+/**
+ * Watch the tab read its file, until `end` is called. Obsidian sets
+ * `lastSavedData` to what it read and shows the note with setData in one go,
+ * so a setData in the same moment as one of `files` is the merge. The
+ * plugin sees every read this way, also one that needs no setData because
+ * the tab shows that text already. Null when Obsidian does not let the tab's
+ * `lastSavedData` be watched.
+ */
+function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, present: WatchingSetData): WatchedTab | null {
+    if (!Object.getOwnPropertyDescriptor(view, "lastSavedData")?.configurable) return null;
+    const replaced = present[Replaced] ?? { setData: present, own: Object.prototype.hasOwnProperty.call(view, "setData") };
+    let lastSavedData = view.lastSavedData;
+    // true from the tab reading the popup's own write to the end of that moment
+    let readsOwnWrite = false;
+
+    const get = () => lastSavedData;
+    const set = (read: string | null | undefined) => {
+        if (read === lastSavedData) return;
+        lastSavedData = read;
+        const at = typeof read === "string" && tab.mainView() === view ? tab.files.indexOf(read) : -1;
         // a file from somebody else: the ones written before it no longer tell what changed
-        files.splice(0, at === -1 ? files.length : at + 1);
-        const shown = view.getViewData();
-        // Obsidian merges only when the tab has unsaved typing. Without it,
-        // or when the tab shows the file already, its answer is the right one.
-        const merges = view.dirty === true && shown !== read;
-        original.call(view, at !== -1 && merges ? shown : data, clear);
+        tab.files.splice(0, at === -1 ? tab.files.length : at + 1);
+        readsOwnWrite = at !== -1;
+        void Promise.resolve().then(() => {
+            readsOwnWrite = false;
+        });
     };
+    Object.defineProperty(view, "lastSavedData", { configurable: true, enumerable: true, get, set });
+
+    const watching: WatchingSetData = (data, clear) => {
+        // Obsidian merges only when the tab has unsaved typing. Without it, the file is the right thing to show.
+        const merge = readsOwnWrite && !clear && view.dirty === true;
+        replaced.setData.call(view, merge ? view.getViewData() : data, clear);
+    };
+    watching[Replaced] = replaced;
     view.setData = watching;
+
     const tab: WatchedTab = {
         files: [],
-        lastRead: view.lastSavedData,
         mainView,
         timer: 0,
         end: () => {
             window.clearTimeout(tab.timer);
-            tab.files.length = 0;
             watchedTabs.delete(view);
+            readsOwnWrite = false;
+            // the plugin's next run may be watching the tab by now
+            if (Object.getOwnPropertyDescriptor(view, "lastSavedData")?.get === get) {
+                Object.defineProperty(view, "lastSavedData", { configurable: true, enumerable: true, writable: true, value: lastSavedData });
+            }
             // another plugin may have put its own on top, which has to stay
             if (view.setData !== watching) return;
-            if (ownBefore) view.setData = original;
+            if (replaced.own) view.setData = replaced.setData;
             else delete view.setData;
         },
     };
@@ -272,8 +300,8 @@ function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, ori
  * is merged as Obsidian does it.
  *
  * Obsidian calls setData for typing too: each edit goes to every tab with
- * the note, the one typed in included. Such a call goes through as it is.
- * It is told apart by `lastSavedData`, which only a file changes.
+ * the note, the one typed in included. Such a call goes through as it is
+ * (watchTab tells the two apart).
  *
  * Earlier versions changed what the tab remembers of its file, or looked for
  * the footnote in the merged note. Review found ways for each to lose text
@@ -282,16 +310,16 @@ function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, ori
 function beforeOwnWrite(mainView: () => ReloadingView | null, piece: PopupPiece, onDisk: string, note: string): () => void {
     const view = mainView();
     if (typeof view?.setData !== "function") return () => {};
+    const watched = watchedTabs.get(view);
     const hasRead = view.lastSavedData === onDisk;
     // a second write may come before the tab has read the first
-    const willRead = watchedTabs.get(view)?.files.at(-1) === onDisk;
+    const willRead = watched?.files.at(-1) === onDisk;
     if (!(hasRead || willRead) || !holdsPiece(view.getViewData(), piece)) return () => {};
-    const tab = watchedTabs.get(view) ?? watchTab(view, mainView, view.setData);
+    const tab = watched ?? watchTab(view, mainView, view.setData);
+    if (tab === null) return () => {};
     tab.mainView = mainView;
-    if (hasRead) {
-        tab.files.length = 0;
-        tab.lastRead = onDisk;
-    }
+    // what was written before the file the tab has read is behind it
+    if (hasRead) tab.files.length = 0;
     tab.files.push(note);
     window.clearTimeout(tab.timer);
     tab.timer = window.setTimeout(tab.end, ReadWithinMs);

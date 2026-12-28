@@ -54,7 +54,7 @@ class Tab implements ReloadingView {
 }
 
 /** The popup on a footnote whose text is empty in the file, over a tab showing `shown`. */
-function popupOver(shown: string, opts: { before?: string; after?: string; onDisk?: string; tab?: Tab } = {}) {
+function popupOver(shown: string, opts: { before?: string; after?: string; onDisk?: string; tab?: Tab; confine?: typeof confineEmbedWrites } = {}) {
     const { before = label, after = "" } = opts;
     const file = Object.assign(new TFile(), { path: "note.md" });
     const disk = { text: opts.onDisk ?? before + after, failing: false };
@@ -81,7 +81,7 @@ function popupOver(shown: string, opts: { before?: string; after?: string; onDis
         showEditor() {},
         writeData: () => Promise.reject(new Error("Obsidian's own write must not run")),
     };
-    confineEmbedWrites(embed, vault, "1", () => false, () => (inTab.note ? tab : null));
+    (opts.confine ?? confineEmbedWrites)(embed, vault, "1", () => false, () => (inTab.note ? tab : null));
     return {
         tab,
         disk,
@@ -228,6 +228,21 @@ describe("Obsidian's own reload goes on", () => {
         expect(popup.tab.shown).toBe(merged);
     });
 
+    // the tab can take the popup's save in without calling setData: when it
+    // shows that text already, or by saving it itself (review of pull
+    // request 86, with Obsidian's own reload)
+    it.each(["reads", "saves"])("when a sync tool puts the file back and forth after a tab that %s it quietly", async (how) => {
+        const popup = popupOver(`${label}the definition`);
+        await popup.saves("the definition");
+        const saved = popup.disk.text;
+        if (how === "reads") popup.tab.reads(saved);
+        else popup.tab.lastSavedData = saved;
+        popup.tab.reads(label, label);
+        popup.tab.shown = label.replace("bravo", "bravo echo");
+        popup.tab.reads(saved);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
     it("when a second pane is typed in, after the tab has read the popup's save", async () => {
         const saved = `${label}the definition`;
         for (const shown of [typed, saved]) {
@@ -236,6 +251,7 @@ describe("Obsidian's own reload goes on", () => {
             // a tab that shows the file already takes it in without setData
             popup.tab.reads(popup.disk.text);
             expect(popup.tab.shown).toBe(shown);
+            await Promise.resolve();
             for (const note of [`${shown}, page 1`, `${shown}, page 12`]) {
                 popup.tab.hearsOfTyping(note);
                 expect(popup.tab.shown).toBe(note);
@@ -284,6 +300,20 @@ describe("Obsidian's own reload goes on", () => {
         expect(vi.getTimerCount()).toBe(0);
         popup.tab.reads(popup.disk.text);
         expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("after the plugin was reloaded halfway through a save, and used again", async () => {
+        const first = popupOver(typed);
+        await first.saves("the definition");
+        vi.resetModules();
+        const reloaded = await import("../../src/commands/popup-embed-writes");
+        vi.advanceTimersByTime(400);
+        const second = popupOver(typed, { tab: first.tab, confine: reloaded.confineEmbedWrites });
+        first.tab.lastSavedData = label;
+        await second.saves("the definition");
+        vi.advanceTimersByTime(2000);
+        expect(Object.keys(first.tab)).not.toContain("setData");
+        expect(Object.getOwnPropertyDescriptor(first.tab, "lastSavedData")).toMatchObject({ value: label, writable: true });
     });
 
     it("when another plugin has put its own setData on top, which stays", async () => {
