@@ -2628,11 +2628,14 @@ async function main() {
         await expectEditorText("Alpha[^1] here.\n[^1]: def\n\nTail.");
     });
 
-    await test("a definition inside a %% block comment is dead: lint leaves it and reports the reference (2026-09-09)", async () => {
+    await test("a definition inside a %% block comment is dead: lint leaves it and names the definition (2026-09-09)", async () => {
+        // The alert about the comment is the only one: a second alert telling
+        // the user to write a definition they already wrote went away with
+        // Jason's ruling of 2026-11-05.
         resetSettings();
         await setupNote("x[^1] here.\n\n%%\n[^1]: commented out\n%%");
         setCursorAndRun(0, 0, CMD_LINT);
-        await expectNotice("the missing-definition alert", (v) => v.includes("no definition") && v.includes("[^1]"));
+        await expectNotice("the commented-definition alert", (v) => v.includes("inside a %% comment") && v.includes("[^1]:"));
         await expectEditorText("x[^1] here.\n\n%%\n[^1]: commented out\n%%");
     });
 

@@ -18,6 +18,7 @@ import { ensureTextPropertyType, readingViewActive, VaultWithConfigEvents, viewE
 import { undoOrphanNoticeExtension } from "./editor/undo-orphan-notice";
 import { FootnotePluginSettingTab, FootnotePluginSettings, DEFAULT_SETTINGS } from "./settings";
 import { dismissFootnotePopup } from "./commands/footnote-popup";
+import { stopWatchingTabs } from "./commands/popup-embed-writes";
 import { insertAutonumFootnote, insertInlineFootnote, insertNamedFootnote, pasteInlineFootnote } from "./commands/insert-or-navigate-footnotes";
 import { footnotePrefixFromEditor } from "./parsing/footnote-prefix";
 import { registerRenameFootnoteMenu, renameFootnote } from "./commands/rename-footnote";
@@ -269,6 +270,7 @@ export default class FootnotePlugin extends Plugin {
 
   onunload() {
     dismissFootnotePopup();
+    stopWatchingTabs();
     resetCarryRegister();
   }
 

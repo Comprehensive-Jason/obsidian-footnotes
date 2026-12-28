@@ -1,6 +1,6 @@
 import type { TFile, Vault } from "obsidian";
 
-import type { MarkdownEmbed } from "../editor/obsidian-internals";
+import type { MarkdownEmbed, ReloadingView } from "../editor/obsidian-internals";
 import { normalizeEol, restoreEol } from "../parsing/line-edits";
 import { readNote } from "../parsing/note-reading";
 
@@ -157,6 +157,9 @@ export function withPopupPiece(current: string, name: string, piece: PopupPiece)
  * When the file still reads that way, the join goes in as it is, unless the
  * file has Windows line endings: Obsidian's join gives the popup's lines
  * plain ones.
+ *
+ * `beforeWrite` runs just before the changed note goes to the file, with
+ * the file's text before and after the change.
  */
 export async function writePopupPieceToDisk(
     vault: Vault,
@@ -164,13 +167,162 @@ export async function writePopupPieceToDisk(
     name: string,
     piece: PopupPiece,
     known?: { note: string; joined: WrittenNote },
+    beforeWrite: (onDisk: string, note: string) => void = () => {},
 ): Promise<WrittenNote | null> {
     let written: WrittenNote | null = null;
     await vault.process(file, (onDisk) => {
         written = known && onDisk === known.note && !onDisk.includes("\r\n") ? known.joined : joinPiece(onDisk, name, piece);
+        if (written !== null) beforeWrite(onDisk, written.note);
         return written?.note ?? onDisk;
     });
     return written;
+}
+
+/** Whether `shown`, the main editor's text, has `piece` in it, as whole lines from the label's line on. */
+function holdsPiece(shown: string, piece: PopupPiece): boolean {
+    const lines = piece.label + normalizeEol(piece.section).text;
+    return `\n${normalizeEol(shown).text}\n`.includes(`\n${lines}\n`);
+}
+
+/** How long after the popup's write its tab may take to read the file. */
+const ReadWithinMs = 2000;
+
+/** A note's tab that is about to read what a popup wrote. */
+interface WatchedTab {
+    /** the files written for the tab that it has not read yet, oldest first */
+    files: string[];
+    /** the tab, or null once it shows another note than the popup's */
+    mainView: () => ReloadingView | null;
+    timer: number;
+    end: () => void;
+}
+
+/** One entry per tab, for two seconds after a write. A second popup opened right after the first shares it. */
+const watchedTabs = new Map<ReloadingView, WatchedTab>();
+
+/** Give every tab its own setData back: the plugin is being turned off. */
+export function stopWatchingTabs(): void {
+    for (const tab of watchedTabs.values()) tab.end();
+}
+
+/**
+ * Watch the tab read its file, until `end` is called. Obsidian sets
+ * `lastSavedData` to what it read and shows the note with setData in one go,
+ * so a setData in the same moment as one of `files` is the merge. The
+ * plugin sees every read this way, also one that needs no setData because
+ * the tab shows that text already.
+ *
+ * Null, with the tab left as it was, when the two are not the plain
+ * properties Obsidian makes them: another plugin is at them, or this
+ * plugin's run from before a reload, which clears up after itself.
+ */
+function watchTab(view: ReloadingView, mainView: () => ReloadingView | null, original: (data: string, clear: boolean) => void): WatchedTab | null {
+    const property = Object.getOwnPropertyDescriptor(view, "lastSavedData");
+    if (!property?.configurable || !property.writable) return null;
+    const ownBefore = Object.prototype.hasOwnProperty.call(view, "setData");
+    let lastSavedData = view.lastSavedData;
+    // true from the tab reading the popup's own write to the end of that moment
+    let readsOwnWrite = false;
+    const get = () => lastSavedData;
+
+    const watching = (data: string, clear: boolean) => {
+        // Obsidian merges only when the tab has unsaved typing. Without it, the file is the right thing to show.
+        const merge = readsOwnWrite && !clear && view.dirty === true;
+        original.call(view, merge ? view.getViewData() : data, clear);
+    };
+    const tab: WatchedTab = {
+        files: [],
+        mainView,
+        timer: 0,
+        end: () => {
+            window.clearTimeout(tab.timer);
+            watchedTabs.delete(view);
+            tab.files.length = 0;
+            // another plugin may have put its own on top of either, which has to stay
+            if (Object.getOwnPropertyDescriptor(view, "lastSavedData")?.get === get) {
+                Object.defineProperty(view, "lastSavedData", { ...property, value: lastSavedData });
+            }
+            if (view.setData !== watching) return;
+            if (ownBefore) view.setData = original;
+            else delete view.setData;
+        },
+    };
+
+    // setData goes first: it is the one that can fail, and then nothing has changed
+    try {
+        view.setData = watching;
+    } catch {
+        return null;
+    }
+    Object.defineProperty(view, "lastSavedData", {
+        configurable: true,
+        enumerable: property.enumerable,
+        get,
+        set: (read: string | null | undefined) => {
+            if (read === lastSavedData) return;
+            lastSavedData = read;
+            const at = typeof read === "string" && tab.mainView() === view ? tab.files.indexOf(read) : -1;
+            // a file from somebody else: the ones written before it no longer tell what changed
+            tab.files.splice(0, at === -1 ? tab.files.length : at + 1);
+            readsOwnWrite = at !== -1;
+            void Promise.resolve().then(() => {
+                readsOwnWrite = false;
+            });
+        },
+    });
+    watchedTabs.set(view, tab);
+    return tab;
+}
+
+/**
+ * Keep Obsidian from merging the popup's own write into the note, where the
+ * popup's text already is. Called just before such a write, which turns
+ * `onDisk` into `note`; gives back what to call when the write fails.
+ *
+ * Obsidian 1.16 saves the popup as it loses the focus, and the note's tab
+ * then reads the changed file. When the user has typed something in the note
+ * by then, Obsidian merges: it compares the note as the tab last read it,
+ * the main editor, and the file, and puts in what is new on either side. The
+ * popup's text is new on both, since the main editor shows it while it is
+ * typed, so it went in twice: "the definitionthe definition" (the smoke test
+ * "typing right after the popup closes", 2026-12-27).
+ *
+ * So the plugin notes each write that changes nothing but the popup's text:
+ * the file was just what the tab last read, and the main editor shows the
+ * text already. The file must also be the popup's own copy of the note. The
+ * popup shows that copy in the main editor, and a paragraph that a sync tool
+ * had added since would be missing there. When the tab then reads exactly that file, there is nothing
+ * in it for the main editor, which stays as it is instead of getting the
+ * merge. Any other file, one that a sync tool changed as well for example,
+ * is merged as Obsidian does it.
+ *
+ * Obsidian calls setData for typing too: each edit goes to every tab with
+ * the note, the one typed in included. Such a call goes through as it is
+ * (watchTab tells the two apart).
+ *
+ * Earlier versions changed what the tab remembers of its file, or looked for
+ * the footnote in the merged note. Review found ways for each to lose text
+ * (pull request 86).
+ */
+function beforeOwnWrite(mainView: () => ReloadingView | null, piece: PopupPiece, onDisk: string, note: string): () => void {
+    const view = mainView();
+    if (typeof view?.setData !== "function") return () => {};
+    const watched = watchedTabs.get(view);
+    const hasRead = view.lastSavedData === onDisk;
+    // a second write may come before the tab has read the first
+    const willRead = watched?.files.at(-1) === onDisk;
+    if (!(hasRead || willRead) || !holdsPiece(view.getViewData(), piece)) return () => {};
+    const tab = watched ?? watchTab(view, mainView, view.setData);
+    if (tab === null) return () => {};
+    tab.mainView = mainView;
+    // what was written before the file the tab has read is behind it
+    if (hasRead) tab.files.length = 0;
+    tab.files.push(note);
+    window.clearTimeout(tab.timer);
+    tab.timer = window.setTimeout(tab.end, ReadWithinMs);
+    return () => {
+        if (tab.files.at(-1) === note) tab.files.pop();
+    };
 }
 
 /** What confineEmbedWrites hands back to the popup. */
@@ -207,7 +359,8 @@ export interface ConfinedEmbed {
  * the last one read from the file or written to it. What stands between them
  * there is the popup's part of the file.
  *
- * `isOpen` says whether the popup is still open.
+ * `isOpen` says whether the popup is still open, and `mainView` gives the
+ * tab the popup belongs to, or null once that tab shows another note.
  *
  * After such a write the embed is given the note as written, as its own
  * copy. Otherwise it saw a note that differs from its copy and read it
@@ -216,7 +369,13 @@ export interface ConfinedEmbed {
  * save two seconds after typing keeps what a sync tool added, and typing
  * goes on where it was", 2026-12-24).
  */
-export function confineEmbedWrites(embed: MarkdownEmbed, vault: Vault, name: string, isOpen: () => boolean = () => true): ConfinedEmbed {
+export function confineEmbedWrites(
+    embed: MarkdownEmbed,
+    vault: Vault,
+    name: string,
+    isOpen: () => boolean = () => true,
+    mainView: () => ReloadingView | null = () => null,
+): ConfinedEmbed {
     if (typeof embed.writeData === "function") {
         const original = embed.writeData.bind(embed);
         embed.writeData = async (file, joined, previous) => {
@@ -233,10 +392,15 @@ export function confineEmbedWrites(embed: MarkdownEmbed, vault: Vault, name: str
                 if (embed.lastSavedData === joined) embed.lastSavedData = previous;
                 embed.dirty = true;
             };
+            const own = { ...piece, inFile: inFile ?? "" };
             let written: WrittenNote | null;
+            let writeFailed = () => {};
             try {
-                written = await writePopupPieceToDisk(vault, file, name, { ...piece, inFile: inFile ?? "" }, known);
+                written = await writePopupPieceToDisk(vault, file, name, own, known, (onDisk, note) => {
+                    if (onDisk === previous) writeFailed = beforeOwnWrite(mainView, own, onDisk, note);
+                });
             } catch (error) {
+                writeFailed();
                 unsaved();
                 throw error;
             }

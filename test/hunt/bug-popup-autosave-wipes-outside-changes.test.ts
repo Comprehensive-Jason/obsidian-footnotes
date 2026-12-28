@@ -391,6 +391,30 @@ describe("the popup's own save", () => {
         expect(popup.disk()).toBe(windows.replace("a source", "a source\r\n    and more"));
     });
 
+    // Spaces and empty lines at the start of the popup are easy to mistake for
+    // the label's own. An early version of the fix for the doubled definition
+    // did, and broke both of these (review of pull request 86, 2026-12-27).
+    it.each([
+        ["a quoted definition moved to the line under its label", "> [^1]: ", "first", "\nsecond"],
+        ["an Enter alone in an empty footnote", "[^1]: ", "", "\n"],
+    ])("and the close put %s in once (characterization)", async (_, label, text, typed) => {
+        const start = `Text[^1].\n\n${label}`;
+        const popup = await popupOn(`${start}${text}\n\nLast line.`, start, text);
+        await popup.type(typed);
+        await popup.close();
+        expect(popup.mainEditor()).toBe(`${start}${typed.replace(/\n/g, "\n    ")}\n\nLast line.`);
+    });
+
+    it("and the close take a space back out without touching the label's own (characterization)", async () => {
+        const start = "Text[^1].\n\n[^1]:\n    ";
+        const popup = await popupOn(`${start}a source\n\nLast line.`, start, "a source");
+        await popup.type(" a source");
+        await popup.autosave();
+        await popup.type("a source");
+        await popup.close();
+        expect(popup.mainEditor()).toBe(`${start}a source\n\nLast line.`);
+    });
+
     it("keeps the popup's text when the save fails, for the next save or the close", async () => {
         const popup = await popupOnNote();
         await popup.type("a source, page 2");
