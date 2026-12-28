@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TFile } from "obsidian";
+import type { Vault } from "obsidian";
 
-import { keepDefinitionOnce } from "../../src/commands/popup-embed-writes";
-import type { ReloadingView } from "../../src/editor/obsidian-internals";
+import type { MarkdownEmbed, ReloadingView } from "../../src/editor/obsidian-internals";
+import { confineEmbedWrites } from "../../src/commands/popup-embed-writes";
 
 // BUG (the user's text is doubled): closing the popup soon after typing in
 // it, with an edit to the note in that same moment, left the definition in
@@ -15,92 +16,201 @@ import type { ReloadingView } from "../../src/editor/obsidian-internals";
 //
 // Seen in real Obsidian 1.16.2 on 2026-12-27, every time, by the smoke test
 // "typing right after the popup closes is never wiped by the popup's own
-// save (B31, 2026-09-16)", which runs the real merge. Here its result is
-// given.
+// save (B31, 2026-09-16)", which runs the real merge. The tab's half of a
+// reload below repeats Obsidian's loadFileInternal; the merge only marks
+// that it ran.
 
-/** A tab showing `shown`, as Obsidian's text view does it: setData is the class's, not the tab's own. */
+const label = "Alpha[^1] bravo\n\n[^1]: ";
+const merged = "MERGED BY OBSIDIAN";
+
+/** A note's tab. As in Obsidian, setData is the class's, not the tab's own. */
 class Tab implements ReloadingView {
-    file: TFile | null = Object.assign(new TFile(), { path: "note.md" });
-    lastSavedData: string | null = null;
-    constructor(public shown: string) {}
+    lastSavedData: string | null;
+    dirty = true;
+    constructor(
+        file: string,
+        public shown: string,
+    ) {
+        this.lastSavedData = file;
+    }
     getViewData() {
         return this.shown;
     }
     setData(data: string, _clear: boolean) {
         this.shown = data;
     }
-    /** Obsidian has read `onDisk`, and shows `merged`. */
-    reads(onDisk: string, merged: string, clear = false) {
-        this.lastSavedData = onDisk;
-        this.setData(merged, clear);
+    reads(file: string) {
+        const last = this.lastSavedData;
+        this.lastSavedData = file;
+        if (last === file) return;
+        if (this.dirty && this.shown === file) return;
+        this.setData(this.dirty && this.shown !== last ? merged : file, false);
     }
 }
 
-function popupClosedOver(shown: string) {
-    const tab = new Tab(shown);
-    if (!tab.file) throw new Error("the tab has a note");
-    return { tab, end: keepDefinitionOnce(tab, tab.file, "1") };
+/** The popup on a footnote whose text is empty in the file, over a tab showing `shown`. */
+function popupOver(shown: string, opts: { before?: string; after?: string; onDisk?: string } = {}) {
+    const { before = label, after = "" } = opts;
+    const file = Object.assign(new TFile(), { path: "note.md" });
+    const disk = { text: opts.onDisk ?? before + after, failing: false };
+    const tab = new Tab(before + after, shown);
+    const inTab = { note: true };
+    const vault = {
+        getAbstractFileByPath: () => file,
+        process: (_: TFile, change: (data: string) => string) => {
+            const changed = change(disk.text);
+            if (disk.failing) return Promise.reject(new Error("the disk is full"));
+            disk.text = changed;
+            return Promise.resolve(changed);
+        },
+    } as unknown as Vault;
+    const embed: MarkdownEmbed = {
+        editable: true,
+        before,
+        after,
+        heading: "",
+        lastSavedData: before + after,
+        load() {},
+        unload() {},
+        loadFile: async () => {},
+        showEditor() {},
+        writeData: () => Promise.reject(new Error("Obsidian's own write must not run")),
+    };
+    confineEmbedWrites(embed, vault, "1", () => false, () => (inTab.note ? tab : null));
+    return {
+        tab,
+        disk,
+        inTab,
+        /** The popup saves `text`, as the embed's save() does it. */
+        async saves(text: string) {
+            const last = embed.lastSavedData ?? "";
+            const joined = before + text + after;
+            embed.data = embed.lastSavedData = joined;
+            await embed.writeData?.(file, joined, last);
+        },
+    };
 }
 
-const note = (definition: string, added = "") => `${added}Alpha[^1] bravo\n\n${definition}\n\nLast line.`;
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
 
-describe("Obsidian's merge of the popup's save with typing in the note", () => {
-    it.each([
-        ["a new definition", "[^1]: the definition", "[^1]: the definitionthe definition"],
-        ["text added to a definition", "[^1]: a source, page 2", "[^1]: a source, page 2, page 2"],
-        ["text that starts with a space", "[^1]:  the definition", "[^1]:  the definition the definition"],
-        ["a second line", "[^1]: one\n    two", "[^1]: one\n    two\n    two"],
-        ["changes in two places", "[^1]: a new source, page 2", "[^1]: a new new source, page 2, page 2"],
-        ["a quoted definition", "> [^1]: the definition", "> [^1]: the definitionthe definition"],
-    ])("has %s once, and keeps the typing and a sync tool's change", (_, once, twice) => {
-        const typed = (text: string) => text.replace("bravo", "bravo echo");
-        const { tab } = popupClosedOver(typed(note(once)));
-        tab.reads(note(once, "Added.\n"), typed(note(twice, "Added.\n")));
-        expect(tab.shown).toBe(typed(note(once, "Added.\n")));
-    });
-
-    it("keeps the file's Windows line endings", () => {
-        const windows = (text: string) => text.replace(/\n/g, "\r\n");
-        const { tab } = popupClosedOver(note("[^1]: one\n    two"));
-        tab.reads(windows(note("[^1]: one\n    two")), windows(note("[^1]: one\n    two\n    two", "Added.\n")));
-        expect(tab.shown).toBe(windows(note("[^1]: one\n    two", "Added.\n")));
-    });
+describe("typing in the note just as the popup closes", () => {
+    const typed = "Alpha[^1] bravo echo\n\n[^1]: the definition";
 
     it.each([
-        ["the file has another text for the footnote", note("[^1]: mine"), note("[^1]: a sync tool's"), note("[^1]: a sync tool's mine")],
-        ["the note no longer has the footnote", "Alpha bravo", note("[^1]: mine"), note("[^1]: mine", "Added.\n")],
-        ["the file no longer has the footnote", note("[^1]: mine"), "Alpha bravo", "Alpha bravo echo"],
-    ])("is left as Obsidian made it when %s", (_, shown, onDisk, merged) => {
-        const { tab } = popupClosedOver(shown);
-        tab.reads(onDisk, merged);
-        expect(tab.shown).toBe(merged);
+        ["a definition", label, "the definition", ""],
+        ["text that starts with a space", label, " the definition", ""],
+        ["a second line", label, "one\n    two", "\n\nLast line."],
+        ["an empty line at its end", label, "one\n    ", "\n\nLast line."],
+        ["a quoted definition", "Alpha[^1] bravo\n\n> [^1]: ", "the definition", ""],
+        // a merge that doubled the "-" would end the footnote on another line
+        ["a list item in a definition in a list", "Alpha[^1] bravo\n\n- [^1]: ", "alpha\n    \t- source", "\n- item two"],
+        ["text under its label in a list", "Alpha[^1] bravo\n\n- [^1]: ", "\n    source", "\n- item two"],
+    ])("keeps the note as it is on the screen: %s", async (_, before, text, after) => {
+        const shown = `${before}${text}${after}`.replace("bravo", "bravo echo");
+        const popup = popupOver(shown, { before, after });
+        await popup.saves(text);
+        popup.tab.reads(popup.disk.text);
+        expect(popup.disk.text).toBe(before + text + after);
+        expect(popup.tab.shown).toBe(shown);
     });
 
-    it("is left as Obsidian made it when the tab has gone to another note", () => {
-        const { tab } = popupClosedOver(note("[^1]: mine"));
-        tab.file = Object.assign(new TFile(), { path: "other.md" });
-        tab.reads(note("[^1]: mine"), note("[^1]: minemine"));
-        expect(tab.shown).toBe(note("[^1]: minemine"));
+    it("keeps what is typed in the footnote itself after that, a repeated letter too", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        popup.tab.shown = `${typed}n`;
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(`${typed}n`);
+    });
+
+    it("keeps it through two saves that the tab reads as one, and as two", async () => {
+        for (const readsBoth of [false, true]) {
+            const popup = popupOver(typed.replace("the definition", "the"));
+            await popup.saves("the");
+            const first = popup.disk.text;
+            popup.tab.shown = typed;
+            await popup.saves("the definition");
+            if (readsBoth) popup.tab.reads(first);
+            popup.tab.reads(popup.disk.text);
+            expect(popup.tab.shown).toBe(typed);
+        }
     });
 });
 
-describe("the tab's setData", () => {
-    it("is the class's own again afterwards", () => {
-        const { tab, end } = popupClosedOver(note("[^1]: mine"));
-        expect(Object.keys(tab)).toContain("setData");
-        end();
-        expect(Object.keys(tab)).not.toContain("setData");
+describe("Obsidian's own reload goes on", () => {
+    const typed = `${label}the definition`.replace("bravo", "bravo echo");
+
+    it("when a sync tool changed the file before the popup's save", async () => {
+        const popup = popupOver(typed, { onDisk: `Added.\n${label}` });
+        await popup.saves("the definition");
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
     });
 
-    it("stays another plugin's when that came on top, and then merges are Obsidian's own again", () => {
-        const { tab, end } = popupClosedOver(note("[^1]: mine"));
-        const view: ReloadingView = tab;
+    it("when a sync tool changed the file after the popup's save", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        popup.tab.reads(`Added.\n${label}`);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("when the main editor does not show the popup's text", async () => {
+        const popup = popupOver(label.replace("bravo", "bravo echo"));
+        await popup.saves("the definition");
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("when the tab has nothing unsaved: it shows the file", async () => {
+        const popup = popupOver(`${label}the definition`.replace("bravo", "older"));
+        popup.tab.dirty = false;
+        await popup.saves("the definition");
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(`${label}the definition`);
+    });
+
+    it("when the popup's save failed", async () => {
+        const popup = popupOver(typed);
+        popup.disk.failing = true;
+        await expect(popup.saves("the definition")).rejects.toThrow("the disk is full");
+        popup.tab.reads(`${label}the definition`);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("when the tab has gone to another note", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        popup.inTab.note = false;
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("once two seconds have passed, and the tab has its own setData back", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        expect(Object.keys(popup.tab)).toContain("setData");
+        vi.advanceTimersByTime(2000);
+        expect(Object.keys(popup.tab)).not.toContain("setData");
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
+    });
+
+    it("when another plugin has put its own setData on top, which stays", async () => {
+        const popup = popupOver(typed);
+        await popup.saves("the definition");
+        const view: ReloadingView = popup.tab;
         const ours = view.setData;
         const theirs = (data: string, clear: boolean) => ours?.(data, clear);
         view.setData = theirs;
-        end();
+        vi.advanceTimersByTime(2000);
         expect(view.setData).toBe(theirs);
-        tab.reads(note("[^1]: mine"), note("[^1]: minemine"));
-        expect(tab.shown).toBe(note("[^1]: minemine"));
+        popup.tab.reads(popup.disk.text);
+        expect(popup.tab.shown).toBe(merged);
     });
 });

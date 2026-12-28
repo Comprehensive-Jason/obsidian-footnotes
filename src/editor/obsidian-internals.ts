@@ -147,7 +147,6 @@ export function propertiesWidgetOwnsFocus(mdView: {
  * that. `clear` is true only when the tab opens a note.
  */
 export interface ReloadingView {
-    file: TFile | null;
     lastSavedData?: string | null;
     getViewData(): string;
     setData?: (data: string, clear: boolean) => void;

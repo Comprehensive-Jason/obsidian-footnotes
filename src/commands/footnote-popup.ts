@@ -13,7 +13,7 @@ import {
 import { popupCanBind, PopupWaitingNotice, retryUntilShown } from "./popup-retry";
 import { replaceMinimal } from "../editor/write-back";
 import { eventTargetElement, eventTargetNode } from "../editor/event-target";
-import { ConfinedEmbed, confineEmbedWrites, keepDefinitionOnce, pieceOf, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
+import { ConfinedEmbed, confineEmbedWrites, pieceOf, withPopupPiece, writePopupPieceToDisk } from "./popup-embed-writes";
 
 import { showNotice } from "../editor/notice";
 // A small popup anchored at the cursor. Inside it sits Obsidian's own
@@ -32,9 +32,6 @@ type ActivePopup = {
 };
 
 let activePopup: ActivePopup | null = null;
-
-/** Ends the last popup's keepDefinitionOnce, which goes on for a moment after that popup closes. */
-let endKeepingOnce = () => {};
 
 /**
  * The open popup's footnote, seen from the popup's own editor.
@@ -476,14 +473,17 @@ export async function openFootnotePopup(
         );
         built.editable = true;
         // the embed's own writes put only the popup's text into the note
-        confined = confineEmbedWrites(built, plugin.app.vault, footnoteId, () => !popupClosed());
+        confined = confineEmbedWrites(
+            built,
+            plugin.app.vault,
+            footnoteId,
+            () => !popupClosed(),
+            () => (mdView.file === file ? mdView : null),
+        );
         built.load();
         return built;
     };
     let embed = buildEmbed();
-    endKeepingOnce();
-    const endThisOne = keepDefinitionOnce(mdView, file, footnoteId);
-    endKeepingOnce = endThisOne;
 
     // The popup's own editor, read through `embed` each time, since a retry
     // builds a new embed. The editor Obsidian hands a paste in the popup is
@@ -596,8 +596,6 @@ export async function openFootnotePopup(
     // from here on, closing must also take down the DOM and the embed
     domTeardown = (focusEditor: boolean) => {
         resizeObserver.disconnect();
-        // the tab reads the popup's last save a moment after this
-        laterIn(win, endThisOne, 2000);
         plugin.app.metadataCache.offref(changedRef);
         doc.removeEventListener("mousedown", onDocMouseDown, true);
         doc.removeEventListener("keydown", onDocKeydown, true);
