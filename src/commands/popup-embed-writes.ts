@@ -95,8 +95,14 @@ export function pieceOf(embed: MarkdownEmbed, text: string): PopupPiece | null {
  * without its ">". So when one of `written`, the popup's own texts, still
  * stands there whole, all of it is the popup's. Otherwise the next save put
  * its lines in front of the ones already there, which then stood twice.
+ *
+ * The popup's text can start with a space of its own as well. `labelSpace`
+ * is the space the embed saw after the label. When one of `written` stands
+ * whole right behind that, a space at its start is the popup's too.
+ * Otherwise that space counted as the label's and stayed, and every save
+ * added one more (2026-12-27, pin bug-popup-leading-space-doubles).
  */
-function definitionSection(text: string, name: string, written: readonly string[]): { start: number; end: number } | null {
+function definitionSection(text: string, name: string, written: readonly string[], labelSpace: string): { start: number; end: number } | null {
     const lines = text.split("\n");
     const folded = name.toLowerCase();
     const block = readNote(lines)
@@ -107,19 +113,20 @@ function definitionSection(text: string, name: string, written: readonly string[
     const lineStart = (n: number) => lines.slice(0, n).reduce((sum, line) => sum + line.length + 1, 0);
     const parsedEnd = lineStart(block.end) + lines[block.end].length;
     const labelEnd = lineStart(block.start) + block.labelEnd;
-    const start = parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
+    const standsAt = (own: string, at: number) => text.startsWith(own, at) && (at + own.length === text.length || text[at + own.length] === "\n");
+    const afterSpace = labelEnd + labelSpace.length;
+    const ownSpace = text.startsWith(labelSpace, labelEnd) && written.some((own) => /^\s/.test(own) && standsAt(own, afterSpace));
+    const start = ownSpace ? afterSpace : parsedEnd - text.slice(labelEnd, parsedEnd).trimStart().length;
     let end = parsedEnd;
-    for (const own of written) {
-        const ownEnd = start + own.length;
-        if (ownEnd > end && text.startsWith(own, start) && (ownEnd === text.length || text[ownEnd] === "\n")) end = ownEnd;
-    }
+    for (const own of written) if (start + own.length > end && standsAt(own, start)) end = start + own.length;
     return { start, end };
 }
 
 /** The text of `note` before and after the popup's part, with the note's own line endings; null when the footnote is not there. */
 function aroundPiece(note: string, name: string, piece: PopupPiece): { before: string; after: string; eol: "\n" | "\r\n" } | null {
     const { text, eol } = normalizeEol(note);
-    const bounds = definitionSection(text, name, [normalizeEol(piece.section).text, normalizeEol(piece.inFile ?? "").text]);
+    const labelSpace = piece.label.slice(piece.label.trimEnd().length);
+    const bounds = definitionSection(text, name, [normalizeEol(piece.section).text, normalizeEol(piece.inFile ?? "").text], labelSpace);
     if (bounds === null) return null;
     let before = text.slice(0, bounds.start);
     // the space after the label, put back if something took it
