@@ -1,4 +1,4 @@
-import { EditorView, ViewUpdate } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import { Notice } from "obsidian";
 
 import { quotedReference } from "../parsing/footnote-grammar";
@@ -149,7 +149,7 @@ export function undoOrphanMessage(orphaned: string[], refs: string, textAfterUnd
  * instead of lingering.
  */
 export function undoOrphanNoticeExtension() {
-    return EditorView.updateListener.of((update: ViewUpdate) => {
+    return EditorView.updateListener.of((update) => {
         if (!update.docChanged) return;
         const undo = update.transactions.some((tr) => tr.isUserEvent("undo"));
         const redo = update.transactions.some((tr) => tr.isUserEvent("redo"));

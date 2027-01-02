@@ -2,7 +2,6 @@ import { fakeCell } from "./fake-cell";
 // Imported from the KIMI sweep of 2026-09-13 (T3 Code worktree); 1 of 1 tests were red there and carry it.fails.
 import { describe, expect, it } from "vitest";
 
-import FootnotePlugin from "../../src/main";
 import { selectionPressHandled } from "../../src/commands/selection-footnote";
 import { noticed, resetNotices } from "../helpers/notices";
 import { fakeEditor } from "../helpers/fake-editor";
@@ -35,7 +34,7 @@ describe("a cell selection over a label-shaped cell text's live reference", () =
             wholeDoc: true,
         });
         const { cell, dispatched } = fakeCell("[^1]: x", 0, 4);
-        const plugin: FootnotePlugin = sharedFakePlugin(
+        const plugin = sharedFakePlugin(
             {
                 insertAtEndOfWord: false,
                 expandSelectionToWholeWords: false,

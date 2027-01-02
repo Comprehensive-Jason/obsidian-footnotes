@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { lintFootnotes, lintOptionsFromSettings } from "../../src/linting/linter";
 import { judgeEdit } from "../../src/editor/result-gate";
-import { parseObsidianNote, MarkdownNode } from "../../src/parsing/obsidian-markdown";
+import { parseObsidianNote } from "../../src/parsing/obsidian-markdown";
 
 // BUG (wrong output): the default lint moves a definition out from between
 // two lists, and the lists join into one, when the same lint also
@@ -62,8 +62,8 @@ function lintWithDefaults(note: string) {
 function lists(text: string): string[] {
     const { tree } = parseObsidianNote(text);
     return (tree.children ?? [])
-        .filter((node: MarkdownNode) => node.type === "list")
-        .map((node: MarkdownNode) => {
+        .filter((node) => node.type === "list")
+        .map((node) => {
             const extra = node as unknown as { spread?: boolean; start?: number };
             return `${node.ordered ? `ordered from ${String(extra.start)}` : "bullets"}, ${String(node.children?.length)} items${extra.spread ? ", loose" : ""}`;
         });

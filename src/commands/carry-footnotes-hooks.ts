@@ -626,7 +626,7 @@ function landCarriedText(
         blank ? [{ from: start, to: end, text: inserted }, { from: end, text: blank }] : [{ from: start, to: end, text: inserted }];
     const edits = editsAt(from, to, text, after);
     const noteEdits = editsAt(noteFrom, noteTo, inNote(text), inNote(after));
-    let changes: EditorChange[] = noteEdits;
+    let changes = noteEdits;
     let noteAfter: string[] | null = null;
     // For the result gate: where the pasted text and its blank line after
     // sit in the note after the paste, and the lines the carried

@@ -24,7 +24,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor, MarkdownView, TFile } from "obsidian";
 
-import type FootnotePlugin from "../../src/main";
 import { pasteInlineFootnote } from "../../src/commands/insert-or-navigate-footnotes";
 import { codeMirrorEditor } from "../helpers/codemirror-editor";
 import { fakePlugin } from "../helpers/fake-plugin";
@@ -60,7 +59,7 @@ async function pressPaste(tab: ReturnType<typeof tabOn>, whileReading: () => voi
             },
         },
     });
-    const plugin: FootnotePlugin = fakePlugin({ enablePopupEditor: false });
+    const plugin = fakePlugin({ enablePopupEditor: false });
     Object.assign(plugin.app, { workspace: { getActiveViewOfType: () => tab.view, getLeavesOfType: () => [] } });
     await pasteInlineFootnote(plugin);
 }
