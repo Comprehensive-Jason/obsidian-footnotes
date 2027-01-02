@@ -40,8 +40,8 @@ import { lintFootnotes } from "../../src/linting/linter";
 function lists(md: string): [boolean, number | null, number, boolean][] {
     const { tree } = parseObsidianNote(md);
     return (tree.children ?? [])
-        .filter((node: MarkdownNode) => node.type === "list")
-        .map((node: MarkdownNode) => {
+        .filter((node) => node.type === "list")
+        .map((node) => {
             const n = node as MarkdownNode & { ordered?: boolean; start?: number | null; spread?: boolean; loose?: boolean };
             const loose = (node.children ?? []).some((item) => (item as { spread?: boolean }).spread === true) || n.spread === true || n.loose === true;
             return [n.ordered === true, n.start ?? null, (node.children ?? []).length, loose];
